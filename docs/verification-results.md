@@ -397,6 +397,17 @@ Vaulta 0.1.0 (빌드 1, arm64)의 최적화 후보 복사본을 Developer ID App
 - 정식 Chrome 159.0.8154.113의 일회용 헤드리스 프로필과 같은 배치의 Chrome 제출 ZIP에서 서명 호스트가 전달한 분할 OTP를 실제 만료 경계까지 보류했다. 만료 후 여섯 칸이 모두 비어 있고 입력·변경 이벤트가 0건임을 확인했다. 새 승인 뒤 여섯 칸의 값이 해당 구간의 합성 기준값과 일치했고 금고 해시는 유지됐다.
 - 공증 빌드 12의 CLI와 IP 송신을 차단한 Release 서비스에서 합성 금고 두 개를 열었다. 명령행 `--vault`, `VAULTA_VAULT`, 설정 파일 순으로 선택을 적용했다. 잠금·재열기 뒤 이전 선택값은 종료 코드 3과 빈 표준 출력으로 거부됐다. `status --all`에서 새 핸들을 찾을 수 있었고 새 옵션이나 환경 변수로 두 금고를 각각 조회했다. 설정과 금고 해시는 유지됐으며 진단에 경로나 합성 비밀번호가 나오지 않았다.
 
+## 기존 로그인 수정과 메모 줄바꿈
+
+- `0f0dd3b`의 GitHub Actions 라이트·다크 시험에서 URL 수정은 통과했고 메모의 편집기 접근성 값은 저장 전에 기대값과 달랐다. 같은 커밋의 Swift 시험에서 두 줄 메모의 저장·재열기는 통과했다. [수정 전 CI](https://github.com/jinzer0/vaulta/actions/runs/53040972852)
+- `389cd8f`에서 메모를 여러 줄 `TextEditor`로 편집하도록 변경했다. macOS 15의 CI 빌드로 라이트·다크 두 모드에서 기존 로그인 제목·사용자명·비밀번호·URL 순서·여러 줄 메모를 수정했다. 저장 전과 앱을 다시 열었을 때 줄바꿈을 포함한 메모 값이 일치했다. 기존 메모는 공개 동작 전까지 편집기에 표시되지 않았고, 다시 연 항목의 비밀번호는 공개 동작 후에만 보였다. 라이트·다크·저장 실패 후 백업 복구 XCUITest가 모두 통과했다. 메모 편집기 변경은 공증 빌드 12 이후의 소스에 있다. [macOS UI 작업](https://github.com/jinzer0/vaulta/actions/runs/53042448237/job/164244909661)
+- 같은 커밋의 일반 macOS 작업도 완료됐다. Swift 시험 57개, 배포 제어 시험 112개, Playwright 시험 49개와 제품 서비스 연동 시험 7개가 통과했다. 실행 조건에 따라 Playwright 시험 9개를 건너뛰었다. KeePassXC 2.8.0과 MacPass 0.8.2의 KDBX 왕복, 최적화 번들 및 의존성 점검도 통과했다. [일반 macOS 작업](https://github.com/jinzer0/vaulta/actions/runs/53042448237/job/164244909271)
+
+## 공증 빌드 12의 CLI 필드 공개 범위 검증
+
+- 재추출한 공증 CLI를 IP 송신을 차단한 Release 시험 서비스에 연결했다. 서비스는 요청 프로세스와 항목 ID, 승인창에 나오는 필드 목록을 대조했다. 선택한 사용자명만 포함한 JSON과 템플릿 바이트를 `/bin/cat`으로 받아 확인했다.
+- 선택 범위를 벗어난 비밀번호·메모 템플릿과 개인키 요청 네 가지는 승인 요청을 만들기 전에 빈 출력으로 거부됐다. 비밀번호 공개를 거부하면 출력도 없었고, 별도 승인 후에는 비밀번호만 전달됐다. 기본 필드 다섯 개에는 비밀번호와 메모가 없었고 금고 해시는 유지됐다.
+
 ## 공개 전에 남은 일
 
 1. [설계](security-design.md)와 [기술 선택](compatibility.md)의 검증 근거를 검토하고 [배포물별 재배포 조건과 고지](release.md)를 최종 확인한다. 빌드 3의 Apache-2.0 원문과 EFF 고지, macOS 의존성 292행의 고지가 해당 소스와 일치했다. `6d9c3a4`에서 Rolldown·Vite 고지를, `51f676d`에서 Public Suffix List의 플랫폼별 출처와 Go·Rust 표준 라이브러리 고지를 추가했다. 두 브라우저 빌드의 고지와 공증 빌드 4의 고지를 생성 결과와 바이트 단위로 대조했다. [확장의 Public Suffix List 원문](https://github.com/publicsuffix/list/blob/12c041cdee5e0c1f58bbb79e9b5bb8866d556023/public_suffix_list.dat) · [macOS의 Public Suffix List 원문](https://github.com/1Password/passkey-rs/blob/d619c62515ed34a62152393e2d341023726b4433/public-suffix/public_suffix_list.dat)

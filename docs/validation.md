@@ -10,7 +10,7 @@
 - 시험 이름을 누르면 검사 조건을 담은 소스가 열린다. 일반 Rust 시험은 루트에서 `cargo test --locked --workspace 시험명`으로 실행한다. 앱 빌드 후 `swift test --package-path apps/macos --filter 시험명`, 확장 빌드 후 `npm --prefix apps/extension run e2e -- --grep "시험명 일부"`로 개별 실행한다. 확장 단위 시험은 `npm --prefix apps/extension test`로 실행한다.
 - [XCUITest](../tests/macos-ui/README.md)는 전체 Xcode와 로그인된 시험 데스크톱에서 `scripts/ui-test.sh`로 실행한다. Swift 모델 시험과 GUI 시험 결과를 따로 기록한다. [실기기 시험지](device-checks.md)와 [출시 점검](release.md)에 따라 이슈별로 커밋, OS·앱 버전, 시나리오, 예상값과 관측값, 민감정보를 제거한 증거 링크와 제한을 남긴다.
 
-macOS 27.0 arm64에서 시험했다. 공증 빌드 10은 실제 화면 잠금 중 Auto-Type 입력의 중단과 해제 뒤 미재개를 통과했다. 공증 빌드 11→12는 업데이트 프로세스의 IP 송신을 차단한 상태에서 교체와 원복을 통과했다. 처음 평가하는 Mac에서 기기 전체를 오프라인으로 둔 Finder 첫 실행·교체·원복이 남아 있다. [검증 결과](verification-results.md) · [최신 일반 macOS 및 UI 작업](https://github.com/jinzer0/vaulta/actions/runs/53029363657)
+macOS 27.0 arm64에서 시험했다. 공증 빌드 10은 실제 화면 잠금 중 Auto-Type 입력의 중단과 해제 뒤 미재개를 통과했다. 공증 빌드 11→12는 업데이트 프로세스의 IP 송신을 차단한 상태에서 교체와 원복을 통과했다. 처음 평가하는 Mac에서 기기 전체를 오프라인으로 둔 Finder 첫 실행·교체·원복이 남아 있다. [검증 결과](verification-results.md) · [최신 일반 macOS 및 UI 작업](https://github.com/jinzer0/vaulta/actions/runs/53042448237)
 
 ## 0 · [설계와 배포 정책 #2](https://github.com/jinzer0/vaulta/issues/2)
 
@@ -54,7 +54,7 @@ macOS 27.0 arm64에서 시험했다. 공증 빌드 10은 실제 화면 잠금 �
 | 단계 | ID | 요구사항 | 확인한 범위와 근거 | 남은 확인·제한 |
 |---|---|---|---|---|
 | 2 | A07 | Mac에서 오프라인 금고 사용 | [`offlineVault`][swift]와 [`twoVaultFailedSaveAndRecovery`][workspace] 두 금고 중 하나에 쓰기 충돌을 유도해 백업 복원. 다른 금고의 파일·세션·값 유지. [XCUITest][ui] 실제 창에서 생성·저장·잠금·재실행·검색. [공증 빌드 12](verification-results.md#공증-빌드-12와-firefox-기본-설정)에서 앱 프로세스 IP 송신을 차단한 채 쓰기 실패, 백업 복원, 앱 재실행과 두 금고 재열기 확인. | 기기 전체 오프라인 및 처음 평가하는 환경에서 GUI 재실행과 오류·복원 화면 확인 |
-| 2 | B01 | 로그인 편집 | [`offlineVault`][swift] 사용자명 검색, 비밀번호·여러 URL·메모 재열기 일치. [`staleDraftDoesNotOverwriteNewerCredential`][swift] 오래된 초안 거부 | 기존 로그인 수정 뒤 GUI에서 모든 필드 재확인 |
+| 2 | B01 | 로그인 편집 | [`offlineVault`][swift] 사용자명 검색, 비밀번호·여러 URL·메모 재열기 일치. [`staleDraftDoesNotOverwriteNewerCredential`][swift] 오래된 초안 거부. [macOS CI](verification-results.md#기존-로그인-수정과-메모-줄바꿈) 라이트·다크에서 제목·사용자명·비밀번호·순서 있는 URL 두 개·여러 줄 메모를 수정하고 앱 재실행 뒤 대조 | 이 UI 시험은 `389cd8f`의 CI 빌드를 사용했다. 공증 빌드 12 이후의 메모 편집기 변경은 배포 검증 필요 |
 | 2 | B02 | 보안 메모·일반 비밀 | [`privateRecordsAndFiltersReopen`][workspace] 보안 메모와 일반 비밀을 편집·재열기 후 원문·보호 필드 대조. 요약에서 비밀값 제외와 상세 기본 마스킹 정책 확인 | 실제 화면과 접근성 표시 확인 |
 | 2 | B08 | 중첩 그룹 이동 | [`movedEntryRespectsInheritedPoliciesAfterReopen`][workspace] 그룹 이동 후 재열어 하위 항목의 경로와 검색·자동 입력 제한 상속 확인 | 사이드바에서 이동 직후 선택 상태 확인 |
 | 2 | B09 | 태그·즐겨찾기 | [`privateRecordsAndFiltersReopen`][workspace] 태그와 즐겨찾기 추가·제거 후 재열어 필터별 ID 대조 | 실제 사이드바와 목록 갱신 확인 |
@@ -127,7 +127,7 @@ SSH 시험은 실제 OpenSSH·Git과 시험용 승인 백엔드를 사용한다.
 | 4 | G13 | CLI 항목·첨부·OTP | [`approved_workflow`][cli] 조회·검색·편집·삭제·그룹·첨부·OTP·생성. [`lock_during_attachment_stream_stops_subsequent_chunks`][process] 잠금 후 전송 중단. [공증 빌드 12 CLI와 격리된 Release 서비스](verification-results.md#firefox-사이트-권한과-공증-빌드-12의-잠금-처리)에서 2 MiB 출력 도중 잠금·재인증 후 이전 프로세스의 중단과 새 승인으로 보낸 원본 바이트 일치를 세 번 확인했다. | 실제 앱 메뉴를 통한 출력 중 잠금 경합 확인 |
 | 4 | G14 | CLI 생성·잠금·재인증 | [`interactive_terminal`][cli] 실제 가상 터미널에서 암호 표시 차단, Ctrl+C·D와 SIGINT·SIGTERM·SIGHUP 후 터미널 복구, 잠금·재인증 시 이전 요청 거부. [공증 빌드 7의 실제 가상 터미널](verification-results.md)에서 단말 상태 복구, 재인증과 이전 선택 거부도 확인. [공증 빌드 11 CLI와 격리 서비스](verification-results.md#공증-빌드-11과-확장-제출-zip)에서 실제 가상 터미널 18개 판정 통과. [공증 빌드 12의 실제 승인창](verification-results.md#공증-빌드-12와-firefox-기본-설정)에서 생성·재인증, 메뉴에서 전체 잠금 후 대기 조회 취소, 이전 핸들 거부와 새 승인 재검증 | — |
 | 4 | G15 | CLI 데이터 작업 | [`approved_workflow`][cli] 내보내기·병합·가져오기·분석·복원 결과, 실패 시 종료 코드와 빈 출력 확인. [공증 빌드 4](verification-results.md)에서 두 합성 금고의 병합 충돌과 다른 금고의 백업 거부, 복원·가져오기 뒤 항목과 첨부 전수 비교. [공증 빌드 12 CLI](verification-results.md#공증-빌드-12의-cli-병합과-복원)로 충돌 거부, 원본 ID 병합, 새 ID 가져오기, 분석 집계와 암호화 백업 복원 재확인 | — |
-| 4 | G16 | 허용 필드만 전달 | [`interactive_terminal`][cli] `/bin/cat`에 파이프로 전달한 JSON·템플릿 바이트 대조. [`rejects_unauthorized_template_and_private_key_before_ipc`][args] 권한 밖 요청 거부. [공증 빌드 4 CLI](verification-results.md)에서 선택한 사용자명만 전달하고 비밀번호는 별도 승인 뒤 전달 | 파이프 이후의 수신 프로그램과 전달된 값은 호출자가 관리 |
+| 4 | G16 | 허용 필드만 전달 | [`interactive_terminal`][cli] `/bin/cat`에 파이프로 전달한 JSON·템플릿 바이트 대조. [`rejects_unauthorized_template_and_private_key_before_ipc`][args] 권한 밖 요청 거부. [공증 빌드 12 CLI](verification-results.md#공증-빌드-12의-cli-필드-공개-범위-검증)에서 기본·명시 필드와 승인 범위 대조, 비밀번호 거부 시 빈 출력, 별도 승인 후 비밀번호만 전달 | 파이프 이후의 수신 프로그램과 전달된 값은 호출자가 관리 |
 | 4 | M09 | CLI 설정·진단 | [`flag_environment_and_config_precedence`][process] 옵션·환경·설정 우선순위. [`diagnostics_are_redacted_and_app_is_required`][process] 실패 출력 점검. [공증 빌드 7](verification-results.md)에서 틀린 비밀번호, 승인·읽기 전용 거부, 잘못된 입력·설정, 연결 불가와 출력 파이프 오류를 재현했다. CLI와 시험 서비스 출력 및 수집한 통합 로그에 합성 비밀값이 없었다. 조회한 12개 CLI PID의 로그 이벤트는 0건이었고 시험 서비스의 공개 표식은 수집됐다. 잠금 해제 승인 대기 중 `SIGABRT`로 생성된 시험 CLI 보고서에 합성 비밀번호가 없었다. [공증 빌드 12 CLI](verification-results.md#공증-빌드-12의-브라우저-대상-변경과-cli-금고-선택)에서 실행 중인 금고 두 개로 세 선택 경로를 대조했다. 잠금·재열기 뒤 이전 핸들은 종료 코드 3과 빈 표준 출력으로 거부되고 새 선택으로 조회됐다. | 다른 실패 경로의 시스템 로그와 CLI·GUI 충돌 보고서 검사 |
 
 [release]: ../tests/test_release.py

@@ -18,7 +18,7 @@ import VaultBridge
     let item = Entry(
         title: "Synthetic", username: "alice", group: "Team/Shared", tags: ["test"], favorite: true,
         password: "synthetic-password", urls: ["https://one.invalid", "https://two.invalid"],
-        notes: "sample",
+        notes: "First synthetic note line\nSecond synthetic note line",
         fields: [EntryField(name: "sample", value: "private", kind: "concealed", protected: true)],
         attachments: [Attachment(name: "sample.txt", mime: "text/plain", data: "YWJj")])
     model.beginEditing(item)

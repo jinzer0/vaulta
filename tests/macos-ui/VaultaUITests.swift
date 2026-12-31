@@ -53,7 +53,8 @@ final class VaultaUITests: XCTestCase {
         let username = "SyntheticUser"
         let originalURLs = ["https://old-one.example.invalid/login", "https://old-two.example.invalid/login"]
         let urls = ["https://z.example.invalid/login", "https://a.example.invalid/signin"]
-        let notes = "Updated recovery instructions\nSecond line for this fixture"
+        let noteLines = ["Updated recovery instructions", "Second line for this fixture"]
+        let notes = noteLines.joined(separator: "\n")
 
         func element(_ id: String) -> XCUIElement {
             app.descendants(matching: .any).matching(identifier: id).firstMatch
@@ -130,6 +131,11 @@ final class VaultaUITests: XCTestCase {
             }
             eventually("Missing editable notes", line: line) { notes.isHittable }
             return notes
+        }
+
+        func noteValue(_ field: XCUIElement) -> String? {
+            let value = field.value
+            return (value as? NSAttributedString)?.string ?? (value as? String)
         }
 
         func eventually(_ message: String, line: UInt = #line, _ condition: () -> Bool) {
@@ -240,7 +246,11 @@ final class VaultaUITests: XCTestCase {
         for (field, url) in zip(beforeEdit, urls) {
             type(url, into: field, replacing: true)
         }
-        type(notes, into: notesField(), replacing: true)
+        let editedNotes = notesField()
+        type(noteLines[0], into: editedNotes, replacing: true)
+        editedNotes.typeKey(.return, modifierFlags: [])
+        editedNotes.typeText(noteLines[1])
+        eventually("Edited note did not contain both lines before save") { noteValue(editedNotes) == notes }
         app.typeKey("s", modifierFlags: .command)
         waitForEditorDismissal()
         visible("entry.edit")
@@ -297,7 +307,8 @@ final class VaultaUITests: XCTestCase {
         XCTAssertEqual(password.elementType, .secureTextField)
         XCTAssertFalse((password.value as? String ?? "").contains(secret))
         XCTAssertEqual(urlFields(expected: urls.count).map { $0.value as? String ?? "" }, urls)
-        XCTAssertEqual(notesField().value as? String, notes)
+        let reopenedNotes = notesField()
+        eventually("Reopened note did not contain both saved lines") { noteValue(reopenedNotes) == notes }
         app.typeKey(.escape, modifierFlags: [])
         waitForEditorDismissal()
         try assertDetail()

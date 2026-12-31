@@ -38,7 +38,7 @@ class RedactionTests(unittest.TestCase):
             runner = pathlib.Path(folder)
             scripts = runner / "scripts"
             scripts.mkdir()
-            # Exercise the driver and the two actual invocations in isolation.
+            # Exercise the driver and the actual invocation in isolation.
             driver = (root / "scripts/verify.sh").read_text()
             preamble = driver.split('check "format"')[0]
             command = driver.split(f'check "{check}"', 1)[1].split('\ncheck "', 1)[0]
@@ -130,6 +130,80 @@ test result: FAILED. 0 passed; 1 failed"""
                     self.assertEqual(self.run_general_failure(
                         check, "private\ntest tests::malformed_frames ... FAILED\n"
                         "FAIL: test_private (private.Class)", 37, broken), [])
+
+    def test_writer_stages_and_matrix(self):
+        root = pathlib.Path(__file__).resolve().parents[1]
+        with tempfile.TemporaryDirectory() as folder:
+            runner = pathlib.Path(folder)
+            scripts = runner / "scripts"
+            scripts.mkdir()
+            driver = (root / "scripts/verify.sh").read_text()
+            start = driver.index('check "KDBX writers"')
+            end = driver.index('check "UniFFI', start)
+            (scripts / "verify.sh").write_text(
+                driver.split('check "format"')[0] + driver[start:end] +
+                'cp "$work/matrix.log" saved.log\n')
+            for name in ("compatibility.sh", "failure-summary.py", "check-logs.py"):
+                shutil.copy(root / "scripts" / name, scripts)
+            source = pathlib.Path("crates/vault-core/tests/external.rs")
+            (runner / source).parent.mkdir(parents=True)
+            shutil.copy(root / source, runner / source)
+            cargo = scripts / "cargo"
+            cargo.write_text("""#!/bin/bash
+case "$*" in
+    'run --quiet --locked --manifest-path experiments/kdbx/Cargo.toml') echo row ;;
+    'test --locked -p vault-core --test external -- --ignored') echo external ;;
+    *) exit 80 ;;
+esac
+if [[ "$1" == "$FAIL" ]]; then
+    echo 'fixture-secret /private'
+    printf '%s' "$PAYLOAD" >&2
+    exit 37
+fi
+""")
+            cargo.chmod(0o700)
+            name = "external_edit_is_readable_and_never_overwritten"
+            payload = f"""KDBX stage: MacPass signature
+test {name} ... FAILED
+test private_value ... FAILED
+test lossy_history_attribute_blocks_publication ... FAILED
+failures:
+    {name}
+    private_value
+    lossy_history_attribute_blocks_publication
+
+test result: FAILED. 0 passed; 3 failed
+private stderr"""
+            env = dict(os.environ, PATH=f"{scripts}:{os.environ['PATH']}",
+                       MACPASS_APP="", KEEPASSXC_CLI="", MACPASS_PROBE="stub", PAYLOAD=payload)
+            for failure, expected in [
+                    ("run", ["FAIL KDBX matrix"]),
+                    ("test", ["FAIL KDBX external tests", f"FAIL {name}"]),
+                    ("", [])]:
+                with self.subTest(failure=failure):
+                    result = subprocess.run(["bash", scripts / "verify.sh"],
+                                            env=dict(env, FAIL=failure),
+                                            text=True, capture_output=True)
+                    self.assertEqual(result.returncode, 37 if failure else 0)
+                    self.assertEqual(result.stdout, "\nChecking KDBX writers\n" +
+                                     ("" if failure else "row\nexternal\n"))
+                    if failure:
+                        self.assertEqual(result.stderr.splitlines(), [
+                            "Check failed (exit 37). Output withheld.", *expected])
+                    else:
+                        self.assertEqual(result.stderr, "")
+                        self.assertEqual((runner / "saved.log").read_bytes(), b"row\nexternal\n")
+
+            env["KEEPASSXC_CLI"] = str(runner / "missing-private-cli")
+            for broken in (False, True):
+                if broken:
+                    (scripts / "failure-summary.py").write_text("raise RuntimeError('private')\n")
+                result = subprocess.run(["bash", scripts / "verify.sh"], env=env,
+                                        text=True, capture_output=True)
+                self.assertEqual(result.returncode, 1)
+                self.assertEqual(result.stdout, "\nChecking KDBX writers\n")
+                self.assertEqual(result.stderr, "Check failed (exit 1). Output withheld.\n" +
+                                 ("" if broken else "FAIL KDBX KeePassXC lookup\n"))
 
     def run_ui(self, payload, report="", status=17):
         root = pathlib.Path(__file__).resolve().parents[1]

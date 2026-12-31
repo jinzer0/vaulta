@@ -2,6 +2,8 @@
 
 Use a disposable, logged-in macOS 14+ desktop with the screen unlocked, the ABC or U.S. input source selected and UI automation enabled for the test runner. Run the suite alone because it takes keyboard focus. Use full Xcode 16 or newer with `xcresulttool get test-results tests`, XcodeGen 2.49.1 on PATH, Python 3 and the developer build prerequisites. If the create-vault sheet fails to open on the first shortcut, check the active input source before retrying.
 
+Before launching the tests locally, make sure **System Settings → Keyboard → Keyboard navigation** is on for the test account. Both theme cases use Tab to focus native buttons and Space to activate them. The `macos-ui` job enables this setting on its disposable GitHub-hosted runner. The local test script leaves it unchanged.
+
 From the repository root, run
 
 ```sh

@@ -1,4 +1,4 @@
-"""Emit only source-defined test IDs for recognized verify.sh failure records."""
+"""Emit only fixed stages or source-defined test IDs for verify.sh failures."""
 import ast
 from pathlib import Path
 import re
@@ -46,6 +46,10 @@ def rust_failures(lines):
                 name = prefix + function
                 names[f"test {name} ... FAILED"] = name
 
+    yield from libtest_failures(lines, names)
+
+
+def libtest_failures(lines, names):
     failed = {}
     summary = None
     for line in lines:
@@ -66,8 +70,27 @@ def rust_failures(lines):
             summary = None
 
 
+def writer_failures(lines):
+    # Only the EXIT trap's final, complete record identifies the failed stage.
+    stages = ("setup", "MacPass signature", "MacPass version", "KeePassKit version",
+              "MacPass probe build", "KeePassXC lookup", "KeePassXC version",
+              "matrix", "external tests")
+    if len(lines) < 2 or lines[-1]:
+        return
+    stage = next((s for s in stages if lines[-2] == f"KDBX stage: {s}"), None)
+    if not stage:
+        return
+    yield f"FAIL KDBX {stage}"
+    if stage == "external tests":
+        source = Path("crates/vault-core/tests/external.rs").read_text()
+        ignored = re.findall(r'(?m)^#\[test\]\s+#\[ignore(?: = "[^"\n]*")?\]\s+fn (\w+)\(',
+                             source, re.ASCII)
+        yield from libtest_failures(lines, {f"test {name} ... FAILED": name for name in ignored})
+
+
 if __name__ == "__main__":
-    parser = {"Rust": rust_failures, "release controls": release_failures}[sys.argv[1]]
+    parser = {"Rust": rust_failures, "release controls": release_failures,
+              "KDBX writers": writer_failures}[sys.argv[1]]
     lines = Path(sys.argv[2]).read_bytes().decode("utf-8", "replace").split("\n")
     for record in dict.fromkeys(parser(lines)):
         print(record)

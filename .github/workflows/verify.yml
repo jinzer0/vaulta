@@ -74,5 +74,7 @@ jobs:
           brew install xcodegen
       - name: Build macOS app
         run: scripts/build-app.sh
+      - name: Enable Keyboard Navigation on the disposable runner
+        run: defaults write NSGlobalDomain AppleKeyboardUIMode -int 3
       - name: Check macOS UI with disposable data
         run: scripts/ui-test.sh

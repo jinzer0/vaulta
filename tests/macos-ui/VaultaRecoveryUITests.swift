@@ -182,10 +182,7 @@ final class VaultaRecoveryUITests: XCTestCase {
             defer { XCTAssertEqual(fchmod(descriptor, info.st_mode & 0o777), 0) }
             visible("entry.save").click()
             let message = "This vault is read-only."
-            let error = app.descendants(matching: .any).matching(
-                NSPredicate(format: "label CONTAINS %@ OR value CONTAINS %@", message, message)
-            ).firstMatch
-            XCTAssertTrue(error.waitForExistence(timeout: 30))
+            XCTAssertTrue(app.staticTexts[message].waitForExistence(timeout: 30), "Expected \(message)")
             visible("Discard draft and review backups…")
             XCTAssertEqual(visible("entry.title").value as? String, "UnsavedLogin")
             XCTAssertEqual(visible("entry.username").value as? String, "UnsavedUser")

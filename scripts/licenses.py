@@ -16,8 +16,9 @@ REVIEWED = {
     "(MIT OR Apache-2.0) AND Unicode-3.0",
 }
 ROOT = Path(__file__).resolve().parents[1]
-# Both WXT entrypoints bundle runtime helpers from these build dependencies.
-EXTENSION_RUNTIME_FROM_BUILD = {"wxt", "@wxt-dev/browser"}
+# Chrome and Firefox bundle WXT runtime helpers, Rolldown's __commonJSMin,
+# and the module-preload polyfill delegated by Vite.
+EXTENSION_RUNTIME_FROM_BUILD = {"wxt", "@wxt-dev/browser", "rolldown", "vite"}
 
 
 def inventory():

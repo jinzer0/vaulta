@@ -21,6 +21,14 @@ class NoticeTests(unittest.TestCase):
             "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
         )
 
+    def test_bundled_build_helpers_are_in_extension_inventory(self):
+        with patch("subprocess.check_output", return_value=""):
+            packages = inventory()
+        for package in (("rolldown 1.6.0", "MIT"), ("vite 8.4.6", "MIT")):
+            with self.subTest(package=package[0]):
+                self.assertIn(package, packages["extension"])
+                self.assertNotIn(package, packages["extension-build"])
+
     @unittest.skipUnless(os.environ.get("VAULTA_CHECK_BUNDLES") == "1",
                          "Run scripts/verify.sh to build and check the bundles.")
     def test_bundles_cover_runtime_inventory(self):

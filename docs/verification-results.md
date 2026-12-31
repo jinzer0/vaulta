@@ -244,6 +244,8 @@ Vaulta 0.1.0 (빌드 1, arm64)의 최적화 후보 복사본을 Developer ID App
 
 - 같은 공증 빌드 11을 macOS 손쉬운 사용 API로 직접 조작해 별도로 재시험했다. 전용 128 MiB APFS 이미지에서 실제 `ENOSPC`를 확인했다. 저장 실패 후 암호화 파일의 바이트와 inode, 편집 초안이 유지됐다. 공간을 확보해 같은 초안을 다시 저장한 뒤 암호화 파일이 바뀌고 기존 바이트가 백업에 남는지 확인했다. 금고를 잠갔다가 다시 열어 빠른 검색에서 찾은 항목의 제목을 편집창에서 대조했다. 시험 볼륨을 분리하고 앱 서명을 다시 검사했다.
 
+- 공증 빌드 11에서 시험 프로세스의 IP 송신을 차단한 채 금고 두 개를 열었다. 한 금고에서 쓰기 권한을 막아 저장 오류와 초안 보존을 확인했다. 권한 복원 후 앱에서 이전 스냅샷을 골라 복원했으며 복원된 금고는 선택한 암호화 백업과 바이트 단위로 같았다. 계속 열어 둔 다른 금고의 해시는 그대로였다. 앱을 재시작해 두 금고를 다시 열고 각각의 합성 항목 제목과 공개한 값을 대조했다. 앱 서명을 다시 검사했다.
+
 ## 공개 전에 남은 일
 
 1. [설계](security-design.md)와 [기술 선택](compatibility.md)의 검증 근거를 검토하고 [배포물별 재배포 조건과 고지](release.md)를 최종 확인한다. 빌드 3의 Apache-2.0 원문과 EFF 고지, macOS 의존성 292행의 고지가 해당 소스와 일치했다. `6d9c3a4`에서 Rolldown·Vite 고지를, `51f676d`에서 Public Suffix List의 플랫폼별 출처와 Go·Rust 표준 라이브러리 고지를 추가했다. 두 브라우저 빌드의 고지와 공증 빌드 4의 고지를 생성 결과와 바이트 단위로 대조했다. [확장의 Public Suffix List 원문](https://github.com/publicsuffix/list/blob/12c041cdee5e0c1f58bbb79e9b5bb8866d556023/public_suffix_list.dat) · [macOS의 Public Suffix List 원문](https://github.com/1Password/passkey-rs/blob/d619c62515ed34a62152393e2d341023726b4433/public-suffix/public_suffix_list.dat)

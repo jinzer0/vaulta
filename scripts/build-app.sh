@@ -61,12 +61,23 @@ stage="UniFFI bridge"
 scripts/build-bridge.sh "$@"
 stage="Rust helpers"
 cargo build --locked --profile "$cargo_profile" -p vault-cli -p native-host
+stage="Static library selection"
+mkdir -p "$out"
+work=$(mktemp -d "$PWD/$out/.build.XXXXXXXX")
+# A new absolute link input selects this profile and forces a relink after Rust changes.
+archive="$PWD/target/$profile/libvault_ffi.a"
+export VAULTA_RUST_ARCHIVE="$work/libvault_ffi.a"
+ln -s "$archive" "$VAULTA_RUST_ARCHIVE"
 stage="Swift application"
-swift build --package-path apps/macos -c "$profile" --product Vaulta
+link_map="$work/Vaulta.link.map"
+swift build --package-path apps/macos -c "$profile" --product Vaulta \
+    -Xlinker -map -Xlinker "$link_map"
+if ! /usr/bin/grep -Fq -e "$VAULTA_RUST_ARCHIVE" -e "$archive" "$link_map"; then
+    echo "Vaulta did not link the selected Rust archive." >&2
+    exit 1
+fi
 bin=$(swift build --package-path apps/macos -c "$profile" --show-bin-path)
 stage="Bundle files"
-mkdir -p "$out"
-work=$(mktemp -d "$out/.build.XXXXXX")
 app="$work/Vaulta.app"
 mkdir -p "$app/Contents/"{MacOS,Resources,Helpers}
 cp packaging/Info.plist "$app/Contents/"

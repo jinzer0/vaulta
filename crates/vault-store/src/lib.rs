@@ -112,6 +112,23 @@ fn backup_dir(path: &Path) -> PathBuf {
     path.with_file_name(name)
 }
 
+fn check_new_vault_destination(path: &Path) -> Result<()> {
+    // Independent vaults must not share a retention queue or be pruned as a snapshot.
+    if version(path).is_some()
+        && path.parent().and_then(Path::file_name).is_some_and(|n| {
+            let name = n.as_encoded_bytes();
+            name.starts_with(b".") && name.ends_with(BACKUP_SUFFIX.as_bytes())
+        })
+    {
+        return Err(Error::InvalidPath);
+    }
+    match backup_dir(path).symlink_metadata() {
+        Ok(_) => Err(Error::AlreadyExists),
+        Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(()),
+        Err(e) => Err(e.into()),
+    }
+}
+
 fn regular(path: &Path, writable: bool) -> Result<File> {
     let file = OpenOptions::new()
         .read(true)
@@ -271,6 +288,7 @@ impl Store {
         guard: impl FnOnce() -> Option<G>,
     ) -> Result<Self> {
         let path = absolute(path)?;
+        check_new_vault_destination(&path)?;
         let file = publish_new(&path, bytes, Point::StageWrite, guard)?;
         let revision = Revision::of(&file, bytes)?;
         Ok(Self { path, revision })
@@ -303,7 +321,9 @@ impl Store {
         guard: impl FnOnce() -> Option<G>,
     ) -> Result<()> {
         let bytes = self.current()?;
-        publish_new(&absolute(destination)?, &bytes, Point::ExportWrite, guard)?;
+        let destination = absolute(destination)?;
+        check_new_vault_destination(&destination)?;
+        publish_new(&destination, &bytes, Point::ExportWrite, guard)?;
         Ok(())
     }
 
@@ -324,24 +344,7 @@ impl Store {
         let source = regular(&self.path, false).map_err(|_| Error::Conflict)?;
         let _source = AdvisoryLock::shared(source)?;
         drop(self.current()?);
-        // A new live file must neither inherit a previous vault's retention
-        // queue nor itself be pruned by another vault as a managed snapshot.
-        if version(&destination).is_some()
-            && destination
-                .parent()
-                .and_then(Path::file_name)
-                .is_some_and(|n| {
-                    let name = n.as_encoded_bytes();
-                    name.starts_with(b".") && name.ends_with(BACKUP_SUFFIX.as_bytes())
-                })
-        {
-            return Err(Error::InvalidPath);
-        }
-        match backup_dir(&destination).symlink_metadata() {
-            Ok(_) => return Err(Error::AlreadyExists),
-            Err(e) if e.kind() == io::ErrorKind::NotFound => {}
-            Err(e) => return Err(e.into()),
-        }
+        check_new_vault_destination(&destination)?;
         publish_staged(&destination, bytes, temp, guard)?;
         Ok(())
     }

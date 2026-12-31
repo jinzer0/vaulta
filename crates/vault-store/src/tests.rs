@@ -439,3 +439,47 @@ fn derived_copy_never_adopts_or_becomes_another_vaults_backup() {
     assert_eq!(fs::read(snapshot).unwrap(), b"prior");
     assert_eq!(fs::read(path).unwrap(), b"original");
 }
+
+#[test]
+fn publishing_a_vault_preserves_backup_ownership() {
+    let (dir, source_path, source) = fixture();
+    let destination = dir.path().join("other.kdbx");
+    let mut prior = Store::create(&destination, b"prior").unwrap();
+    prior.save(b"newer", valid).unwrap();
+    let snapshot = prior.backups().unwrap().remove(0);
+    fs::remove_file(&destination).unwrap();
+
+    assert!(matches!(
+        Store::create(&destination, b"unrelated"),
+        Err(Error::AlreadyExists)
+    ));
+    assert_eq!(source.export(&destination), Err(Error::AlreadyExists));
+    assert!(!destination.exists());
+    assert_eq!(fs::read(snapshot).unwrap(), b"prior");
+    assert_eq!(fs::read(source_path).unwrap(), b"original");
+}
+
+#[test]
+fn publishing_a_vault_cannot_create_a_managed_snapshot() {
+    let (dir, source_path, mut source) = fixture();
+    source.save(b"newer", valid).unwrap();
+    let snapshot = source.backups().unwrap().remove(0);
+    let backups = snapshot.parent().unwrap();
+    let alias = dir.path().join("alias");
+    symlink(backups, &alias).unwrap();
+    for parent in [backups, alias.as_path()] {
+        let reserved = parent.join("snapshot-00000000000000000002.kdbx");
+        assert!(matches!(
+            Store::create(&reserved, b"unrelated"),
+            Err(Error::InvalidPath)
+        ));
+        assert_eq!(source.export(&reserved), Err(Error::InvalidPath));
+        assert_eq!(
+            source.copy_guarded(&reserved, b"unrelated", || Some(())),
+            Err(Error::InvalidPath)
+        );
+        assert!(!reserved.exists());
+    }
+    assert_eq!(fs::read(snapshot).unwrap(), b"original");
+    assert_eq!(fs::read(source_path).unwrap(), b"newer");
+}

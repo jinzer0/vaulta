@@ -39,6 +39,27 @@ class ReleaseTests(unittest.TestCase):
             self.assertNotEqual(0, result.returncode)
             self.assertIn(b"bundle layout (exit 1)", result.stderr)
 
+    def test_gatekeeper_only_disallows_other_device_modes(self):
+        for mode in ("--stage", "--check-kit"):
+            with self.subTest(mode=mode):
+                result = subprocess.run(
+                    ["scripts/test-device-offline.sh", "--gatekeeper-only", mode],
+                    cwd=ROOT, capture_output=True, text=True,
+                )
+                self.assertEqual(2, result.returncode)
+                self.assertIn(f"{mode}: not allowed with argument --gatekeeper-only", result.stderr)
+
+    def test_offline_build_selector_requires_a_staging_mode_and_matching_pair(self):
+        for args, message in (
+            (["--build", "1"], "--build requires --stage or --gatekeeper-only"),
+            (["--gatekeeper-only", "--build", "4"], "--build must belong to the selected pair"),
+        ):
+            with self.subTest(args=args):
+                result = subprocess.run(["scripts/test-device-offline.sh", *args],
+                                        cwd=ROOT, capture_output=True, text=True)
+                self.assertEqual(2, result.returncode)
+                self.assertIn(message, result.stderr)
+
     def test_matrix_covers_all_ids_once(self):
         import re
         plan = (ROOT / "docs/milestone-1.md").read_text()

@@ -49,18 +49,20 @@ def require(ok, message):
         raise ValueError(message)
 
 
-def preflight(releases, stage_only=False):
+def preflight(releases, mode="full"):
     version = subprocess.check_output(["sw_vers", "-productVersion"], text=True).strip()
     build = subprocess.check_output(["sw_vers", "-buildVersion"], text=True).strip()
     arch = platform.machine()
     require(sys.platform == "darwin" and int(version.split(".")[0]) >= 14 and arch == "arm64",
             f"Requires native Apple Silicon macOS 14+ (found {version} {arch})")
     tools = ["ditto", "xattr", "netstat"]
-    if not stage_only:
-        tools.extend(["codesign", "spctl", "xcrun", "mktemp", "find", "rm"])
+    if mode != "stage":
+        tools.extend(["codesign", "spctl"])
+    if mode == "full":
+        tools.extend(["xcrun", "mktemp", "find", "rm"])
     for tool in tools:
         require(shutil.which(tool), f"Missing tool: {tool}")
-    if not stage_only:
+    if mode == "full":
         subprocess.run(["xcrun", "--find", "stapler"], check=True, stdout=subprocess.DEVNULL)
     manifest = Path("SHA256SUMS.txt")
     require(not Path("scripts").is_symlink(), "Unexpected scripts symlink")
@@ -151,16 +153,25 @@ def check_launch_policy(app, log):
 def main():
     parser = argparse.ArgumentParser(prog="test-device-offline.sh", description=NOTICE)
     mode = parser.add_mutually_exclusive_group()
-    mode.add_argument("--check-kit", action="store_true",
+    mode.add_argument("--check-kit", dest="mode", action="store_const", const="check",
                       help="Online-safe file, digest, host and tool checks only")
-    mode.add_argument("--stage", action="store_true",
+    mode.add_argument("--stage", dest="mode", action="store_const", const="stage",
                       help="Extract quarantined apps for manual first launch without assessing them")
+    mode.add_argument("--gatekeeper-only", dest="mode", action="store_const", const="gatekeeper",
+                      help="Assess quarantined apps without running release or update checks")
+    parser.set_defaults(mode="full")
     parser.add_argument("--pair", choices=ARCHIVE_PAIRS, default="1-2",
                         help="Pinned old-new build pair (default: 1-2)")
+    parser.add_argument("--build", type=int, help="Extract only this build in stage or Gatekeeper mode")
     args = parser.parse_args()
+    if args.build is not None:
+        if args.mode not in ("stage", "gatekeeper"):
+            parser.error("--build requires --stage or --gatekeeper-only")
+        if args.build not in ARCHIVE_PAIRS[args.pair]:
+            parser.error("--build must belong to the selected pair")
     releases = [(build, Path(f"Vaulta-0.1.0-build{build}-arm64.zip"), digest)
                 for build, digest in ARCHIVE_PAIRS[args.pair].items()]
-    if args.check_kit:
+    if args.mode == "check":
         preflight(releases)
         print("VAULTA_KIT_CHECK=PASS")
         return
@@ -168,27 +179,32 @@ def main():
     print(NOTICE, flush=True)
     root = Path(tempfile.mkdtemp(prefix="vaulta-device-", dir="/private/tmp"))
     result = root / "result.log"
-    status = "VAULTA_DEVICE_STAGE" if args.stage else "VAULTA_DEVICE_OFFLINE"
+    status = {
+        "stage": "VAULTA_DEVICE_STAGE",
+        "gatekeeper": "VAULTA_DEVICE_GATEKEEPER",
+        "full": "VAULTA_DEVICE_OFFLINE",
+    }[args.mode]
     print(f"Result log: {result}", flush=True)
     with result.open("x", encoding="utf-8") as log:
         phase = "kit preflight"
         print(NOTICE, file=log)
         try:
             with redirect_stdout(log):
-                preflight(releases, stage_only=args.stage)
+                preflight(releases, mode=args.mode)
             phase = "initial routes"
             routes("before", log)
             phase = "ZIP extraction"
-            apps = {build: extract(path, build, root, log) for build, path, _ in releases}
-            old, new = apps.values()
+            apps = {build: extract(path, build, root, log) for build, path, _ in releases
+                    if args.build is None or args.build == build}
             paths = "\n".join(f"Build {build}: {app}" for build, app in apps.items())
             print(paths, file=log, flush=True)
             print(paths, flush=True)
-            if not args.stage:
-                # Report the first-run policy separately from the updater's stricter gate.
+            if args.mode != "stage":
                 phase = "Gatekeeper execution assessment"
-                for app in (old, new):
+                for app in apps.values():
                     check_launch_policy(app, log)
+            if args.mode == "full":
+                # Preserve the policy result if a stricter update check fails.
                 print("VAULTA_DEVICE_GATEKEEPER=PASS", file=log, flush=True)
                 print("VAULTA_DEVICE_GATEKEEPER=PASS", flush=True)
                 for build, app in apps.items():
@@ -196,6 +212,7 @@ def main():
                     subprocess.run([GATE, app, TEAM], check=True, stdout=log,
                                    stderr=subprocess.STDOUT)
                 phase = "update and rollback"
+                old, new = apps.values()
                 subprocess.run([UPDATE, old, new, TEAM], check=True, stdout=log,
                                stderr=subprocess.STDOUT)
         except (Exception, KeyboardInterrupt) as error:
@@ -223,8 +240,9 @@ def main():
     print(summary)
 
 
-try:
-    main()
-except Exception as error:
-    sys.exit(f"FAIL: {error}")
+if __name__ == "__main__":
+    try:
+        main()
+    except Exception as error:
+        sys.exit(f"FAIL: {error}")
 PY

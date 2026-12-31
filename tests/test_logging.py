@@ -175,6 +175,42 @@ test result: FAILED. 0 passed; 2 failed; 0 ignored; 0 measured; 3 filtered out; 
                 self.assertEqual(self.run_general_failure("loopback Git", "\n".join(lines), 101),
                                  [])
 
+    def test_loopback_git_reports_last_allowed_phase_from_failed_child(self):
+        payload = """test vault_git_remote ... FAILED
+failures:
+
+---- vault_git_remote stdout ----
+    stderr:
+        Vaulta Git fixture phase: setup
+        Vaulta Git fixture phase: approved remote
+        Vaulta Git fixture phase: fixture-secret /tmp/private
+        assertion `left == right` failed: Vaulta Git fixture reason: approval mismatch
+        Vaulta Git fixture reason: fixture-secret
+Vaulta Git fixture phase: locked remote
+---- vault_certificate_after_reopen stdout ----
+        Vaulta Git fixture phase: reopened remote
+
+failures:
+    vault_git_remote
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 3 filtered out; finished in 0.05s"""
+        self.assertEqual(self.run_general_failure("loopback Git", payload, 101), [
+            "FAIL vault_git_remote [approved remote / approval mismatch]",
+        ])
+        unscoped = payload.replace("---- vault_git_remote stdout ----",
+                                   "---- vault_signing_and_lock stdout ----")
+        self.assertEqual(self.run_general_failure("loopback Git", unscoped, 101), [
+            "FAIL vault_git_remote",
+        ])
+        later_result = """---- vault_git_remote stdout ----
+    stderr:
+        Vaulta Git fixture phase: reopened remote
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out"""
+        self.assertEqual(self.run_general_failure("loopback Git", unscoped + "\n" + later_result, 101), [
+            "FAIL vault_git_remote",
+        ])
+
     def test_general_diagnostics_fail_closed(self):
         for check in ("Rust", "release controls", "loopback Git"):
             for broken in (False, True):

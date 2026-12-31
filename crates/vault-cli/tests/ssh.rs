@@ -69,21 +69,29 @@ fn vault_git_remote() {
     if isolated("vault_git_remote", true) {
         return;
     }
+    eprintln!("Vaulta Git fixture phase: setup");
     let host = Host::new();
     let python = env::var("VAULTA_TEST_PYTHON").unwrap();
     fs::write("remote.py", include_str!("../../ssh-agent/tests/remote.py")).unwrap();
     fs::write("authorized", format!("{}\n", host.public)).unwrap();
+    eprintln!("Vaulta Git fixture phase: commit signing");
     host.sign_and_verify();
     let remote = |decision, success| host.run(&python, &["remote.py"], decision, success);
+    eprintln!("Vaulta Git fixture phase: read HEAD");
     let head = host.run("git", &["rev-parse", "HEAD"], Approval::None, true);
+    eprintln!("Vaulta Git fixture phase: approved remote");
     let refs = remote(Approval::Sign, true);
     assert_eq!(
         refs.stdout.split(|c| *c == b'\t').next(),
         head.stdout.split(|c| *c == b'\n').next()
     );
+    eprintln!("Vaulta Git fixture phase: lock during approval");
     assert!(remote(Approval::Lock, false).stdout.is_empty());
+    eprintln!("Vaulta Git fixture phase: locked remote");
     assert!(remote(Approval::None, false).stdout.is_empty());
+    eprintln!("Vaulta Git fixture phase: reopen vault");
     host.reopen();
+    eprintln!("Vaulta Git fixture phase: reopened remote");
     assert_eq!(remote(Approval::Sign, true).stdout, refs.stdout);
 }
 
@@ -386,13 +394,13 @@ impl Host {
             if start.elapsed() > Duration::from_secs(25) {
                 let _ = child.kill();
                 let _ = child.wait();
-                panic!("timeout waiting for {tool}");
+                panic!("Vaulta Git fixture reason: child timeout\ntimeout waiting for {tool}");
             }
             let pending = self.service.pending_approval();
             if !pending.is_empty() {
                 assert!(
                     !prompted && approval != Approval::None,
-                    "unexpected approval for {tool}"
+                    "Vaulta Git fixture reason: unexpected approval\nunexpected approval for {tool}"
                 );
                 prompted = true;
                 let request: Value = serde_json::from_str(&pending).unwrap();
@@ -421,12 +429,12 @@ impl Host {
         assert_eq!(
             prompted,
             approval != Approval::None,
-            "missing prompt for {tool}"
+            "Vaulta Git fixture reason: approval mismatch\nmissing prompt for {tool}"
         );
         assert_eq!(
             output.status.success(),
             success,
-            "{tool} {:?}",
+            "Vaulta Git fixture reason: child exit mismatch\n{tool} {:?}",
             output.status.code()
         );
         output

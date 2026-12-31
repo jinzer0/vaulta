@@ -104,6 +104,7 @@ Vaulta 0.1.0 (빌드 1, arm64)의 최적화 후보 복사본을 Developer ID App
 - **원격 XCUITest 3개 통과** · `f8ce784`의 macOS 15·Xcode 26.3에서 실제 라이트, 다크, 저장 실패와 백업 복구 시험을 모두 통과했다. XCTest 없이 실행하는 확인창 선택 회귀 시험도 통과했다. [UI 작업](https://github.com/jinzer0/vaulta/actions/runs/52989278193/job/164067476437)
 - **APFS GUI 시험을 추가한 뒤 원격 XCUITest 재통과** · `c71f877`에서 기본 UI 작업은 실제 라이트, 다크, 저장 실패와 백업 복구 시험 세 건을 다시 통과했다. 확인창 선택 회귀 시험도 통과했다. APFS 공간 부족 GUI 시험은 앞서 이 Mac의 별도 실행으로 확인했다. [UI 작업](https://github.com/jinzer0/vaulta/actions/runs/52992546353/job/164078527808)
 - **배포 로그 변경 뒤 원격 재검증** · `b4b48ec`의 UI 작업은 다시 통과했다. 일반 작업은 `loopback Git` 단계에서 종료 코드 101로 실패했다. 완료된 로그의 허용 목록에서 `vault_git_remote`를 확인했고 세부 원인은 아직 확인 중이다. [전체 실행](https://github.com/jinzer0/vaulta/actions/runs/52992977929)
+- **Git 실패 진단 세분화** · `vault_git_remote`에 준비, 첫 인증, 승인 중 잠금, 잠금 상태, 재열기 뒤 인증의 고정 단계를 추가했다. CI 요약은 실패한 libtest 결과 블록에서 허용 목록의 단계와 오류 분류만 읽는다. 이 Mac의 정상 루프백은 통과했고 시험 프로세스의 시작 실패를 주입하면 종료 코드 101과 `approved remote / approval mismatch`를 재현했다. 이전 원격 실패의 세부 원인은 별도 확인이 필요하다.
 - **동일 커밋의 전체 원격 검증 통과** · `f8ce784`에서 일반 macOS 작업과 UI 작업이 모두 통과했다. 일반 작업은 Git·SSH 루프백, KDBX 호환성, Swift, 확장 빌드와 라이선스 고지 검사를 포함한다. [전체 실행](https://github.com/jinzer0/vaulta/actions/runs/52989278193)
 - **일반 CI 재통과** · `a66f61e`에서 Git·SSH 루프백을 활성화한 일반 작업과 전체 검증 스크립트가 통과했다. macOS 앱에 새로 포함한 고지와 배포 검사를 포함한 실행이다. 같은 커밋의 UI 작업은 앞에 기록한 XCTest 런타임 오류에서 멈췄다. [일반 작업](https://github.com/jinzer0/vaulta/actions/runs/52988634176/job/164065322588)
 

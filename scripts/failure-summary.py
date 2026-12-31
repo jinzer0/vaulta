@@ -68,7 +68,47 @@ def loopback_git_failures(lines):
     result = (r"test result: FAILED\. [0-9]+ passed; [1-9][0-9]* failed; "
               r"[0-9]+ ignored; [0-9]+ measured; [0-9]+ filtered out"
               r"(?:; finished in [0-9]+\.[0-9]{2}s)?\Z")
-    yield from libtest_failures(lines, names, result)
+    start = 0
+    for index, line in enumerate(lines):
+        if not line.startswith("test result: "):
+            continue
+        report = lines[start:index + 1]
+        start = index + 1
+        for failure in libtest_failures(report, names, result):
+            if failure == "FAIL vault_git_remote":
+                diagnostic = vault_git_diagnostic(report)
+                if diagnostic:
+                    failure += f" [{diagnostic}]"
+            yield failure
+
+
+def vault_git_diagnostic(lines):
+    labels = ("setup", "commit signing", "read HEAD", "approved remote",
+              "lock during approval", "locked remote", "reopen vault", "reopened remote")
+    phases = {f"Vaulta Git fixture phase: {label}": label for label in labels}
+    reasons = {f"Vaulta Git fixture reason: {label}": label for label in
+               ("child timeout", "unexpected approval", "approval mismatch", "child exit mismatch")}
+    in_test = False
+    in_stderr = False
+    phase = None
+    reason = None
+    for line in lines:
+        if line.startswith("---- ") or line == "failures:":
+            in_test = line == "---- vault_git_remote stdout ----"
+            in_stderr = False
+        elif in_test and line == "    stderr:":
+            in_stderr = True
+        elif in_stderr and line.startswith("    "):
+            message = line.lstrip(" ")
+            if message in phases:
+                phase = phases[message]
+                reason = None
+            else:
+                detail = message.removeprefix("assertion `left == right` failed: ")
+                reason = reasons.get(detail, reason)
+    if phase and reason:
+        return f"{phase} / {reason}"
+    return phase
 
 
 def libtest_failures(lines, names, failed_result=r"test result: FAILED\."):

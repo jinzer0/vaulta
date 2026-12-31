@@ -116,7 +116,7 @@ SSH 시험은 실제 OpenSSH·Git과 시험용 승인 백엔드를 사용한다.
 |---|---|---|---|---|
 | 4 | B05 | SSH 전용 항목 | [`importMoveAndReopen`][sshui] 화면 밖에서 OpenSSH 키를 가져와 그룹 이동·저장·잠금·재열기 후 개인키 가림 확인 | 파일 선택을 주입하고 초안에서 그룹을 지정. 실제 선택과 드래그 미검증 |
 | 4 | B27 | 치환·URL·명령 승인 | [`resolvedActionsRequireOneApprovalEach`][actions] 실제 로컬 명령을 승인 후 한 번만 실행. 취소·재사용·재열기 후 거부. URL은 시험용 열기 함수로 대조 | 실제 승인 창과 브라우저 열기 확인 |
-| 4 | D17 | 전역·항목별 Auto-Type | [`autoTypeStopsOnFocusLossAndVaultLock`][actions] 기록용 대상에서 전역·사용자 지정 입력 도중 포커스 변경과 금고 잠금 시 중단 확인. [실기기 기록](verification-results.md)에서 활성 수신 앱으로 전역·항목별 전송, 승인 취소, 로컬 서명 수정본의 포커스 이탈 시 중단을 확인했다. 공증 빌드 3의 직접 승인에서 비활성 앱을 다시 활성화해 지정 창에만 입력했다. | 빌드 3의 화면 자동화 승인은 중단됐다. 실제 macOS 화면 잠금·해제 중 입력 중단과 재개 방지 확인 |
+| 4 | D17 | 전역·항목별 Auto-Type | [`autoTypeStopsOnFocusLossAndVaultLock`][actions] 기록용 대상에서 전역·사용자 지정 입력 도중 포커스 변경과 금고 잠금 시 중단 확인. [실기기 기록](verification-results.md)에서 활성 수신 앱으로 전역·항목별 전송, 승인 취소, 로컬 서명 수정본의 포커스 이탈 시 중단을 확인했다. 공증 빌드 3의 직접 승인에서 비활성 앱을 다시 활성화해 지정 창에만 입력했다. 공증 빌드 10에서 실제 화면 잠금 시 합성 입력 7자에서 중단되고 해제 후 금고 잠금을 확인했다. 금고 재열기 뒤 B에 초점이 유지된 18.7초 동안 자동 재개는 없었다. | 화면 전환 중 합성값과 다른 문자가 섞였고 초점 유지 목표 26초를 채우지 못했다. 입력 간섭을 통제해 재실행 |
 | 4 | G01 | OpenSSH 가져오기 | [`encrypted_openssh_import`][ssh] 암호 오류 거부. [`importMoveAndReopen`][sshui] 원본 제거 후 공개키 복사값과 표시 지문 대조 | 전용 클립보드와 시험용 파일 선택 사용 |
 | 4 | G02 | SSH 키 생성 | [`openssh_keys_and_git`][ssh] Ed25519·RSA·ECDSA의 공개키·지문·서명을 OpenSSH로 검증 | 배포 대상 Mac별 기본 OpenSSH와 재확인 |
 | 4 | G03 | 키 열거·서명 통제 | [`vault_signing_and_lock`][vaultssh] 제품 서비스와 ssh-add로 키 목록·승인 대기 중 잠금 확인. [실제 서명 전달 시험](../crates/vault-ffi/src/tests.rs)에서 서명을 만든 뒤 소켓 전송 전에 잠금·재인증하면 이전 서명을 거부하고 새 승인으로 서명 | 실제 승인 창 조작과 동시에 잠금 확인 |

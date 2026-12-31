@@ -2,13 +2,13 @@ import AppKit
 import ApplicationServices
 import XCTest
 
-final class VaultaRecoveryUITests: XCTestCase {
+extension XCTestCase {
     private typealias ScopedConfirmation = (action: XCUIElement, cancel: XCUIElement, controls: ConfirmationControls)
 
     // Attribute helper failures to the lookup and leave click attribution to XCTest.
     @MainActor
-    private func confirmationButton(in app: XCUIApplication, title: String, action: String, cancel: String,
-                                    line: UInt = #line) -> XCUIElement? {
+    func confirmationButton(in app: XCUIApplication, title: String, action: String, cancel: String,
+                            line: UInt = #line) -> XCUIElement? {
         func exactName(_ name: String) -> NSPredicate {
             NSPredicate(format: "identifier == %@ OR label == %@ OR title == %@", name, name, name)
         }
@@ -123,7 +123,9 @@ final class VaultaRecoveryUITests: XCTestCase {
               !target.isTerminated, NSWorkspace.shared.frontmostApplication?.processIdentifier == pid else { return nil }
         return AXUIElementPerformAction(button, kAXPressAction as CFString)
     }
+}
 
+final class VaultaRecoveryUITests: XCTestCase {
     @MainActor
     func testFailedSaveAndBackupRecovery() throws {
         continueAfterFailure = false

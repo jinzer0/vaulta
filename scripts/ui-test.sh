@@ -55,7 +55,8 @@ command -v xcodegen >/dev/null || { echo "Install XcodeGen 2.49.1 on the test ru
 codesign --verify --strict --deep "$app"
 work=$(mktemp -d /private/tmp/vaulta-test.XXXXXXXX)
 trap 'rm -r -- "$work"' EXIT
-cp tests/macos-ui/{project.yml,VaultaUITests.swift,VaultaRecoveryUITests.swift,VaultaDiskFullUITests.swift,ConfirmationSelection.swift} "$work/"
+cp tests/macos-ui/{project.yml,ConfirmationSelection.swift,WorkspaceTestSession.swift} "$work/"
+cp tests/macos-ui/{VaultaUITests,VaultaRecoveryUITests,VaultaDiskFullUITests,VaultaPrivateRecordUITests,VaultaClassificationUITests,VaultaGeneratorUITests,VaultaTrashUITests}.swift "$work/"
 ditto "$app" "$work/Vaulta.app"
 cp "$app/Contents/Info.plist" "$work/UIInfo.plist"
 plutil -replace CFBundleIdentifier -string '$(PRODUCT_BUNDLE_IDENTIFIER)' "$work/UIInfo.plist"
@@ -82,10 +83,21 @@ import re
 import sys
 
 recovery_case = "testFailedSaveAndBackupRecovery()"
+detailed_cases = {
+    "testPrivateRecordMaskingAndReopen()": "VaultaPrivateRecordUITests",
+    "testClassificationAndSorting()": "VaultaClassificationUITests",
+    "testGeneratorOptionsAndApply()": "VaultaGeneratorUITests",
+    "testTrashRestoreAndPermanentDeletion()": "VaultaTrashUITests",
+}
 expected = {
-    "disk-full": ("testRealAPFSSpaceFailureAndRetry()",),
-    "recovery-only": (recovery_case,),
-    "workspace": ("testDarkWorkspace()", "testLightWorkspace()", recovery_case),
+    "disk-full": {"testRealAPFSSpaceFailureAndRetry()": "VaultaDiskFullUITests"},
+    "recovery-only": {recovery_case: "VaultaRecoveryUITests"},
+    "workspace": {
+        "testDarkWorkspace()": "VaultaUITests",
+        "testLightWorkspace()": "VaultaUITests",
+        recovery_case: "VaultaRecoveryUITests",
+        **detailed_cases,
+    },
 }[sys.argv[2]]
 status = int(sys.argv[1])
 tests = {}
@@ -126,9 +138,9 @@ if status or case_count != len(expected) or any(tests.get(name) != "Passed" for 
         "XCTAssertTrue failed - confirmation-axpress-rejected": " [confirmation-axpress-rejected]",
     }
 
-    def diagnostic(message, recovery):
+    def diagnostic(message, confirmation):
         message = message.strip()
-        if recovery and message in confirmation_failures:
+        if confirmation and message in confirmation_failures:
             return confirmation_failures[message]
         if message in ("failed - note-value-unavailable", "failed - note-value-mismatch",
                        "failed - note-line-break-missing"):
@@ -164,8 +176,8 @@ if status or case_count != len(expected) or any(tests.get(name) != "Passed" for 
         return ""
 
     site = re.compile(
-        r"(?:/[^\r\n]*/)?(Vaulta(?:Recovery|DiskFull)?UITests)\.swift:([1-9][0-9]{0,5}): "
-        r"error: -\[VaultaUITests\.\1 ([A-Za-z0-9_]+)\] :"
+        r"(?:/[^\r\n]*/)?([A-Za-z]+)\.swift:([1-9][0-9]{0,5}): "
+        r"error: -\[VaultaUITests\.([A-Za-z]+) ([A-Za-z0-9_]+)\] :"
     )
     counts = re.compile(
         r"Vaulta confirmation counts: alerts=[0-9]{1,3} dialogs=[0-9]{1,3} sheets=[0-9]{1,3} "
@@ -182,14 +194,16 @@ if status or case_count != len(expected) or any(tests.get(name) != "Passed" for 
                 match = site.match(line)
                 if not match:
                     continue
-                suite, number, method = match.groups()
+                filename, number, suite, method = match.groups()
                 name = method + "()"
-                if name not in expected or tests.get(name) != "Failed":
+                if expected.get(name) != suite or tests.get(name) != "Failed":
                     continue
-                location = f"{name} {suite}.swift:{int(number)}"
+                if filename != suite and not (filename == "WorkspaceTestSession" and name in detailed_cases):
+                    continue
+                location = f"{name} {filename}.swift:{int(number)}"
                 if location not in seen:
-                    recovery = suite == "VaultaRecoveryUITests" and name == recovery_case
-                    print(location + diagnostic(line[match.end():], recovery), file=sys.stderr)
+                    confirmation = name in (recovery_case, "testTrashRestoreAndPermanentDeletion()")
+                    print(location + diagnostic(line[match.end():], confirmation), file=sys.stderr)
                     seen.add(location)
     except OSError:
         pass

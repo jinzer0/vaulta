@@ -19,6 +19,8 @@ To check recovery on the signed candidate by itself, run `scripts/ui-test.sh --e
 
 The two theme cases sample the empty window background, create a vault, save a login, check masking, lock, restart and reopen. They test keyboard focus from quick search to the matched detail and editor, secure text entry, and locking after revealing a test value. The recovery case tests a write-permission failure, preservation of the unsaved edit, restoration of an earlier encrypted snapshot and reopening both vaults. Actual VoiceOver speech, cross-app keyboard shortcuts, the system clipboard and production signing require separate checks.
 
+The workspace suite also checks private-record masking and persistence, folder moves and sidebar filters, Recent ordering, Trash restore and permanent deletion, and generator settings and application to an entry. The runner requires a passing result for every selected case.
+
 Run the confirmation selection regression checks from the repository root. They use synthetic control frames and work with the macOS Command Line Tools.
 
 ```sh

@@ -327,6 +327,9 @@ private stderr"""
                 self.assertEqual(result.stderr, "Check failed (exit 1). Output withheld.\n" +
                                  ("" if broken else "FAIL KDBX KeePassXC lookup\n"))
 
+    workspace_added_cases = ("testPrivateRecordMaskingAndReopen", "testClassificationAndSorting",
+                             "testGeneratorOptionsAndApply", "testTrashRestoreAndPermanentDeletion")
+
     def run_ui(self, payload, report="", status=17, disk_full=False):
         root = pathlib.Path(__file__).resolve().parents[1]
         with tempfile.TemporaryDirectory() as folder:
@@ -381,6 +384,32 @@ fi
         self.assertEqual(result.returncode, 17)
         self.assertNotIn("unlisted-private-ui-value", result.stdout + result.stderr)
 
+    def test_workspace_ui_requires_new_cases_and_redacts_failure_details(self):
+        ordinary = ("testDarkWorkspace", "testLightWorkspace", "testFailedSaveAndBackupRecovery")
+        added = self.workspace_added_cases
+
+        def report(names, failure=None):
+            return json.dumps({"testNodes": [
+                {"nodeType": "Test Case", "name": name + "()",
+                 "result": "Failed" if name == failure else "Passed"}
+                for name in names]})
+
+        self.assertEqual(self.run_ui("", report(ordinary), status=0).returncode, 1)
+        complete = self.run_ui("", report(ordinary + added), status=0)
+        self.assertEqual(complete.returncode, 0)
+        self.assertEqual(set(complete.stdout.splitlines()), {name + "() PASS" for name in ordinary + added})
+        failure = added[0]
+        payload = (f"/tmp/private/VaultaPrivateRecordUITests.swift:59: error: "
+                   f"-[VaultaUITests.VaultaPrivateRecordUITests {failure}] : private input\n"
+                   f"/tmp/private/WorkspaceTestSession.swift:30: error: "
+                   f"-[VaultaUITests.VaultaPrivateRecordUITests {failure}] : private helper input\n"
+                   f"/tmp/private/VaultaClassificationUITests.swift:60: error: "
+                   f"-[VaultaUITests.VaultaClassificationUITests {failure}] : wrong suite")
+        failed = self.run_ui(payload, report(ordinary + added, failure=failure), status=65)
+        self.assertEqual(failed.returncode, 65)
+        self.assertEqual(failed.stderr.splitlines(), [f"{failure}() VaultaPrivateRecordUITests.swift:59",
+                                                      f"{failure}() WorkspaceTestSession.swift:30"])
+
     def test_ui_runner_reports_an_exact_automation_startup_timeout(self):
         message = ("The test runner failed to initialize for UI testing. "
                    "(Underlying Error: Timed out while enabling automation mode.)")
@@ -418,7 +447,8 @@ fi
                 self.assertEqual(result.returncode, status or 1)
                 self.assertEqual(result.stdout.splitlines(), [
                     "testDarkWorkspace() FAIL", "testLightWorkspace() PASS",
-                    "testFailedSaveAndBackupRecovery() FAIL"])
+                    "testFailedSaveAndBackupRecovery() FAIL",
+                    *(f"{name}() NOT VERIFIED" for name in self.workspace_added_cases)])
                 self.assertEqual(result.stderr.splitlines(), [
                     "testDarkWorkspace() VaultaUITests.swift:42",
                     "testFailedSaveAndBackupRecovery() VaultaRecoveryUITests.swift:79"])
@@ -460,7 +490,8 @@ fi
                 self.assertEqual(result.returncode, 17)
                 self.assertEqual(result.stdout.splitlines(), [
                     "testDarkWorkspace() FAIL", "testLightWorkspace() PASS",
-                    "testFailedSaveAndBackupRecovery() NOT VERIFIED"])
+                    "testFailedSaveAndBackupRecovery() NOT VERIFIED",
+                    *(f"{name}() NOT VERIFIED" for name in self.workspace_added_cases)])
                 self.assertEqual(result.stderr.splitlines(), [
                     "testDarkWorkspace() VaultaUITests.swift:59" + suffix])
 
@@ -495,7 +526,8 @@ fi
         self.assertEqual(result.returncode, 17)
         self.assertEqual(result.stdout.splitlines(), [
             "testDarkWorkspace() PASS", "testLightWorkspace() PASS",
-            "testFailedSaveAndBackupRecovery() FAIL"])
+            "testFailedSaveAndBackupRecovery() FAIL",
+            *(f"{name}() NOT VERIFIED" for name in self.workspace_added_cases)])
         self.assertEqual(result.stderr.splitlines(), [
             f"testFailedSaveAndBackupRecovery() VaultaRecoveryUITests.swift:{number}{suffix}"
             for number, (_, suffix) in enumerate(diagnostics, 242)])

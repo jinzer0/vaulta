@@ -33,7 +33,12 @@ elif [[ $# == 1 && ${1:-} == --workspace-details ]]; then
     selection+=(
         -skip-testing:VaultaUITests/VaultaUITests
         -skip-testing:VaultaUITests/VaultaRecoveryUITests
+        -skip-testing:VaultaUITests/VaultaRecoveryMaterialUITests
     )
+elif [[ $# == 1 && ${1:-} == --workspace-recovery-material ]]; then
+    shift
+    mode=workspace-recovery-material
+    selection=(-only-testing:VaultaUITests/VaultaRecoveryMaterialUITests)
 fi
 if [[ ${1:-} == --exact-app && ( $# == 2 || ( $mode == workspace && $# == 3 && $3 == --recovery-only ) ) ]]; then
     case "$2" in
@@ -57,7 +62,7 @@ if [[ ${1:-} == --exact-app && ( $# == 2 || ( $mode == workspace && $# == 3 && $
         selection=(-only-testing:VaultaUITests/VaultaRecoveryUITests/testFailedSaveAndBackupRecovery)
     fi
 elif [[ $# != 0 ]]; then
-    echo "Usage: scripts/ui-test.sh [--workspace-core | --workspace-details | --disk-full [--exact-app PATH] | --exact-app PATH [--recovery-only]]" >&2
+    echo "Usage: scripts/ui-test.sh [--workspace-core | --workspace-details | --workspace-recovery-material | --disk-full [--exact-app PATH] | --exact-app PATH [--recovery-only]]" >&2
     exit 2
 fi
 if ! xcrun --find xcodebuild >/dev/null 2>&1 || ! xcodebuild -version >/dev/null 2>&1; then
@@ -110,14 +115,15 @@ detailed_cases = {
     "testTrashRestoreAndPermanentDeletion()": "VaultaTrashUITests",
     "testDeveloperCredentialFieldsAndMasking()": "VaultaDeveloperCredentialUITests",
     "testOTPEnrollmentErrorsAndCountdown()": "VaultaOTPEnrollmentUITests",
-    "testRecoveryMaterialMaskingAndReopen()": "VaultaRecoveryMaterialUITests",
 }
+recovery_material_cases = {"testRecoveryMaterialMaskingAndReopen()": "VaultaRecoveryMaterialUITests"}
 expected = {
     "disk-full": {"testRealAPFSSpaceFailureAndRetry()": "VaultaDiskFullUITests"},
     "recovery-only": {recovery_case: "VaultaRecoveryUITests"},
-    "workspace": {**core_cases, **detailed_cases},
+    "workspace": {**core_cases, **detailed_cases, **recovery_material_cases},
     "workspace-core": core_cases,
     "workspace-details": detailed_cases,
+    "workspace-recovery-material": recovery_material_cases,
 }[sys.argv[2]]
 status = int(sys.argv[1])
 tests = {}

@@ -12,7 +12,7 @@
 
 확장 런타임, 잠금 파일, 제출 스크립트와 네이티브 메시징 소스는 `51c8ad2`에서 `54d9a55`까지 같다. Chrome·Firefox 제출 ZIP의 해시와 고지, Firefox 소스 ZIP의 49개 파일을 대조했다. 이 변경 지점의 앱 배포에는 기존 제출 ZIP을 사용할 수 있다. [확장과 소스 ZIP 해시](verification-results.md#firefox-기본-포트-수정과-확장-제출본)
 
-`8f8a81a`는 폴더 관리창 선택기의 접근성 식별자를 추가한다. 휴지통의 후속 변경은 시험 코드다. 배포 담당자 팀의 유효한 Developer ID Application 신원을 한 개 확인했고, 공증 프로필로 Apple의 빌드 12 제출 건과 `Accepted` 상태를 대조했다. Apple이 기록한 해시는 기존 제출 ZIP과 일치했다. 다음 후보의 일반 macOS와 두 UI 작업은 같은 소스 커밋의 결과를 사용한다. [후속 CI](https://github.com/jinzer0/vaulta/actions/runs/53051779771)
+`8f8a81a`는 폴더 관리창 선택기의 접근성 식별자를 추가한다. 휴지통의 후속 변경은 시험 코드다. 배포 담당자 팀의 유효한 Developer ID Application 신원을 한 개 확인했고, 공증 프로필로 Apple의 빌드 12 제출 건과 `Accepted` 상태를 대조했다. Apple이 기록한 해시는 기존 제출 ZIP과 일치했다. 다음 후보의 일반 macOS 및 기본·상세·복구 자료 UI 작업은 같은 소스 커밋의 결과를 사용한다. [후속 CI](https://github.com/jinzer0/vaulta/actions/runs/53051779771)
 
 ## 빌드 7 시점의 83개 요구사항과 CI
 

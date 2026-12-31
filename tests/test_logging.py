@@ -327,10 +327,11 @@ private stderr"""
                 self.assertEqual(result.stderr, "Check failed (exit 1). Output withheld.\n" +
                                  ("" if broken else "FAIL KDBX KeePassXC lookup\n"))
 
-    workspace_added_cases = ("testPrivateRecordMaskingAndReopen", "testClassificationAndSorting",
-                             "testGeneratorOptionsAndApply", "testTrashRestoreAndPermanentDeletion",
-                             "testDeveloperCredentialFieldsAndMasking", "testOTPEnrollmentErrorsAndCountdown",
-                             "testRecoveryMaterialMaskingAndReopen")
+    workspace_details_cases = ("testPrivateRecordMaskingAndReopen", "testClassificationAndSorting",
+                               "testGeneratorOptionsAndApply", "testTrashRestoreAndPermanentDeletion",
+                               "testDeveloperCredentialFieldsAndMasking", "testOTPEnrollmentErrorsAndCountdown")
+    recovery_material_case = "testRecoveryMaterialMaskingAndReopen"
+    workspace_added_cases = workspace_details_cases + (recovery_material_case,)
 
     def run_ui(self, payload, report="", status=17, disk_full=False, hosted=False, suite=None):
         root = pathlib.Path(__file__).resolve().parents[1]
@@ -358,7 +359,10 @@ if [[ "$1" == test ]]; then
         details)
             [[ " $* " == *' -skip-testing:VaultaUITests/VaultaUITests '* &&
                " $* " == *' -skip-testing:VaultaUITests/VaultaRecoveryUITests '* &&
+               " $* " == *' -skip-testing:VaultaUITests/VaultaRecoveryMaterialUITests '* &&
                " $* " == *' -skip-testing:VaultaUITests/VaultaDiskFullUITests '* ]] || exit 98 ;;
+        recovery-material)
+            [[ " $* " == *' -only-testing:VaultaUITests/VaultaRecoveryMaterialUITests '* ]] || exit 98 ;;
         *) [[ " $* " == *' -skip-testing:VaultaUITests/VaultaDiskFullUITests '* ]] || exit 98 ;;
     esac
     echo "$PAYLOAD"
@@ -445,7 +449,7 @@ fi
 
     def test_split_workspace_ui_requires_only_the_selected_cases_and_witness(self):
         core = ("testDarkWorkspace", "testLightWorkspace", "testFailedSaveAndBackupRecovery")
-        details = self.workspace_added_cases
+        details = self.workspace_details_cases
 
         def report(names):
             return json.dumps({"testNodes": [
@@ -466,6 +470,13 @@ fi
                 missing = self.run_ui("", report(names), status=0, hosted=True, suite=suite)
                 self.assertEqual(missing.returncode, 1)
                 self.assertIn(label + " NOT VERIFIED", missing.stdout)
+
+        recovery = self.recovery_material_case
+        complete = self.run_ui("", report((recovery,)), status=0, hosted=True, suite="recovery-material")
+        self.assertEqual(complete.returncode, 0)
+        self.assertEqual(complete.stdout, f"{recovery}() PASS\n")
+        other = self.run_ui("", report((recovery, core[0])), status=0, hosted=True, suite="recovery-material")
+        self.assertEqual(other.returncode, 1)
 
     def test_ui_runner_reports_an_exact_automation_startup_timeout(self):
         message = ("The test runner failed to initialize for UI testing. "

@@ -17,6 +17,15 @@ elif [[ $# != 0 ]]; then
     echo "Usage: scripts/build-app.sh [--candidate]" >&2
     exit 2
 fi
+
+# Use Cargo's compiler environment overrides, or the active rustup/PATH compiler.
+rust_sysroot=$("${RUSTC-${CARGO_BUILD_RUSTC-rustc}}" --print sysroot)
+rust_notice="$rust_sysroot/share/doc/rust/COPYRIGHT-library.html"
+if [[ ! -f "$rust_notice" || ! -r "$rust_notice" || ! -s "$rust_notice" ]]; then
+    printf 'Rust standard library copyright notice unavailable: %s\n' "$rust_notice" >&2
+    exit 1
+fi
+
 scripts/build-bridge.sh "$@"
 cargo build --locked --profile "$cargo_profile" -p vault-cli -p native-host
 swift build --package-path apps/macos -c "$profile" --product Vaulta
@@ -30,6 +39,7 @@ cp packaging/Info.plist "$app/Contents/"
 cp "$bin/Vaulta" "$app/Contents/MacOS/"
 cp "target/$profile"/{native-host,vaulta} "$app/Contents/Helpers/"
 cp LICENSE "$app/Contents/Resources/"
+cp "$rust_notice" "$app/Contents/Resources/Rust-Standard-Library-Copyright.html"
 cp crates/vault-codes/NOTICE.md "$app/Contents/Resources/Wordlist-Notice.md"
 python3 scripts/notices.py macos > "$app/Contents/Resources/Third-Party-Notices.txt"
 for bundle in "$bin"/*.bundle; do

@@ -10,6 +10,20 @@ from licenses import ROOT, REVIEWED, inventory
 
 LICENSES_PATH = ROOT / "packaging/licenses"
 NPM_LICENSES = {"wxt 0.21.5": LICENSES_PATH / "wxt-0.21.5.txt"}
+MPL_LICENSE = LICENSES_PATH / "05b45b110f652d58d94c653992aeb3adc3a094f4.txt"
+GO_PUBLIC_SUFFIX_LICENSE = LICENSES_PATH / "golang-x-net-v0.59.0.txt"
+PSL_SOURCES = {
+    # tldts commit 2dba77d4f3e4c6bfd2cba221c824248e19f1ec60, trie blob
+    # 7f309562ce0fd10a514b949a5fd7f6d52fe8bda4, and its publicsuffix/list gitlink.
+    ("extension", "tldts"): (
+        "7.6.10",
+        "https://github.com/publicsuffix/list/blob/12c041cdee5e0c1f58bbb79e9b5bb8866d556023/public_suffix_list.dat",
+    ),
+    ("macos", "public-suffix"): (
+        "v0.2.0",
+        "https://github.com/1Password/passkey-rs/blob/d619c62515ed34a62152393e2d341023726b4433/public-suffix/public_suffix_list.dat",
+    ),
+}
 
 
 def texts(folder, *, missing_license=None):
@@ -52,21 +66,35 @@ def notices(platform):
         for package, expression in sorted(packages):
             if expression not in REVIEWED:
                 raise ValueError(f"Unreviewed license expression in {package}")
+            dependency = package.removesuffix(" (proc-macro)")
+            name, version = dependency.rsplit(" ", 1)
+            reviewed_version, psl_url = PSL_SOURCES.get((platform, name), (None, None))
+            if reviewed_version is not None and version != reviewed_version:
+                raise ValueError(f"Review Public Suffix List provenance for {package}")
             if product == "extension":
-                name, version = package.rsplit(" ", 1)
                 source = ROOT / "apps/extension/node_modules" / name
                 if json.loads((source / "package.json").read_text())["version"] != version:
                     raise ValueError(f"Install lockfile version of {package}")
             else:
-                source = paths[package.removesuffix(" (proc-macro)")]
+                source = paths[dependency]
             fallback = NPM_LICENSES.get(package) if product == "extension" else None
             for text in texts(source, missing_license=fallback):
                 licenses[text].add(f"{product} / {package} ({expression})")
+            if psl_url is not None:
+                mpl = MPL_LICENSE.read_text(encoding="utf-8").strip()
+                licenses[mpl].add(f"{product} / {package} / Public Suffix List (MPL-2.0)\nSource: {psl_url}")
+            if platform == "macos" and name == "public-suffix":
+                go_license = GO_PUBLIC_SUFFIX_LICENSE.read_text(encoding="utf-8").strip()
+                licenses[go_license].add(
+                    f"{product} / {package} / Go publicsuffix code (BSD-3-Clause)\n"
+                    "Copyright 2012 The Go Authors.\n"
+                    "Source: https://github.com/golang/net/tree/v0.59.0/publicsuffix"
+                )
     if not licenses:
         raise ValueError("No third-party notices found")
     print("Vaulta experimental build — dependency notices")
     if platform == "macos":
-        print("\nUniFFI source for the MPL components is available at")
+        print("\nSource for the UniFFI MPL components is available at")
         print("https://github.com/mozilla/uniffi-rs/tree/05b45b110f652d58d94c653992aeb3adc3a094f4")
         print((ROOT / "crates/vault-codes/NOTICE.md").read_text())
     for text, components in licenses.items():

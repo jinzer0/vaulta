@@ -7,6 +7,7 @@ import tempfile
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
+RUST_NOTICE = "Contents/Resources/Rust-Standard-Library-Copyright.html"
 
 
 class BuildAppTests(unittest.TestCase):
@@ -20,6 +21,7 @@ class BuildAppTests(unittest.TestCase):
             dest.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy(ROOT / file, dest)
         (self.root / "scripts/notices.py").write_text('print("notices")')
+        self.rust_notice = self.install_rustc(self.root, b"<html>Default Rust notice</html>\n")
         for tool in ("cargo", "swift", "codesign"):
             stub = self.root / tool
             stub.write_text("""#!/bin/bash
@@ -45,13 +47,33 @@ case "$(basename "$0"):$1" in
         mkdir -p "bin/$profile"
         echo "$profile" > "bin/$profile/Vaulta"
         echo "bin/$profile" ;;
+    codesign:--force)
+        if [[ "${!#}" == *.app ]]; then
+            test -s "${!#}/Contents/Resources/Rust-Standard-Library-Copyright.html"
+        fi ;;
     codesign:--verify) exit "${VERIFY_EXIT:-0}" ;;
 esac
 """)
             stub.chmod(0o755)
 
-    def build(self, *args, verify=0):
+    def install_rustc(self, directory, notice):
+        notice_path = directory / "test sysroot/share/doc/rust/COPYRIGHT-library.html"
+        notice_path.parent.mkdir(parents=True)
+        notice_path.write_bytes(notice)
+        compiler = directory / "rustc"
+        compiler.write_text("""#!/bin/bash
+set -eu
+test "$*" = "--print sysroot"
+printf '%s\\n' "$(dirname "$0")/test sysroot"
+""")
+        compiler.chmod(0o755)
+        return notice_path
+
+    def build(self, *args, verify=0, **overrides):
         env = dict(os.environ, PATH=f"{self.root}:{os.environ['PATH']}", VERIFY_EXIT=str(verify))
+        for variable in ("RUSTC", "CARGO_BUILD_RUSTC"):
+            env.pop(variable, None)
+        env.update(overrides)
         return subprocess.run(["scripts/build-app.sh", *args], cwd=self.root,
                               capture_output=True, text=True, env=env)
 
@@ -64,6 +86,8 @@ esac
                 self.assertEqual((self.root / path / "Contents" / binary).read_text().strip(), profile)
             self.assertEqual((self.root / path / "Contents/Resources/LICENSE").read_bytes(),
                              (ROOT / "LICENSE").read_bytes())
+            self.assertEqual((self.root / path / RUST_NOTICE).read_bytes(),
+                             self.rust_notice.read_bytes())
         self.assertIn("ad-hoc", result.stdout)
         calls = (self.root / "calls").read_text().splitlines()
         for profile in ("debug", "release"):
@@ -76,6 +100,39 @@ esac
         self.assertNotEqual(self.build("--candidate", verify=1).returncode, 0)
         for path in paths:
             self.assertEqual(path.read_text(), "previous")
+
+    def test_cargo_compiler_overrides_select_the_matching_notice(self):
+        build_compiler = self.root / "Cargo build compiler"
+        rustc_override = self.root / "RUSTC compiler"
+        build_notice = self.install_rustc(build_compiler, b"Cargo build compiler notice")
+        rustc_notice = self.install_rustc(rustc_override, b"RUSTC compiler notice")
+        overrides = {"CARGO_BUILD_RUSTC": str(build_compiler / "rustc")}
+        bundled_notice = self.root / "dist/Vaulta.app" / RUST_NOTICE
+
+        result = self.build(**overrides)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(bundled_notice.read_bytes(), build_notice.read_bytes())
+
+        result = self.build(**overrides, RUSTC=str(rustc_override / "rustc"))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(bundled_notice.read_bytes(), rustc_notice.read_bytes())
+
+    def test_missing_rust_notice_stops_before_signing(self):
+        previous = self.root / "dist/candidate/Vaulta.app/Contents/MacOS/Vaulta"
+        previous.parent.mkdir(parents=True)
+        previous.write_text("previous")
+        override = self.root / "RUSTC compiler"
+        missing_notice = self.install_rustc(override, b"RUSTC compiler notice")
+        missing_notice.unlink()
+
+        result = self.build("--candidate", RUSTC=str(override / "rustc"))
+
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn(str(missing_notice), result.stderr)
+        calls = self.root / "calls"
+        if calls.exists():
+            self.assertNotIn("codesign ", calls.read_text())
+        self.assertEqual(previous.read_text(), "previous")
 
     def test_unrecognized_arguments_stop_before_build(self):
         for args in [("--release",), ("--candidate", "extra")]:

@@ -7,14 +7,68 @@ from unittest.mock import patch
 import io
 import json
 import os
+import subprocess
 from contextlib import redirect_stdout
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 from notices import notices, texts
 from licenses import ROOT, inventory
 
+PSL_DEPENDENCIES = (
+    ("extension", "extension", "tldts", "7.6.10", "MIT",
+     "https://github.com/publicsuffix/list/blob/12c041cdee5e0c1f58bbb79e9b5bb8866d556023/public_suffix_list.dat"),
+    ("macos", "vault-ffi", "public-suffix", "v0.2.0", "MIT OR Apache-2.0",
+     "https://github.com/1Password/passkey-rs/blob/d619c62515ed34a62152393e2d341023726b4433/public-suffix/public_suffix_list.dat"),
+)
+
 
 class NoticeTests(unittest.TestCase):
+    def assert_psl_notice(self, body, platform):
+        mpl = (ROOT / "packaging/licenses/05b45b110f652d58d94c653992aeb3adc3a094f4.txt").read_text().strip()
+        sections = body.split("\n" + "=" * 72 + "\n")
+        go_label = "vault-ffi / public-suffix v0.2.0 / Go publicsuffix code (BSD-3-Clause)"
+        if platform == "macos":
+            go_license = (ROOT / "packaging/licenses/golang-x-net-v0.59.0.txt").read_text().strip()
+            self.assertTrue(any(go_label in section and go_license in section for section in sections))
+        else:
+            self.assertNotIn(go_label, body)
+        for target, product, name, version, expression, url in PSL_DEPENDENCIES:
+            if target != platform:
+                self.assertNotIn(url, body)
+                continue
+            self.assertIn(f"{product} / {name} {version} ({expression})", body)
+            label = f"{product} / {name} {version} / Public Suffix List (MPL-2.0)\nSource: {url}"
+            self.assertIn(label, body)
+            self.assertTrue(any(label in section and mpl in section for section in sections))
+
+    def test_public_suffix_notices_and_unreviewed_versions(self):
+        for platform, product, name, reviewed, expression, _ in PSL_DEPENDENCIES:
+            for version in (reviewed, "99.0.0" if platform == "extension" else "v99.0.0"):
+                with self.subTest(platform=platform, version=version), TemporaryDirectory() as directory:
+                    root = Path(directory)
+                    source = root / "apps/extension/node_modules" / name
+                    source.mkdir(parents=True)
+                    (source / "LICENSE").write_text("Dependency code license")
+                    (source / "package.json").write_text(json.dumps({"version": version}))
+                    notice = root / "crates/vault-codes/NOTICE.md"
+                    notice.parent.mkdir(parents=True)
+                    notice.write_text("Wordlist notice")
+                    package = f"{name} {version}"
+                    metadata = {"packages": [{"name": name, "version": version.removeprefix("v"),
+                                              "source": "registry", "manifest_path": str(source / "Cargo.toml")}]}
+                    with patch("notices.ROOT", root), patch("notices.inventory", return_value={
+                        product: {(package, expression)},
+                    }), patch("subprocess.check_output", return_value=json.dumps(metadata)), \
+                            redirect_stdout(io.StringIO()) as output:
+                        if version == reviewed:
+                            notices(platform)
+                            self.assert_psl_notice(output.getvalue(), platform)
+                            self.assertIn("Dependency code license", output.getvalue())
+                        else:
+                            with self.assertRaisesRegex(ValueError, f"Public Suffix List.*{package}"):
+                                notices(platform)
+                            self.assertEqual(output.getvalue(), "")
+
     def test_project_license_is_apache_2_0(self):
         self.assertEqual(
             sha256((ROOT / "LICENSE").read_bytes()).hexdigest(),
@@ -43,12 +97,18 @@ class NoticeTests(unittest.TestCase):
                                  (ROOT / "LICENSE").read_bytes())
                 body = (ROOT / bundle / "Third-Party-Notices.txt").read_text()
                 self.assertFalse(str(ROOT) in body, "Build path in dependency notices")
+                self.assert_psl_notice(body, "extension" if "extension" in products else "macos")
                 for product in products:
                     self.assertTrue(packages[product], product)
                     for name, expression in packages[product]:
                         label = f"{product} / {name} ({expression})"
                         self.assertTrue(label in body, label)
                 if "vault-ffi" in products:
+                    compiler = os.environ.get("RUSTC", os.environ.get("CARGO_BUILD_RUSTC", "rustc"))
+                    sysroot = Path(subprocess.check_output([compiler, "--print", "sysroot"], text=True).strip())
+                    expected = sysroot / "share/doc/rust/COPYRIGHT-library.html"
+                    self.assertEqual((ROOT / bundle / "Rust-Standard-Library-Copyright.html").read_bytes(),
+                                     expected.read_bytes())
                     for filename in ("NOTICE", "LICENSE-MIT"):
                         text = (ROOT / "vendor/openvireo-kdbx" / filename).read_text().strip()
                         self.assertTrue(text in body, filename)

@@ -257,7 +257,7 @@ private stderr"""
                 self.assertEqual(result.stderr, "Check failed (exit 1). Output withheld.\n" +
                                  ("" if broken else "FAIL KDBX KeePassXC lookup\n"))
 
-    def run_ui(self, payload, report="", status=17):
+    def run_ui(self, payload, report="", status=17, disk_full=False):
         root = pathlib.Path(__file__).resolve().parents[1]
         with tempfile.TemporaryDirectory() as folder:
             runner = pathlib.Path(folder)
@@ -274,6 +274,10 @@ private stderr"""
                 stub = scripts / command
                 stub.write_text("""#!/bin/bash
 if [[ "$1" == test ]]; then
+    case ${EXPECT_DISK_FULL:-0} in
+        1) [[ " $* " == *' -only-testing:VaultaUITests/VaultaDiskFullUITests/testRealAPFSSpaceFailureAndRetry '* ]] || exit 98 ;;
+        *) [[ " $* " == *' -skip-testing:VaultaUITests/VaultaDiskFullUITests '* ]] || exit 98 ;;
+    esac
     echo "$PAYLOAD"
     exit "$STATUS"
 elif [[ "$1" == xcresulttool ]]; then
@@ -284,7 +288,23 @@ fi
             shutil.copy(scripts / "xcodebuild", bundle / "MacOS/Vaulta")
             env = dict(os.environ, PATH=f"{scripts}:{os.environ['PATH']}",
                        PAYLOAD=payload, REPORT=report, STATUS=str(status))
-            return subprocess.run([scripts / "ui-test.sh"], env=env, text=True, capture_output=True)
+            arguments = [scripts / "ui-test.sh"]
+            if disk_full:
+                env.update(EXPECT_DISK_FULL="1", VAULTA_ENOSPC_FS="APFS",
+                           VAULTA_ENOSPC_RUN="AbCd012345", VAULTA_ENOSPC_DEVICE="/dev/disk1s1")
+                arguments.append("--disk-full")
+            return subprocess.run(arguments, env=env, text=True, capture_output=True)
+
+    def test_disk_full_ui_requires_the_selected_case_to_pass(self):
+        case = "testRealAPFSSpaceFailureAndRetry()"
+        for result in ("Passed", "Skipped"):
+            with self.subTest(result=result):
+                report = json.dumps({"testNodes": [{"nodeType": "Test Case", "name": case, "result": result}]})
+                run = self.run_ui("unlisted-private-ui-value", report, status=0, disk_full=True)
+                passed = result == "Passed"
+                self.assertEqual(run.returncode, 0 if passed else 1)
+                self.assertEqual(run.stdout, f"{case} {'PASS' if passed else 'NOT VERIFIED'}\n")
+                self.assertNotIn("unlisted-private-ui-value", run.stderr)
 
     def test_failed_ui_runner_withholds_unspecified_values(self):
         result = self.run_ui("unlisted-private-ui-value")

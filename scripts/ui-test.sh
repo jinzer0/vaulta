@@ -3,6 +3,23 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 umask 077
+mode=workspace
+selection=(-skip-testing:VaultaUITests/VaultaDiskFullUITests)
+if [[ $# == 1 && $1 == --disk-full ]]; then
+    mode=disk-full
+    if [[ ${VAULTA_ENOSPC_FS:-} != APFS || ! ${VAULTA_ENOSPC_RUN:-} =~ ^[A-Za-z0-9]{10}$ ||
+          ! ${VAULTA_ENOSPC_DEVICE:-} =~ ^/dev/disk[0-9]+s[0-9]+$ ]]; then
+        echo "Run scripts/test-disk-full.sh --apfs --ui to prepare the disposable volume." >&2
+        exit 2
+    fi
+    export TEST_RUNNER_VAULTA_ENOSPC_FS="$VAULTA_ENOSPC_FS"
+    export TEST_RUNNER_VAULTA_ENOSPC_RUN="$VAULTA_ENOSPC_RUN"
+    export TEST_RUNNER_VAULTA_ENOSPC_DEVICE="$VAULTA_ENOSPC_DEVICE"
+    selection=(-only-testing:VaultaUITests/VaultaDiskFullUITests/testRealAPFSSpaceFailureAndRetry)
+elif [[ $# != 0 ]]; then
+    echo "Usage: scripts/ui-test.sh [--disk-full]" >&2
+    exit 2
+fi
 if ! xcrun --find xcodebuild >/dev/null 2>&1 || ! xcodebuild -version >/dev/null 2>&1; then
     echo "Full Xcode 16+ is required for XCUITest. Select it with DEVELOPER_DIR." >&2
     exit 1
@@ -13,7 +30,7 @@ app="$PWD/dist/Vaulta.app"
 codesign --verify --strict --deep "$app"
 work=$(mktemp -d /private/tmp/vaulta-test.XXXXXXXX)
 trap 'rm -r -- "$work"' EXIT
-cp tests/macos-ui/{project.yml,VaultaUITests.swift,VaultaRecoveryUITests.swift,ConfirmationSelection.swift} "$work/"
+cp tests/macos-ui/{project.yml,VaultaUITests.swift,VaultaRecoveryUITests.swift,VaultaDiskFullUITests.swift,ConfirmationSelection.swift} "$work/"
 ditto "$app" "$work/Vaulta.app"
 cp "$app/Contents/Info.plist" "$work/UIInfo.plist"
 plutil -replace CFBundleIdentifier -string '$(PRODUCT_BUNDLE_IDENTIFIER)' "$work/UIInfo.plist"
@@ -21,7 +38,7 @@ cd "$work"
 xcodegen generate
 status=0
 xcodebuild test -project VaultaUI.xcodeproj -scheme VaultaUI \
-    -destination 'platform=macOS' -parallel-testing-enabled NO \
+    -destination 'platform=macOS' -parallel-testing-enabled NO "${selection[@]}" \
     -derivedDataPath "$work/DerivedData" -resultBundlePath "$work/Tests.xcresult" \
     >"$work/build.log" 2>&1 || status=$?
 if ! xcrun xcresulttool get test-results tests --path "$work/Tests.xcresult" \
@@ -31,12 +48,14 @@ if ! xcrun xcresulttool get test-results tests --path "$work/Tests.xcresult" \
     exit 1
 fi
 # Xcode diagnostics can contain test input values and screenshots.
-python3 - "$status" <<'PY'
+python3 - "$status" "$mode" <<'PY'
 import json
 import re
 import sys
 
-expected = ("testDarkWorkspace()", "testLightWorkspace()", "testFailedSaveAndBackupRecovery()")
+recovery_case = "testFailedSaveAndBackupRecovery()"
+expected = (("testRealAPFSSpaceFailureAndRetry()",) if sys.argv[2] == "disk-full" else
+            ("testDarkWorkspace()", "testLightWorkspace()", recovery_case))
 status = int(sys.argv[1])
 tests = {}
 case_count = 0
@@ -102,7 +121,7 @@ if status or case_count != len(expected) or any(tests.get(name) != "Passed" for 
         return ""
 
     site = re.compile(
-        r"(?:/[^\r\n]*/)?(Vaulta(?:Recovery)?UITests)\.swift:([1-9][0-9]{0,5}): "
+        r"(?:/[^\r\n]*/)?(Vaulta(?:Recovery|DiskFull)?UITests)\.swift:([1-9][0-9]{0,5}): "
         r"error: -\[VaultaUITests\.\1 ([A-Za-z0-9_]+)\] :"
     )
     seen = set()
@@ -118,7 +137,7 @@ if status or case_count != len(expected) or any(tests.get(name) != "Passed" for 
                     continue
                 location = f"{name} {suite}.swift:{int(number)}"
                 if location not in seen:
-                    recovery = suite == "VaultaRecoveryUITests" and name == expected[2]
+                    recovery = suite == "VaultaRecoveryUITests" and name == recovery_case
                     print(location + diagnostic(line[match.end():], recovery), file=sys.stderr)
                     seen.add(location)
     except OSError:

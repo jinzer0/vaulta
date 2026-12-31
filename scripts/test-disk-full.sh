@@ -2,8 +2,9 @@
 # Optional macOS integration test. Never accept a caller-supplied volume.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-if [[ $(uname -s) != Darwin || $# -gt 1 || ( $# == 1 && $1 != --apfs ) || $EUID == 0 ]]; then
-    echo "Run scripts/test-disk-full.sh as a regular macOS user, optionally with --apfs." >&2
+if [[ $(uname -s) != Darwin || $EUID == 0 || ( $# != 0 && ${1:-} != --apfs ) ||
+      ( $# == 2 && $2 != --ui ) || $# -gt 2 ]]; then
+    echo "Run scripts/test-disk-full.sh [--apfs [--ui]] as a regular macOS user." >&2
     exit 1
 fi
 
@@ -19,16 +20,27 @@ work=$(mktemp -d /private/tmp/vaulta-enospc.XXXXXXXXXX)
 image="$work/test.sparseimage"
 volume="$work/volume"
 device=
+helper=
 cleanup() {
+    if [[ -n "$helper" ]]; then
+        # The helper is this shell's only background job.
+        kill %+ 2>/dev/null || true
+        wait "$helper" || true
+    fi
     if [[ -d "$volume" && $(stat -f %d "$volume") != "$(stat -f %d "$work")" ]]; then
-        # The mount could have changed while cargo was running. Never detach
+        # The mount could have changed while the test was running. Never detach
         # an unrecognized device, even if it occupies our private mountpoint.
         if [[ -z "$device" ]] || ! df -kP "$volume" |
             awk -v dev="$device" -v mount="$volume" 'NR == 2 { ok = $1 == dev && $NF == mount } END { exit !ok }'; then
             echo "Unexpected mount at $volume. Leaving the image at $image." >&2
             exit 1
         fi
-        hdiutil detach "$volume" || {
+        if ! image_device=$(VAULTA_ENOSPC_RUN="${work##*.}" VAULTA_ENOSPC_DEVICE="$device" \
+            /usr/bin/python3 -I -B scripts/test-disk-full-ui.py --detach-device); then
+            echo "Could not verify the mounted image. Leaving it at $image." >&2
+            exit 1
+        fi
+        hdiutil detach "$image_device" || {
             echo "Could not detach $volume. Leaving the image at $image." >&2
             exit 1
         }
@@ -53,5 +65,14 @@ device=$(hdiutil attach -mount required -nobrowse -noautoopen -mountpoint "$volu
         exit 1
     }
 
-VAULTA_ENOSPC_FS="$fs" VAULTA_ENOSPC_RUN=${work##*.} VAULTA_ENOSPC_DEVICE="$device" \
-    cargo test --locked -p vault-store --test disk_full -- --ignored
+export VAULTA_ENOSPC_FS="$fs" VAULTA_ENOSPC_RUN=${work##*.} VAULTA_ENOSPC_DEVICE="$device"
+if [[ ${2:-} == --ui ]]; then
+    /usr/bin/python3 -I -B scripts/test-disk-full-ui.py &
+    helper=$!
+    scripts/ui-test.sh --disk-full
+    status=0
+    wait "$helper" || status=$?
+    helper=
+    exit "$status"
+fi
+cargo test --locked -p vault-store --test disk_full -- --ignored

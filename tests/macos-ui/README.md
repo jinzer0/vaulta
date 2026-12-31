@@ -20,3 +20,11 @@ Run the confirmation selection regression checks from the repository root. They 
 ```sh
 bash tests/macos-ui/check-confirmation.sh
 ```
+
+Run the real disk-space failure test on the same disposable desktop after building the app. Select ABC or U.S. input before running it.
+
+```sh
+scripts/test-disk-full.sh --apfs --ui
+```
+
+The command mounts a private 128 MiB APFS image, fills it until writes return `ENOSPC`, and checks that a GUI save preserves the encrypted file and draft. It frees the space, retries the save, and reopens the vault to check the saved entry. The command detaches the image after the test.

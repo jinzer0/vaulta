@@ -20,7 +20,11 @@ export default defineConfig({
             gecko: {
               id: 'vaulta@vaulta.local',
               strict_min_version: '140.0',
-              data_collection_permissions: { required: ['none'] },
+              // The native vault receives the site origin, login credentials, and
+              // account display names during passkey registration.
+              data_collection_permissions: {
+                required: ['authenticationInfo', 'browsingActivity', 'personallyIdentifyingInfo'],
+              },
             },
           },
         }

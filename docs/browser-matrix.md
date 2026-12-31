@@ -38,6 +38,12 @@
 
 설치본 시험은 같은 문서에서 폼을 교체한다. 실제 페이지 이동 후의 계정 선택 유지, 물리적인 툴바 클릭·단축키·문맥 메뉴, 비공개 모드, 기본 저장 관리자와의 충돌, 네트워크 차단 환경과 배포용 확장 설치는 브라우저별로 별도 확인해야 한다.
 
+## Firefox 설치 시 데이터 고지
+
+Firefox 매니페스트는 승인된 HTTPS 사이트 출처, 로그인 정보, 패스키 등록 시 사이트가 제공한 계정 표시 이름이 로컬 Vaulta 앱에 전달되는 경로를 고지한다. Mozilla의 분류에 따라 `browsingActivity`, `authenticationInfo`, `personallyIdentifyingInfo`를 명시한다. 카드와 주소 채우기는 브라우저가 필드 이름을 요청하고 Vaulta가 해당 값을 반환한다. [Mozilla 데이터 분류](https://extensionworkshop.com/documentation/develop/firefox-builtin-data-consent/) · [네이티브 메시징에 적용되는 정책](https://extensionworkshop.com/documentation/publish/add-on-policies/#data-collection-and-transmission-disclosure-and-control)
+
+시험용 Firefox 162.0.2의 임시 프로필에서 이 매니페스트와 공증 빌드 10의 네이티브 호스트를 연결했다. 페어링·저장·재열기·잠금 시험이 통과했다. Mozilla가 서명한 설치본의 설치·업데이트 동의 화면은 별도 검증 항목이다.
+
 ## 재현 방법
 
 macOS의 `/Applications/Firefox.app`과 저장소 내 `.tools/browser-matrix/` 아래의 `Google Chrome.app`, `Microsoft Edge.app`, `Brave Browser.app`, `Vivaldi.app` 중 시험할 것만 준비한다. 실행기는 번들 ID와 개발팀 ID를 `codesign`으로 검증하고 Gatekeeper 평가를 통과한 앱만 실행한다. 브라우저를 설치하거나 다운로드하지 않는다.

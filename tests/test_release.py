@@ -127,6 +127,14 @@ class BundleTests(unittest.TestCase):
             result = subprocess.run([*verify, candidate], capture_output=True)
             self.assertNotEqual(0, result.returncode)
 
+    def test_firefox_manifest_discloses_native_data_transmission(self):
+        manifest = json.loads((self.output / "firefox-mv3/manifest.json").read_text())
+        consent = manifest["browser_specific_settings"]["gecko"]["data_collection_permissions"]
+        self.assertEqual(
+            consent,
+            {"required": ["authenticationInfo", "browsingActivity", "personallyIdentifyingInfo"]},
+        )
+
     def test_native_registration_matches_extensions_and_host(self):
         chrome = json.loads((self.output / "chrome-mv3/manifest.json").read_text())
         firefox = json.loads((self.output / "firefox-mv3/manifest.json").read_text())

@@ -195,24 +195,35 @@ fn execute(
     // blocked by a slow consumer must not retain an earlier authorization.
     for chunk in bytes.chunks(4096) {
         #[cfg(not(test))]
-        {
-            use rustix::event::{PollFd, PollFlags, Timespec, poll};
-            let stdout = io::stdout();
-            let mut fds = [PollFd::new(&stdout, PollFlags::OUT)];
-            let timeout = Timespec {
-                tv_sec: 2,
-                tv_nsec: 0,
-            };
-            poll(&mut fds, Some(&timeout)).map_err(|_| Error::Io)?;
-            if !fds[0].revents().contains(PollFlags::OUT) {
-                return Err(Error::Io);
-            }
-        }
+        wait_for_output(&io::stdout())?;
         if let Some(session) = &active {
             session.verify(&mut ipc)?
         }
         out.write_all(chunk)?;
         out.flush()?;
+    }
+    Ok(())
+}
+
+fn wait_for_output(output: &impl std::os::fd::AsFd) -> Result<()> {
+    use rustix::event::{FdSetElement, Timespec, fd_set_insert, fd_set_num_elements, select};
+    use std::os::fd::AsRawFd;
+
+    // Darwin poll reports POLLNVAL for /dev/null, which select can monitor.
+    let output = output.as_fd();
+    let fd = output.as_raw_fd();
+    let nfds = fd.checked_add(1).ok_or(Error::Io)?;
+    let mut writable = vec![FdSetElement::default(); fd_set_num_elements(1, nfds)];
+    fd_set_insert(&mut writable, fd);
+    let timeout = Timespec {
+        tv_sec: 2,
+        tv_nsec: 0,
+    };
+    // The borrowed descriptor remains open and the set has space through fd.
+    let ready = unsafe { select(nfds, None, Some(&mut writable), None, Some(&timeout)) }
+        .map_err(|_| Error::Io)?;
+    if ready != 1 {
+        return Err(Error::Io);
     }
     Ok(())
 }

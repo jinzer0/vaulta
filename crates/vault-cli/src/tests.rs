@@ -2,6 +2,15 @@ use super::*;
 use serde_json::{Value, json};
 use std::path::PathBuf;
 
+#[test]
+fn output_redirected_to_null_is_writable() {
+    let output = fs::OpenOptions::new()
+        .write(true)
+        .open("/dev/null")
+        .unwrap();
+    assert!(wait_for_output(&output).is_ok());
+}
+
 fn session() -> Value {
     json!({"ok":true,"vault":"app","generation":1,"readOnly":false})
 }

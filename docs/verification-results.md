@@ -423,6 +423,11 @@ Vaulta 0.1.0 (빌드 1, arm64)의 최적화 후보 복사본을 Developer ID App
 - `d8d1bc4`의 GitHub Actions에서 독립된 Apple Silicon macOS 15 러너 두 개를 사용했다. 첫 러너에서 합성 금고의 항목을 편집·삭제하고 암호화 백업을 만들었다. 원본과 기존 시험 홈을 제거한 뒤 복원 대조를 통과한 백업과 시험 항목 ID만 전달했다. [내보내기 작업](https://github.com/jinzer0/vaulta/actions/runs/53045951557/job/164256508248)
 - 두 번째 러너는 백업의 SHA-256을 대조했다. 처음 시도에서는 계정 전환 전 `nobody`의 전용 폴더에 들어가 권한 오류가 났다. 수정 후 계정 전환을 먼저 하고 실행 시 UID가 호출자와 다른지 확인했다. 같은 Swift 브리지의 복원 시험에서 틀린 암호 거부, 항목 ID·편집 상태·삭제 상태·OTP·첨부 바이트 대조가 통과했다. 네트워크 차단은 복원 프로세스에서 검증했다. [복원 작업](https://github.com/jinzer0/vaulta/actions/runs/53045951557/job/164260047454)
 
+## 미리보기 Spotlight와 충돌 보고서 확인
+
+- 빌드 12와 같은 `AttachmentPreview.swift`를 macOS 시험 실행기에 연결했다. 별도로 저장한 TXT·PDF 대조군의 합성 표식을 Spotlight 전역 내용 검색에서 각각 찾았다. 입력만 메모리로 받은 TXT·PDF 두 건은 실제 렌더러에서 열었다. 25초 동안 전역 내용 검색에서 두 표식 모두 발견되지 않았고 시험 홈에는 새 파일이 없었다. 마지막 검색에서도 대조군 두 건을 찾았다.
+- 별도의 시험 실행기는 TXT·PDF 렌더링을 모두 마친 뒤 `SIGABRT`로 종료했다. 생성된 macOS 충돌 보고서의 PID를 대조했고 두 합성 내용 표식은 보고서에서 발견되지 않았다. 공증 앱의 창 동작은 빌드 11에서 따로 시험했다.
+
 ## 공개 전에 남은 일
 
 1. [설계](security-design.md)와 [기술 선택](compatibility.md)의 검증 근거를 검토하고 [배포물별 재배포 조건과 고지](release.md)를 최종 확인한다. 빌드 3의 Apache-2.0 원문과 EFF 고지, macOS 의존성 292행의 고지가 해당 소스와 일치했다. `6d9c3a4`에서 Rolldown·Vite 고지를, `51f676d`에서 Public Suffix List의 플랫폼별 출처와 Go·Rust 표준 라이브러리 고지를 추가했다. 두 브라우저 빌드의 고지와 공증 빌드 4의 고지를 생성 결과와 바이트 단위로 대조했다. [확장의 Public Suffix List 원문](https://github.com/publicsuffix/list/blob/12c041cdee5e0c1f58bbb79e9b5bb8866d556023/public_suffix_list.dat) · [macOS의 Public Suffix List 원문](https://github.com/1Password/passkey-rs/blob/d619c62515ed34a62152393e2d341023726b4433/public-suffix/public_suffix_list.dat)

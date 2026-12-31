@@ -47,9 +47,13 @@ final class VaultaUITests: XCTestCase {
 
         let path = profile.appendingPathComponent("synthetic.kdbx").path
         let master = "SyntheticMaster43"
+        let originalSecret = "OriginalSecret91"
         let secret = "SyntheticSecret91"
         let title = "FixtureLogin"
         let username = "SyntheticUser"
+        let originalURLs = ["https://old-one.example.invalid/login", "https://old-two.example.invalid/login"]
+        let urls = ["https://z.example.invalid/login", "https://a.example.invalid/signin"]
+        let notes = "Updated recovery instructions\nSecond line for this fixture"
 
         func element(_ id: String) -> XCUIElement {
             app.descendants(matching: .any).matching(identifier: id).firstMatch
@@ -62,10 +66,38 @@ final class VaultaUITests: XCTestCase {
             return control
         }
 
-        func enter(_ id: String, _ value: String, line: UInt = #line) {
-            let control = visible(id, line: line)
+        func type(_ value: String, into control: XCUIElement, replacing: Bool = false) {
             control.click()
+            if replacing { control.typeKey("a", modifierFlags: .command) }
             control.typeText(value)
+        }
+
+        func enter(_ id: String, _ value: String, line: UInt = #line) {
+            type(value, into: visible(id, line: line))
+        }
+
+        func labelled(_ label: String) -> NSPredicate {
+            NSPredicate(format: "identifier == %@ OR label == %@ OR placeholderValue == %@", label, label, label)
+        }
+
+        func urlFields() -> XCUIElementQuery { app.textFields.matching(labelled("URLs")) }
+
+        func addURL(_ value: String, at index: Int, line: UInt = #line) {
+            let add = app.buttons["URLs"]
+            XCTAssertTrue(add.waitForExistence(timeout: 5), "Missing add URL button", line: line)
+            add.click()
+            let field = urlFields().element(boundBy: index)
+            XCTAssertTrue(field.waitForExistence(timeout: 5), "Missing URL field", line: line)
+            type(value, into: field)
+        }
+
+        func notesField(line: UInt = #line) -> XCUIElement {
+            let reveal = app.buttons["Reveal and edit notes"]
+            if reveal.exists { reveal.click() }
+            let textView = app.textViews.matching(labelled("Notes")).firstMatch
+            let textField = app.textFields.matching(labelled("Notes")).firstMatch
+            eventually("Missing editable notes", line: line) { textView.exists || textField.exists }
+            return textView.exists ? textView : textField
         }
 
         func eventually(_ message: String, line: UInt = #line, _ condition: () -> Bool) {
@@ -90,8 +122,9 @@ final class VaultaUITests: XCTestCase {
                 for text in strings {
                     if node.label.contains(text) || node.title.contains(text)
                         || (node.value as? String)?.contains(text) == true {
-                        XCTFail(text == secret ? "Exposed synthetic password" : "Locked workspace retained entry title",
-                                line: line)
+                        let message = [originalSecret, secret].contains(text)
+                            ? "Exposed synthetic password" : "Locked workspace retained entry title"
+                        XCTFail(message, line: line)
                         return
                     }
                 }
@@ -102,7 +135,7 @@ final class VaultaUITests: XCTestCase {
         func assertMasked(line: UInt = #line) throws {
             visible("entry.reveal", line: line)
             XCTAssertTrue(app.staticTexts["Hidden"].waitForExistence(timeout: 5), line: line)
-            try assertAbsent([secret], line: line)
+            try assertAbsent([originalSecret, secret], line: line)
         }
 
         func launch() {
@@ -155,10 +188,26 @@ final class VaultaUITests: XCTestCase {
         XCTAssertTrue(files.fileExists(atPath: path))
         app.typeKey("n", modifierFlags: .command)
         XCTAssertFalse(visible("entry.save").isEnabled)
-        enter("entry.title", title)
-        enter("entry.username", username)
+        enter("entry.title", "OriginalLogin")
+        enter("entry.username", "OriginalUser")
         XCTAssertEqual(visible("entry.password").elementType, .secureTextField)
-        enter("entry.password", secret)
+        enter("entry.password", originalSecret)
+        for (index, url) in originalURLs.enumerated() { addURL(url, at: index) }
+        type("Original notes", into: notesField())
+        app.typeKey("s", modifierFlags: .command)
+        waitForEditorDismissal()
+        try assertMasked()
+
+        visible("entry.edit").click()
+        XCTAssertEqual(visible("entry.title").value as? String, "OriginalLogin")
+        type(title, into: visible("entry.title"), replacing: true)
+        type(username, into: visible("entry.username"), replacing: true)
+        type(secret, into: visible("entry.password"), replacing: true)
+        XCTAssertEqual(urlFields().allElementsBoundByIndex.map { $0.value as? String ?? "" }, originalURLs)
+        for (index, url) in urls.enumerated() {
+            type(url, into: urlFields().element(boundBy: index), replacing: true)
+        }
+        type(notes, into: notesField(), replacing: true)
         app.typeKey("s", modifierFlags: .command)
         waitForEditorDismissal()
         visible("entry.edit")
@@ -190,12 +239,18 @@ final class VaultaUITests: XCTestCase {
         let results = app.descendants(matching: .any).matching(identifier: "quick.result")
         eventually("Expected both synthetic entries before filtering") { results.count == 2 }
         // Type without clicking the search field to verify its initial keyboard focus.
-        app.typeText(title)
-        eventually("Expected only the matching login in Quick Search") {
-            guard search.value as? String == title, results.count == 1 else { return false }
-            let match = results.firstMatch
-            return match.label.contains(title) || match.title.contains(title)
+        func expectMatchingLogin(for query: String) {
+            eventually("Expected only the matching login in Quick Search") {
+                guard search.value as? String == query, results.count == 1 else { return false }
+                let match = results.firstMatch
+                return match.label.contains(title) || match.title.contains(title)
+            }
         }
+        app.typeText(title)
+        expectMatchingLogin(for: title)
+        app.typeKey("a", modifierFlags: .command)
+        app.typeText(username)
+        expectMatchingLogin(for: username)
         app.typeKey(.return, modifierFlags: [])
         eventually("Quick Search remained open") { !search.exists }
         try assertDetail()
@@ -208,6 +263,8 @@ final class VaultaUITests: XCTestCase {
         let password = visible("entry.password")
         XCTAssertEqual(password.elementType, .secureTextField)
         XCTAssertFalse((password.value as? String ?? "").contains(secret))
+        XCTAssertEqual(urlFields().allElementsBoundByIndex.map { $0.value as? String ?? "" }, urls)
+        XCTAssertEqual(notesField().value as? String, notes)
         app.typeKey(.escape, modifierFlags: [])
         waitForEditorDismissal()
         try assertDetail()

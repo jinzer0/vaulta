@@ -428,6 +428,10 @@ Vaulta 0.1.0 (빌드 1, arm64)의 최적화 후보 복사본을 Developer ID App
 - 빌드 12와 같은 `AttachmentPreview.swift`를 macOS 시험 실행기에 연결했다. 별도로 저장한 TXT·PDF 대조군의 합성 표식을 Spotlight 전역 내용 검색에서 각각 찾았다. 입력만 메모리로 받은 TXT·PDF 두 건은 실제 렌더러에서 열었다. 25초 동안 전역 내용 검색에서 두 표식 모두 발견되지 않았고 시험 홈에는 새 파일이 없었다. 마지막 검색에서도 대조군 두 건을 찾았다.
 - 별도의 시험 실행기는 TXT·PDF 렌더링을 모두 마친 뒤 `SIGABRT`로 종료했다. 생성된 macOS 충돌 보고서의 PID를 대조했고 두 합성 내용 표식은 보고서에서 발견되지 않았다. 공증 앱의 창 동작은 빌드 11에서 따로 시험했다.
 
+## 공증 빌드 12의 개발자 항목 저장과 재열기
+
+- 재추출한 공증 CLI와 IP 송신을 차단한 Release 시험 서비스로 합성 API 키·토큰·DB URL 항목을 하나씩 저장했다. 토큰의 범위만 수정하고 금고를 잠갔다. 새 시험 홈으로 암호화 파일만 복사해 새 서비스에서 열고 동일 항목 ID·유형·비밀 필드와 서비스·범위·만료일을 대조했다. 세 항목의 메타데이터는 각각 보호 필드로 유지됐고 검색 요약에서 비밀·메타데이터 값이 발견되지 않았다. 원본과 복사본의 해시는 그대로였다.
+
 ## 공개 전에 남은 일
 
 1. [설계](security-design.md)와 [기술 선택](compatibility.md)의 검증 근거를 검토하고 [배포물별 재배포 조건과 고지](release.md)를 최종 확인한다. 빌드 3의 Apache-2.0 원문과 EFF 고지, macOS 의존성 292행의 고지가 해당 소스와 일치했다. `6d9c3a4`에서 Rolldown·Vite 고지를, `51f676d`에서 Public Suffix List의 플랫폼별 출처와 Go·Rust 표준 라이브러리 고지를 추가했다. 두 브라우저 빌드의 고지와 공증 빌드 4의 고지를 생성 결과와 바이트 단위로 대조했다. [확장의 Public Suffix List 원문](https://github.com/publicsuffix/list/blob/12c041cdee5e0c1f58bbb79e9b5bb8866d556023/public_suffix_list.dat) · [macOS의 Public Suffix List 원문](https://github.com/1Password/passkey-rs/blob/d619c62515ed34a62152393e2d341023726b4433/public-suffix/public_suffix_list.dat)

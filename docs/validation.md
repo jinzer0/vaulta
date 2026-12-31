@@ -78,7 +78,7 @@ macOS 27.0 arm64에서 시험했다. 공증 빌드 10은 실제 화면 잠금 �
 | 2 | F07 | 복구 키·문구 | [`loginRecoveryHistoryAndCopy`][workspace] 복구 키와 서로 다른 언어의 문구 순서·공백 유지 | 실제 단어별 공개 버튼과 가림 상태 확인 |
 | 2 | F08 | 복수 복구 문서 | [`offlineAttachmentRoundTripAndApproval`][feature] 로그인과 복구 항목의 PDF·TXT 문서를 재열어 원본 바이트 대조 | 실제 드롭과 저장 창 경로로 재현 |
 | 2 | F09 | 복구 자료 마스킹·복사 | [`featureChecksRecovery`][feature] 미사용 수와 재발급 상태 대조. [`loginRecoveryHistoryAndCopy`][workspace] 독립 클립보드에 개별 코드 복사 | 공개·다시 숨기기와 접근성 표시 확인 |
-| 2 | G18 | API 키·토큰·DB URL | [`featureChecksKDBX`][feature] API 항목 저장. [`developerCredentialsReopenMasked`][workspace] 토큰·DB URL 편집 후 서비스·범위·만료·기본 마스킹 정책 확인 | 실제 편집 화면과 표시 확인 |
+| 2 | G18 | API 키·토큰·DB URL | [`featureChecksKDBX`][feature] API 항목 저장. [`developerCredentialsReopenMasked`][workspace] 토큰·DB URL의 서비스·범위·만료와 가림 정책. [공증 빌드 12 CLI](verification-results.md#공증-빌드-12의-개발자-항목-저장과-재열기)에서 세 유형을 저장하고 별도 시험 홈에서 정확한 속성·보호값을 대조 | 실제 편집 화면과 표시 확인 |
 | 2 | M08 | 메뉴 막대와 설정 | [`persistedSettings`][prefs] 별도 프로세스로 설정 읽기. [`invalidDefaultsAndNextUnlock`][prefs] 잠금 설정 적용. [`loginApprovalAndRevocation`][prefs] 로그인 시 시작 승인 상태 모의 시험 | 실제 메뉴 막대·시스템 로그인 항목과 재로그인 확인. 일부 문구는 영어로만 제공 |
 
 ## 3 · [브라우저 #5](https://github.com/jinzer0/vaulta/issues/5)

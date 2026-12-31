@@ -62,3 +62,8 @@
 
 - CI 브랜치 `ci/m1-xcuitest-20261231`에 단일 금고 페어링 수정과 회귀 시험을 통합했다. 이전 CI `2ac1df2`의 라이트·다크·저장 실패 및 백업 복구 XCUITest가 모두 통과했다. [이전 CI](https://github.com/jinzer0/vaulta/actions/runs/53003744634) · [빌드 9 소스 CI](https://github.com/jinzer0/vaulta/actions/runs/53006219261)
 - 빌드 9의 Developer ID, Apple 공증, ZIP 재추출과 Gatekeeper를 확인했다. 이 Mac에서 프로세스의 IP 송신을 제한한 고정 ZIP 시험은 1→2와 8→9 교체 및 실패 후 원복을 통과했다. 기기 전체가 오프라인인 깨끗한 환경의 Finder 첫 실행, 서명된 앱의 GUI 복구·APFS 부족, 실제 화면 잠금 중 Auto-Type은 남아 있다. [배포 검증](verification-results.md#병렬-재검증)
+
+## 공증 앱의 복구와 APFS 시험
+
+- macOS 27.0에서 공증 빌드 9의 복구 XCUITest가 실제 백업 복원과 두 금고 재열기까지 통과했다. 같은 소스 `e1d9db7`의 GitHub Actions UI 작업도 통과했다. [복구 기록](verification-results.md) · [원격 UI 작업](https://github.com/jinzer0/vaulta/actions/runs/53006219261/job/164124467592)
+- 공증 빌드 10은 실제 APFS 공간 부족, 기존 파일과 초안 보존, 공간 확보 후 저장과 재열기를 통과했다. 9→10 고정 ZIP 교체와 실패 뒤 9 원복은 시험 프로세스의 IP 송신을 제한해 확인했다. 깨끗한 환경 전체의 오프라인 Finder 첫 실행과 실제 화면 잠금 동안 Auto-Type은 남아 있다. [배포 검증](verification-results.md) · [빌드 10 소스 CI](https://github.com/jinzer0/vaulta/actions/runs/53007040057)

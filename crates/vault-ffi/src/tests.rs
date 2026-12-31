@@ -1,4 +1,15 @@
 use super::*;
+use std::{
+    fs,
+    io::Read,
+    os::unix::fs::PermissionsExt,
+    path::Path,
+    process::{Child, Command, ExitStatus, Stdio},
+    sync::atomic::AtomicUsize,
+    thread,
+    time::Instant,
+};
+
 #[test]
 fn strict_origin() {
     assert_eq!(
@@ -66,4 +77,185 @@ fn revoked_grants_do_not_survive_a_live_session() {
     let revision = backend.revision();
     app.execute(json!({"op":"lockAll"}).to_string());
     assert_ne!(revision, backend.revision());
+}
+
+const SSH_TEST_TIMEOUT: Duration = Duration::from_secs(20);
+
+struct PauseFirstSignatureDelivery {
+    backend: Backend,
+    deliveries: AtomicUsize,
+    reached_delivery: mpsc::Sender<()>,
+    release_delivery: Mutex<mpsc::Receiver<()>>,
+}
+
+impl ssh_agent::Backend for PauseFirstSignatureDelivery {
+    fn sessions(&self) -> Vec<Session> {
+        self.backend.sessions()
+    }
+
+    fn entries(&self, vault: &str, generation: u64) -> Vec<Value> {
+        self.backend.entries(vault, generation)
+    }
+
+    fn revision(&self) -> u64 {
+        self.backend.revision()
+    }
+
+    fn approve(&self, pid: i32, fingerprint: &str, title: &str) -> u32 {
+        self.backend.approve(pid, fingerprint, title)
+    }
+
+    fn deliver(&self, sessions: &[Session], send: impl FnOnce()) {
+        // The first ssh-add -T request calls deliver to sign, then again to
+        // send the completed response. Pause before taking the backend guard.
+        if self.deliveries.fetch_add(1, SeqCst) == 1 {
+            self.reached_delivery.send(()).unwrap();
+            self.release_delivery
+                .lock()
+                .unwrap()
+                .recv_timeout(SSH_TEST_TIMEOUT)
+                .expect("test did not release the signed response");
+        }
+        self.backend.deliver(sessions, send);
+    }
+}
+
+struct SshAdd(Child);
+
+impl Drop for SshAdd {
+    fn drop(&mut self) {
+        if !matches!(self.0.try_wait(), Ok(Some(_))) {
+            let _ = self.0.kill();
+            let _ = self.0.wait();
+        }
+    }
+}
+
+impl SshAdd {
+    fn stderr(&mut self) -> String {
+        let mut stderr = String::new();
+        self.0
+            .stderr
+            .take()
+            .unwrap()
+            .read_to_string(&mut stderr)
+            .unwrap();
+        stderr
+    }
+}
+
+fn wait_for<T>(description: &str, mut poll: impl FnMut() -> Option<T>) -> T {
+    let deadline = Instant::now() + SSH_TEST_TIMEOUT;
+    loop {
+        if let Some(value) = poll() {
+            return value;
+        }
+        assert!(
+            Instant::now() < deadline,
+            "timed out waiting for {description}"
+        );
+        thread::sleep(Duration::from_millis(10));
+    }
+}
+
+fn ssh_add_test(
+    dir: &Path,
+    app: &VaultService,
+    fingerprint: &str,
+    before_reply: impl FnOnce(),
+) -> (ExitStatus, String) {
+    let mut child = SshAdd(
+        Command::new("/usr/bin/ssh-add")
+            .args(["-T", "signer.pub"])
+            .current_dir(dir)
+            .env_clear()
+            .env("HOME", dir)
+            .env("LC_ALL", "C")
+            .env("SSH_AUTH_SOCK", dir.join("agent.sock"))
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::piped())
+            .spawn()
+            .expect("start ssh-add -T"),
+    );
+    let pending = wait_for("SSH signing approval", || {
+        let pending = app.pending_approval();
+        if pending.is_empty() {
+            assert!(
+                child.0.try_wait().unwrap().is_none(),
+                "ssh-add exited before requesting approval: {}",
+                child.stderr()
+            );
+            return None;
+        }
+        Some(serde_json::from_str::<Value>(&pending).unwrap())
+    });
+    assert_eq!(pending["ssh"], true);
+    assert!(pending["summary"].as_str().unwrap().contains(fingerprint));
+    app.resolve_approval(pending["id"].as_str().unwrap().to_owned(), 1);
+    before_reply();
+
+    let status = wait_for("ssh-add -T to exit", || child.0.try_wait().unwrap());
+    (status, child.stderr())
+}
+
+#[test]
+fn signed_ssh_response_is_refused_after_lock_and_reopen() {
+    let temp = tempfile::Builder::new()
+        .permissions(fs::Permissions::from_mode(0o700))
+        .tempdir_in("/tmp")
+        .unwrap();
+    let dir = temp.path();
+    let app = VaultService::new();
+    let call = |request: Value| {
+        let response = serde_json::from_str::<Value>(&app.execute(request.to_string())).unwrap();
+        assert_eq!(
+            response["ok"], true,
+            "vault operation {} failed",
+            request["op"]
+        );
+        response
+    };
+    let path = dir.join("fixture.kdbx");
+    let session = call(json!({"op":"create","path":path,"password":"synthetic"}));
+    let key = call(json!({"op":"sshGenerate","algorithm":"ed25519",
+        "vault":session["vault"],"generation":session["generation"]}));
+    call(
+        json!({"op":"upsert","vault":session["vault"],"generation":session["generation"],
+        "entry":{"kind":"ssh","title":"Synthetic signer","password":key["privateKey"],
+            "fields":[{"name":"Vaulta.agent","value":"true","protected":true,"kind":"concealed"}]}}),
+    );
+    fs::write(dir.join("signer.pub"), key["publicKey"].as_str().unwrap()).unwrap();
+    let fingerprint = key["fingerprint"].as_str().unwrap();
+
+    let (reached_delivery, at_delivery) = mpsc::channel();
+    let (release, release_delivery) = mpsc::channel();
+    let _agent = ssh_agent::Agent::bind(
+        &dir.join("agent.sock"),
+        PauseFirstSignatureDelivery {
+            backend: Backend(app.broker.clone()),
+            deliveries: AtomicUsize::new(0),
+            reached_delivery,
+            release_delivery: Mutex::new(release_delivery),
+        },
+    )
+    .expect("bind isolated SSH agent socket");
+
+    let (status, stderr) = ssh_add_test(dir, &app, fingerprint, || {
+        at_delivery
+            .recv_timeout(SSH_TEST_TIMEOUT)
+            .expect("signature did not reach final delivery");
+        call(json!({"op":"lockAll"}));
+        let reopened = call(json!({"op":"unlock","path":path,"password":"synthetic"}));
+        assert_ne!(reopened["generation"], session["generation"]);
+        release.send(()).unwrap();
+    });
+    assert_eq!(status.code(), Some(1), "ssh-add -T: {stderr}");
+    assert!(
+        stderr.contains("agent refused operation"),
+        "ssh-add -T: {stderr}"
+    );
+
+    let (status, stderr) = ssh_add_test(dir, &app, fingerprint, || {});
+    assert!(status.success(), "fresh ssh-add -T: {status}: {stderr}");
 }

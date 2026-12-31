@@ -53,7 +53,7 @@ async function withService(run: (harness: Harness) => Promise<void>) {
     manifest.host_permissions = ['https://shop.example.org/*']
     writeFileSync(extension + '/manifest.json', JSON.stringify(manifest))
     const context = await chromium.launchPersistentContext(profile, {
-      env,
+      env: { ...env, HOME: root, CFFIXED_USER_HOME: root },
       headless: true,
       channel: 'chromium',
       args: ['--disable-extensions-except=' + extension, '--load-extension=' + extension],
@@ -367,6 +367,82 @@ if (process.env.VAULTA_TEST_SERVICE === '1') {
       await reconnect()
       await click('Fill login')
       await next('fill')
+      await expect(password).toHaveValue('sample')
+    })
+  })
+
+  test('lock and reopen discard a genuine fill reply already approved by VaultService', async () => {
+    await withService(async ({ page, popup, pair, next, click }) => {
+      await page.route('**/*', (route) =>
+        route.fulfill({
+          contentType: 'text/html',
+          body: '<form><input name=username><input type=password></form>',
+        }),
+      )
+      await page.goto(origin + '/login')
+      // The popup's periodic status check can supersede the in-flight action.
+      // Pause it so the action's own result is the completion barrier.
+      const now = Date.now()
+      await popup.clock.install({ time: now })
+      await popup.clock.pauseAt(now + 60_000)
+      await popup.goto(popupUrl + 'popup.html')
+      await pair()
+      const context = page.context()
+      const worker = context.serviceWorkers()[0] ?? (await context.waitForEvent('serviceworker'))
+      // Hold one real reply before the worker's fill handler can consume it.
+      const held = await worker.evaluateHandle(() => {
+        type Send = (host: string, request: { op: string }) => Promise<unknown>
+        const { chrome } = globalThis as typeof globalThis & {
+          chrome: { runtime: { sendNativeMessage: Send } }
+        }
+        const runtime = chrome.runtime
+        const send = runtime.sendNativeMessage
+        const gate = Promise.withResolvers<void>()
+        const received = Promise.withResolvers<unknown>()
+        runtime.sendNativeMessage = (host, request) => {
+          const reply = send.call(runtime, host, request)
+          if (host !== 'local.vaulta.connector' || request.op !== 'fill') return reply
+          runtime.sendNativeMessage = send
+          return reply.then(
+            async (genuine) => {
+              received.resolve(genuine)
+              await gate.promise
+              return genuine
+            },
+            (error) => {
+              received.resolve(null)
+              throw error
+            },
+          )
+        }
+        return { received: received.promise, release: gate.resolve }
+      })
+      const username = page.locator('[name=username]')
+      const password = page.locator('input[type=password]')
+      await click('Fill login')
+      await next('fill')
+      expect(await held.evaluate(({ received }) => received)).toEqual({
+        ok: true,
+        fields: { username: 'fixture', password: 'sample' },
+      })
+      await expect(popup.getByText('Checking…', { exact: true })).toBeVisible()
+      await expect(username).toHaveValue('')
+      await expect(password).toHaveValue('')
+      await next('lock-reopen')
+      await held.evaluate(({ release }) => release())
+      await expect(popup.getByRole('status')).toContainText('Request stopped')
+      await expect(username).toHaveValue('')
+      await expect(password).toHaveValue('')
+      // A new popup read still uses the obsolete token until disconnected.
+      await popup.reload()
+      await expect(popup.getByText('Unavailable', { exact: true })).toBeVisible()
+      await expect(popup.getByRole('button', { name: 'Fill login' })).toHaveCount(0)
+      await click('Disconnect')
+      await pair()
+      await click('Fill login')
+      await next('fill')
+      await expect(popup.getByRole('status')).toHaveText('Filled.')
+      await expect(username).toHaveValue('fixture')
       await expect(password).toHaveValue('sample')
     })
   })

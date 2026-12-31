@@ -27,7 +27,21 @@ struct ServiceFixture {
             execute(["op": op, "path": backup ? exportPath : dir + "/test.kdbx", "password": "synthetic"])
         }
         let vault = open(reopen ? "unlock" : "create")
-        guard let id = vault["vault"], let generation = vault["generation"] else { return false }
+        guard var id = vault["vault"] as? String,
+              var generation = vault["generation"] as? UInt64 else { return false }
+        func lock() -> Bool {
+            execute(["op": "lockAll"])["ok"] as? Bool == true && service.pendingApproval().isEmpty
+        }
+        func reopenVault() -> Bool {
+            let reopened = open("unlock")
+            guard reopened["ok"] as? Bool == true,
+                  let newID = reopened["vault"] as? String,
+                  let newGeneration = reopened["generation"] as? UInt64,
+                  newGeneration != generation else { return false }
+            id = newID
+            generation = newGeneration
+            return true
+        }
         if !reopen {
             let now = Int(Date().timeIntervalSince1970)
             guard let period = (300...360).first(where: { $0 - now % $0 > 60 }) else { return false }
@@ -83,6 +97,10 @@ struct ServiceFixture {
                 guard service.pendingApproval().isEmpty else { return false }
                 continue
             }
+            if command == "lock-reopen" {
+                guard service.pendingApproval().isEmpty, lock(), reopenVault() else { return false }
+                continue
+            }
             let op: String
             switch command {
             case "lock", "relock:fill", "fill-selected", "hold:fill": op = "fill"
@@ -112,11 +130,7 @@ struct ServiceFixture {
                       object(service.pendingApproval())["id"] as? String == approvalID else { return false }
             }
             if command == "lock" || command == "relock:fill" {
-                _ = execute(["op": "lockAll"])
-                guard service.pendingApproval().isEmpty else { return false }
-                if command == "relock:fill" {
-                    guard open("unlock")["ok"] as? Bool == true else { return false }
-                }
+                guard lock(), command != "relock:fill" || reopenVault() else { return false }
                 // Try the obsolete approval after unlocking. It must not revive the fill.
             }
             service.resolveApproval(id: approvalID, decision: command == "deny:save" ? 0 : 1)

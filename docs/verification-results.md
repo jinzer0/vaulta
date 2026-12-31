@@ -467,6 +467,11 @@ Vaulta 0.1.0 (빌드 1, arm64)의 최적화 후보 복사본을 Developer ID App
 - 11·12 오프라인 시험 키트의 외부 해시를 확인하고 재추출했다. `--check-kit --pair 11-12`에서 두 ZIP과 스크립트 네 개의 해시, 실행 권한 및 시험 도구를 점검했다. 빌드 12 앱 ZIP과 `51c8ad2`의 Chrome·Firefox 제출 ZIP은 번들 고지 바이트 대조를 통과했다.
 - `76ef8d7`의 일반 macOS 작업이 성공했다. Swift 57개, 배포 제어 114개, Playwright 49개와 제품 서비스 연동 7개가 통과했다. 일반 Playwright 작업은 환경 조건이 다른 시험 9개를 건너뛰었다. [일반 macOS 작업](https://github.com/jinzer0/vaulta/actions/runs/53049263962/job/164267346637)
 
+## 분류와 생성기 재시험
+
+- `76ef8d7`의 macOS UI 작업에서 전체 9개 중 7개가 통과했다. 생성기 시험은 길이, 문자군과 제외, 불가능한 조합의 오류·적용 차단, 엔트로피 표시, 사용자명·PIN·문구 전환과 편집기 적용을 확인했다. 저장한 문구는 기본 가림과 명시적 공개 후 비교를 통과했다.
+- 분류 시험은 태그·즐겨찾기의 변경과 재실행, 최근 사용 정렬과 선택을 모두 통과한 뒤 폴더 관리창의 선택기에서 멈췄다. 휴지통 시험은 목록에서 두 합성 항목을 각각 이동한 뒤 휴지통 목록 전환에서 멈췄다. 폴더 이동과 휴지통 복원·삭제는 재시험이 필요하다. [macOS UI 작업](https://github.com/jinzer0/vaulta/actions/runs/53049263962/job/164267346263)
+
 ## 공개 전에 남은 일
 
 1. [설계](security-design.md)와 [기술 선택](compatibility.md)의 검증 근거를 검토하고 [배포물별 재배포 조건과 고지](release.md)를 최종 확인한다. 빌드 3의 Apache-2.0 원문과 EFF 고지, macOS 의존성 292행의 고지가 해당 소스와 일치했다. `6d9c3a4`에서 Rolldown·Vite 고지를, `51f676d`에서 Public Suffix List의 플랫폼별 출처와 Go·Rust 표준 라이브러리 고지를 추가했다. 두 브라우저 빌드의 고지와 공증 빌드 4의 고지를 생성 결과와 바이트 단위로 대조했다. [확장의 Public Suffix List 원문](https://github.com/publicsuffix/list/blob/12c041cdee5e0c1f58bbb79e9b5bb8866d556023/public_suffix_list.dat) · [macOS의 Public Suffix List 원문](https://github.com/1Password/passkey-rs/blob/d619c62515ed34a62152393e2d341023726b4433/public-suffix/public_suffix_list.dat)

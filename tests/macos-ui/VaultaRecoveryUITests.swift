@@ -175,7 +175,7 @@ final class VaultaRecoveryUITests: XCTestCase {
         review.click()
         let discard = app.buttons.matching(identifier: "Discard").firstMatch
         XCTAssertTrue(discard.waitForExistence(timeout: 15))
-        discard.click()
+        discard.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).click()
         XCTAssertTrue(controls.matching(identifier: "Backups & recovery").firstMatch.waitForExistence(timeout: 30))
         XCTAssertTrue(controls.matching(identifier: newer).firstMatch.waitForExistence(timeout: 30))
         let row = controls.matching(identifier: target).firstMatch
@@ -187,7 +187,7 @@ final class VaultaRecoveryUITests: XCTestCase {
         restore.click()
         let confirm = app.buttons.matching(identifier: "Restore").firstMatch
         XCTAssertTrue(confirm.waitForExistence(timeout: 15))
-        confirm.click()
+        confirm.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).click()
         XCTAssertTrue(restore.waitForNonExistence(timeout: 30))
         XCTAssertEqual(try Data(contentsOf: first), prior)
         XCTAssertEqual(try Data(contentsOf: second), untouched)

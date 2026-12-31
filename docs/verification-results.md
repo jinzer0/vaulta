@@ -237,8 +237,9 @@ Vaulta 0.1.0 (빌드 1, arm64)의 최적화 후보 복사본을 Developer ID App
 - Vaulta `0.1.0 (11)`은 소스 `bec632926137bf9f246b98fe924bfa27ef943d9f`의 최적화 빌드다. 패키징에서 `CFBundleVersion`을 `11`로 지정했다. Apple 공증 결과는 `Accepted`, 지적 사항은 0건이었다. 티켓을 붙인 ZIP을 새 폴더에 풀어 앱과 두 도구의 arm64, Hardened Runtime, 서명 타임스탬프와 CDHash를 확인했다. CDHash는 Apple 기록과 일치했고 검역 속성을 붙인 앱은 Gatekeeper와 배포 평가를 통과했다. 본체·호스트 변조와 다른 팀 ID는 거부됐다. ZIP SHA-256은 `ec9edfd5a2e5f0e7f41ef4dfdf084175b660a582de093dad17e1df4e802b7337`이다.
 - 공증 ZIP의 재추출본으로 10→11 교체와 교체 직후 검증 실패 시 빌드 10 원복을 확인했다. 연결된 표준 경로와 시험 프로세스의 IP 송신을 차단한 고정 ZIP 경로가 모두 통과했다. `Vaulta-M1-build10-11-offline-pinned-kit-91c4d14.zip`은 재포장 결과가 바이트 단위로 일치했고 재추출 후 `--check-kit --pair 10-11`을 통과했다. 키트 SHA-256은 `b0f388e433c9a3f501545ee5d8c3814673025ae5aad18316f2a306053d23da2e`다. [업데이트 검증 범위](updates.md#공증-빌드-10에서-11로-업데이트)
 - 설치된 Firefox 162.0.2의 일회용 프로필에서 공증 빌드 11과 번들 호스트를 사용했다. 확장 팝업 탭을 닫자 화면의 AppKit 승인창이 사라졌고 입력란과 금고가 그대로였다. 새 팝업에서 계정 조회와 채우기를 승인해 재사용을 확인했다. 별도 실행에서 공증 CLI에 `/dev/null`로 표준 출력을 보내면서 합성 금고 잠금을 승인했다. 실제 첨부 저장창이 닫혔고 금고 해시와 내보내기 전 상태가 유지됐다.
+- 정식 Chrome 159.0.8154.113의 실제 툴바 팝업을 공증 빌드 11의 네이티브 호스트와 Release 라이브러리를 사용한 Swift 시험 서비스에 연결했다. 채우기, 생성·저장, 변경 후 재열기와 잠금 시 채우기 거부를 통과했다. 시험 서비스가 승인 응답을 처리했다.
 - 커밋 `7698610`의 Firefox 소스 ZIP을 다시 풀고 npm 잠금 파일과 캐시로 오프라인 빌드했다. Chrome과 Firefox 제출 ZIP 각각의 7개 파일이 작업 트리에서 따로 빌드한 결과와 일치했고, 고지도 검사했다. [브라우저 설치 검증 범위](browser-matrix.md#공증-앱의-실제-승인창)
-- 브라우저 제출 ZIP과 소스 ZIP의 SHA-256을 `dist/release/extensions/m1-store-7698610/SHA256SUMS.txt`에 기록했다. Python 기본 시험 104개와 산출물 검사 4개가 통과했다. 기본 실행에서 선택 시험 6개를 건너뛰었다. 공증 빌드 11의 APFS GUI 시험은 `NOT VERIFIED`를 반환했고 시험 볼륨은 분리됐다.
+- 브라우저 제출 ZIP과 소스 ZIP의 SHA-256을 `dist/release/extensions/m1-store-7698610/SHA256SUMS.txt`에 기록했다. Python 기본 시험 104개와 산출물 검사 4개가 통과했다. 기본 실행에서 선택 시험 6개를 건너뛰었다. 공증 빌드 11의 APFS GUI 시험은 XCTest Runner가 macOS 자동화 모드를 켜는 중 시간 초과로 멈췄다. 시험 본문은 시작되지 않았고 시험 볼륨은 분리됐다.
 
 ## 공개 전에 남은 일
 

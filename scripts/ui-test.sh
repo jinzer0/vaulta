@@ -90,6 +90,7 @@ expected = {
 status = int(sys.argv[1])
 tests = {}
 case_count = 0
+automation_timeout = False
 try:
     with open("tests.json") as report:
         pending = json.load(report)["testNodes"]
@@ -99,6 +100,11 @@ try:
         if node.get("nodeType") == "Test Case":
             case_count += 1
             tests[node["name"]] = node.get("result")
+        elif node.get("nodeType") == "Failure Message" and node.get("name") == (
+            "The test runner failed to initialize for UI testing. "
+            "(Underlying Error: Timed out while enabling automation mode.)"
+        ):
+            automation_timeout = True
 except (OSError, ValueError, TypeError, KeyError, AttributeError):
     print(f"XCUITest results unavailable (xcodebuild exit {status}).", file=sys.stderr)
     raise SystemExit(status or 1)
@@ -108,6 +114,8 @@ for name in expected:
     print(f"{name} {'PASS' if result == 'Passed' else 'FAIL' if result == 'Failed' else 'NOT VERIFIED'}")
 if status or case_count != len(expected) or any(tests.get(name) != "Passed" for name in expected):
     # Only fixed labels may leave the diagnostic body.
+    if automation_timeout and not any(name in tests for name in expected):
+        print("XCTest timed out enabling macOS automation before tests started.", file=sys.stderr)
     confirmation_failures = {
         "failed - confirmation-modal-not-found": " [confirmation-modal-not-found]",
         "failed - confirmation-modal-ambiguous": " [confirmation-modal-ambiguous]",

@@ -381,6 +381,24 @@ fi
         self.assertEqual(result.returncode, 17)
         self.assertNotIn("unlisted-private-ui-value", result.stdout + result.stderr)
 
+    def test_ui_runner_reports_an_exact_automation_startup_timeout(self):
+        message = ("The test runner failed to initialize for UI testing. "
+                   "(Underlying Error: Timed out while enabling automation mode.)")
+        startup = {"nodeType": "Test Case", "name": "Test runner initialization",
+                   "result": "Failed"}
+        for reason, expected in (
+            (message, "XCTest timed out enabling macOS automation before tests started.\n"),
+            (message + " /tmp/private", ""),
+        ):
+            with self.subTest(reason=reason):
+                report = json.dumps({"testNodes": [
+                    {**startup, "children": [{"nodeType": "Failure Message", "name": reason}]},
+                ]})
+                result = self.run_ui("unlisted-private-ui-value", report, status=65, disk_full=True)
+                self.assertEqual(result.returncode, 65)
+                self.assertEqual(result.stdout, "testRealAPFSSpaceFailureAndRetry() NOT VERIFIED\n")
+                self.assertEqual(result.stderr, expected)
+
     def test_ui_failure_sites_only_for_verified_failures(self):
         cases = [("testDarkWorkspace()", "Failed"), ("testLightWorkspace()", "Passed"),
                  ("testFailedSaveAndBackupRecovery()", "Failed")]

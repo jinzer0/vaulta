@@ -85,6 +85,8 @@ Vaulta 0.1.0 (빌드 1, arm64)의 최적화 후보 복사본을 Developer ID App
 
 이후 같은 공증 빌드 7의 내용·권한·ACL과 서명을 대조한 사본으로 복구 시험만 다시 실행했다. ABC에서 금고 생성과 저장 동작까지 진행했다. `Review recovery` 버튼이 클릭 가능한 상태가 되지 않아 `recovery-review-not-hittable`과 종료 코드 65를 기록했다. 히트 테스트에서 `UserNotificationCenter`가 관측됐으며 시험 종료 후 두벌식 한글 입력 소스를 복원했다.
 
+공증 빌드 9의 검증된 배포 ZIP을 이 Mac에 새로 풀어 `--exact-app … --recovery-only`를 실행했다. macOS 27.0 (26A425)에서 `testFailedSaveAndBackupRecovery()`가 종료 코드 0으로 통과했다. 쓰기 거부 후 초안과 두 금고 파일을 확인하고, 앞선 백업을 선택해 복원한 파일과 원본 백업의 바이트를 대조했다. 두 번째 금고는 그대로였으며 앱을 종료해 다시 연 뒤 두 금고에서 예상 항목을 찾았다. 이 실행 중 `Developer Tools` 창은 관측되지 않았다. [복구 시험](../tests/macos-ui/README.md)
+
 ## 이 Mac에서 추가 시험
 
 - **네트워크 차단 업데이트** · 공증 ZIP에서 추출한 빌드 1·2와 실제 업데이트 도구를 사용했다. 도구와 자식 프로세스의 네트워크를 차단하자 기존 빌드 1의 `stapler validate`가 CloudKit 접속 단계에서 오류 68로 종료됐다. 교체 전에 중단되어 이 조건의 업데이트와 교체 후 원복은 미검증이다. 첫 실행 여부와 별도로 판단해야 한다. Mac 전체의 연결을 끊는 시험은 수행하지 않았다.

@@ -73,7 +73,7 @@ macOS 27.0 arm64에서 시험했다. 공증 빌드 3의 Auto-Type은 지정한 �
 | 2 | E11 | 단독·로그인 연결 OTP | [`desktopOTPMigrationAndReopen`][otpui] 금고 재열기 후 단독 OTP와 로그인 연결 항목 대조. [`featureChecksKDBX`][feature] OTP와 복구 자료 동시 보존 | 실제 로그인 화면에서 복구 자료 접근 확인 |
 | 2 | F03 | TXT·PDF 미리보기 | [앱의 미리보기 코드](../scripts/test-preview.sh)를 파일 쓰기·통신 차단 상태에서 실행해 TXT 원문과 PDF 두 페이지의 렌더링 결과 대조. [공증 빌드 11 앱](verification-results.md#공증-빌드-11과-확장-제출-zip)에서 TXT·두 페이지 PDF, 잠금 시 미리보기 닫힘, 시험 홈·임시 폴더·앱 로그에서 합성 표식 부재 확인 | 시스템 섬네일·Spotlight·충돌 보고서의 평문 잔류 검사 |
 | 2 | F04 | 오프라인 첨부와 한도 | [`attachmentTransferPreflight`][transfers] 로컬 파일별 10 MiB, 일괄 20 MiB 한도와 원격 입력 거부. 암호화 금고에서 오프라인 열기 | 원격 다운로드 차단. 실제 네트워크 볼륨·클라우드 자리표시자 시험 |
-| 2 | F05 | 끌어놓기·내보내기 | [`attachmentTransferCancellationAndSession`][transfers] 로컬 전송 중 취소와 세션 변경 시 반영 차단. [`offlineAttachmentRoundTripAndApproval`][feature] 승인 후 권한 0600 내보내기 | 로컬 전송 대기열만 지원. 실제 드롭·취소·재시도와 평문 경고 확인 |
+| 2 | F05 | 끌어놓기·내보내기 | [`attachmentTransferCancellationAndSession`][transfers] 로컬 전송 중 취소와 세션 변경 시 반영 차단. [`offlineAttachmentRoundTripAndApproval`][feature] 승인 후 권한 0600 내보내기. [공증 빌드 11의 실제 저장창](verification-results.md#공증-빌드-11과-확장-제출-zip)에서 경고 취소, 지정 위치에 원본 바이트와 권한 0600 확인 | 실제 로컬 드롭·취소·재시도 확인 |
 | 2 | F06 | 코드 사용·재발급 | [`loginRecoveryHistoryAndCopy`][workspace] TXT 코드 목록, 개별 사용 상태와 재발급 이력 대조 | 서비스별 입력과 붙여넣기 조작 확인 |
 | 2 | F07 | 복구 키·문구 | [`loginRecoveryHistoryAndCopy`][workspace] 복구 키와 서로 다른 언어의 문구 순서·공백 유지 | 실제 단어별 공개 버튼과 가림 상태 확인 |
 | 2 | F08 | 복수 복구 문서 | [`offlineAttachmentRoundTripAndApproval`][feature] 로그인과 복구 항목의 PDF·TXT 문서를 재열어 원본 바이트 대조 | 실제 드롭과 저장 창 경로로 재현 |
@@ -106,7 +106,7 @@ Playwright의 Firefox 프로젝트는 폼과 페이지 함수를 실행하고 Ch
 | 3 | D19 | 패스키 등록·로그인·삭제 | [협력 페이지와 SimpleWebAuthn 검증][rp] ES256·EdDSA 등록과 로그인, 잘못된 RP·영구 삭제 후 인증 거부 | [협력 규약](../apps/extension/tests/passkeys.md) 전용. 일반 사이트의 WebAuthn 호출 연동 미지원 |
 | 3 | D20 | 패스키 암호화 백업 | [브라우저와 서버 검증][rp] 암호화된 내보내기 파일을 새 프로세스로 열어 같은 RP에 로그인하고 PRF 결과 대조 | 새 Mac에서 외부 RP와 재현 |
 | 3 | D22 | WebAuthn PRF·알고리즘 | [`webauthn_prf_known_answers`][passkeys] 기준값 대조. [로컬 RP][rp] 미지원 알고리즘과 지원 순서 협상 및 복원 후 PRF 검증 | 외부 상호 운용 시험과 추가 표준 벡터 확인. 필수 사용자 검증 요청은 거부 |
-| 3 | E08 | 분할 OTP와 만료 | [OTP single, split and stale][forms] 한 칸·여섯 칸 입력과 만료 거부. [Chromium 통합 시험][service] 실제 금고의 OTP 채우기 | 다단계 로그인 중 출처 변경·연결 끊김·코드 교체 시험 |
+| 3 | E08 | 분할 OTP와 만료 | [OTP single, split and stale][forms] 한 칸·여섯 칸 입력과 만료 거부. [Chromium 통합 시험][service] 실제 금고의 OTP 채우기. [제출용 번들 시험](verification-results.md#공증-빌드-11과-확장-제출-zip)에서 합성 DOM의 만료·출처 전환 및 정식 Chrome 폼 시험 통과 | 실제 브라우저와 공증 앱에서 다단계 로그인 중 출처 변경·연결 끊김·코드 교체 확인 |
 
 ## 4 · [개발자 도구 #6](https://github.com/jinzer0/vaulta/issues/6)
 
@@ -125,7 +125,7 @@ SSH 시험은 실제 OpenSSH·Git과 시험용 승인 백엔드를 사용한다.
 | 4 | G06 | SSH 인증서 | [`vault_certificate_after_reopen`][vaultssh] 인증서 재열기·만료 후 원격 인증 거부. [`importMoveAndReopen`][sshui] 유효 기간과 상태 표시 대조 | 실제 인증 진행 도중 만료 확인 |
 | 4 | G07 | 연결 설정·복구 | [`connector_scopes_socket_and_reports_failure`][ssh] 자식에만 적용. [등록 취소·기존 설정 보존·무응답 SSH 중단][connectors]. [macOS Brave·Chrome 공유 등록](browser-matrix.md) 확인 | 실제 사용자 설정, 전원 단절 중 등록·해제 미확인 |
 | 4 | G13 | CLI 항목·첨부·OTP | [`approved_workflow`][cli] 조회·검색·편집·삭제·그룹·첨부·OTP·생성. [`lock_during_attachment_stream_stops_subsequent_chunks`][process] 잠금 후 전송 중단. macOS IPC 타임아웃 설정 경합을 수정했다. [공증 빌드 5 CLI](verification-results.md)로 잠금·재인증 후 기존 출력의 중단과 새로 승인한 첨부 전송 15건의 바이트 일치를 확인했다. | 데스크톱 잠금 창을 통한 경합 재현 |
-| 4 | G14 | CLI 생성·잠금·재인증 | [`interactive_terminal`][cli] 실제 가상 터미널에서 암호 표시 차단, Ctrl+C·D와 SIGINT·SIGTERM·SIGHUP 후 터미널 복구, 잠금·재인증 시 이전 요청 거부. [공증 빌드 7의 실제 가상 터미널](verification-results.md)에서 단말 상태 복구, 재인증과 이전 선택 거부도 확인 | 앱 승인 창과 사용자 입력으로 실제 조작 확인 |
+| 4 | G14 | CLI 생성·잠금·재인증 | [`interactive_terminal`][cli] 실제 가상 터미널에서 암호 표시 차단, Ctrl+C·D와 SIGINT·SIGTERM·SIGHUP 후 터미널 복구, 잠금·재인증 시 이전 요청 거부. [공증 빌드 7의 실제 가상 터미널](verification-results.md)에서 단말 상태 복구, 재인증과 이전 선택 거부도 확인. [공증 빌드 11 CLI와 격리 서비스](verification-results.md#공증-빌드-11과-확장-제출-zip)에서 실제 가상 터미널 18개 판정 통과 | 실제 앱 승인 창을 통해 동일한 터미널 흐름 확인 |
 | 4 | G15 | CLI 데이터 작업 | [`approved_workflow`][cli] 내보내기·병합·가져오기·분석·복원 결과, 실패 시 종료 코드와 빈 출력 확인. [공증 빌드 4](verification-results.md)에서 두 합성 금고의 병합 충돌과 다른 금고의 백업 거부, 복원·가져오기 뒤 항목과 첨부 전수 비교 | — |
 | 4 | G16 | 허용 필드만 전달 | [`interactive_terminal`][cli] `/bin/cat`에 파이프로 전달한 JSON·템플릿 바이트 대조. [`rejects_unauthorized_template_and_private_key_before_ipc`][args] 권한 밖 요청 거부. [공증 빌드 4 CLI](verification-results.md)에서 선택한 사용자명만 전달하고 비밀번호는 별도 승인 뒤 전달 | 파이프 이후의 수신 프로그램과 전달된 값은 호출자가 관리 |
 | 4 | M09 | CLI 설정·진단 | [`flag_environment_and_config_precedence`][process] 옵션·환경·설정 우선순위. [`diagnostics_are_redacted_and_app_is_required`][process] 실패 출력 점검. [공증 빌드 7](verification-results.md)에서 틀린 비밀번호, 승인·읽기 전용 거부, 잘못된 입력·설정, 연결 불가와 출력 파이프 오류를 재현했다. CLI와 시험 서비스 출력 및 수집한 통합 로그에 합성 비밀값이 없었다. 조회한 12개 CLI PID의 로그 이벤트는 0건이었고 시험 서비스의 공개 표식은 수집됐다. 잠금 해제 승인 대기 중 `SIGABRT`로 생성된 시험 CLI 보고서에 합성 비밀번호가 없었다. | 다른 실패 경로의 시스템 로그와 CLI·GUI 충돌 보고서 검사 |

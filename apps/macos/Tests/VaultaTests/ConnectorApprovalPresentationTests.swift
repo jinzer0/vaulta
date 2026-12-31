@@ -14,13 +14,15 @@ import Testing
         ConnectorApprovals.presentPanel(panel)
 
         #expect(panel.keyRequests == 0)
-        #expect(panel.keyOnlyIfNeededAtPresentation == [true])
+        #expect(panel.ordinaryOrderRequests == 0)
+        #expect(panel.keyOnlyIfNeededAtForcedPresentation == [true])
     }
 }
 
 @MainActor private final class PresentationSpyPanel: NSPanel {
     private(set) var keyRequests = 0
-    private(set) var keyOnlyIfNeededAtPresentation: [Bool] = []
+    private(set) var ordinaryOrderRequests = 0
+    private(set) var keyOnlyIfNeededAtForcedPresentation: [Bool] = []
 
     override func makeKey() {
         keyRequests += 1
@@ -28,14 +30,13 @@ import Testing
 
     override func makeKeyAndOrderFront(_ sender: Any?) {
         keyRequests += 1
-        keyOnlyIfNeededAtPresentation.append(becomesKeyOnlyIfNeeded)
     }
 
     override func orderFront(_ sender: Any?) {
-        keyOnlyIfNeededAtPresentation.append(becomesKeyOnlyIfNeeded)
+        ordinaryOrderRequests += 1
     }
 
     override func orderFrontRegardless() {
-        keyOnlyIfNeededAtPresentation.append(becomesKeyOnlyIfNeeded)
+        keyOnlyIfNeededAtForcedPresentation.append(becomesKeyOnlyIfNeeded)
     }
 }

@@ -34,8 +34,14 @@ elif browser == "chrome" or shared:
     print("Chrome and Brave share this host on macOS. Removal affects both browsers.",
           file=sys.stderr)
 
+helper = Path(os.environ.get("VAULTA_NATIVE_HOST", "dist/Vaulta.app/Contents/Helpers/native-host"))
 try:
-    helper = Path(os.environ.get("VAULTA_NATIVE_HOST", "dist/Vaulta.app/Contents/Helpers/native-host")).resolve()
+    # Python 3.13+ tolerates symlink loops in non-strict resolution.
+    try:
+        helper = helper.resolve(strict=True)
+    except FileNotFoundError:
+        # Keep the canonical path for removal after the helper is deleted.
+        helper = helper.resolve()
 except (OSError, RuntimeError):
     sys.exit("Cannot resolve the native host path. Existing configuration preserved.")
 home = Path(os.environ.get("HOME", ""))

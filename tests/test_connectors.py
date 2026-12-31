@@ -133,14 +133,45 @@ class Connectors(unittest.TestCase):
         self.native("install", False)
         self.assertFalse((self.chrome / NAME).exists())
 
+    def test_missing_symlink_target_allows_removal(self):
+        target = self.helper.rename(self.home / "target")
+        self.helper.symlink_to(target.name)
+        path = Path(self.native("install").stdout.strip())
+        self.assertEqual(json.loads(path.read_bytes())["path"], str(target.resolve()))
+        target.unlink()
+        for action in ("install", "status"):
+            self.assertIn("Native host unavailable", self.native(action, False).stderr)
+        self.native("remove")
+        self.assertFalse(path.exists())
+
     def test_unresolvable_helper_preserves_configuration(self):
+        self.check_helper_cycle()
+
+    def test_helper_cycle_with_permissive_resolve(self):
+        # Simulate Python 3.13's non-strict resolve on older interpreters.
+        self.env["PYTHONPATH"] = str(self.home)
+        (self.home / "sitecustomize.py").write_text("""
+import os
+from pathlib import Path
+resolve = Path.resolve
+def permissive(path, strict=False):
+    if strict:
+        return resolve(path, strict=True)
+    return Path(os.path.realpath(path))
+Path.resolve = permissive
+""")
+        self.check_helper_cycle()
+
+    def check_helper_cycle(self):
         path = Path(self.native("install").stdout.strip())
         original = path.read_bytes()
         self.helper.unlink()
         self.helper.symlink_to(self.helper)
-        for action in ("install", "remove", "status"):
-            self.native(action, False)
-            self.assertEqual(path.read_bytes(), original)
+        for action in ("install", "status", "remove"):
+            with self.subTest(action=action):
+                result = self.native(action, False)
+                self.assertEqual(path.read_bytes(), original)
+                self.assertIn("Cannot resolve the native host path", result.stderr)
 
     def test_missing_directory_during_install_never_publishes_in_parent(self):
         self.env["PYTHONPATH"] = str(self.home)

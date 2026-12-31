@@ -101,9 +101,12 @@ fn vault_certificate_after_reopen() {
     if isolated("vault_certificate_after_reopen", true) {
         return;
     }
+    eprintln!("Vaulta Git fixture phase: setup");
     let host = Host::new();
     let python = env::var("VAULTA_TEST_PYTHON").unwrap();
+    eprintln!("Vaulta Git fixture phase: commit signing");
     host.sign_and_verify();
+    eprintln!("Vaulta Git fixture phase: certificate authority");
     fs::write("remote.py", include_str!("../../ssh-agent/tests/remote.py")).unwrap();
     host.run(
         "ssh-keygen",
@@ -120,9 +123,13 @@ fn vault_certificate_after_reopen() {
     // The same key under a different, expired certificate must not silently
     // fall back to an uncertified identity or to the previous certificate.
     for (validity, active) in [("-1h:+1h", true), ("-2h:-1h", false)] {
+        let state = if active { "valid" } else { "expired" };
+        eprintln!("Vaulta Git fixture phase: {state} certificate import");
         let imported = host.attach_certificate(validity);
+        eprintln!("Vaulta Git fixture phase: {state} certificate reopen");
         host.cli(&["lock"]);
         let fields = host.reopen();
+        eprintln!("Vaulta Git fixture phase: {state} certificate metadata");
         for key in ["certificate", "validAfter", "validBefore"] {
             let name = format!("Vaulta.{key}");
             assert!(fields.iter().any(|f| f["name"] == name
@@ -136,6 +143,7 @@ fn vault_certificate_after_reopen() {
             .as_secs();
         assert!(seconds("validAfter") < now);
         assert_eq!(now < seconds("validBefore"), active);
+        eprintln!("Vaulta Git fixture phase: {state} certificate list");
         let listed = host.run("ssh-add", &["-L"], Approval::None, active);
         if active {
             assert!(
@@ -155,6 +163,7 @@ fn vault_certificate_after_reopen() {
         } else {
             Approval::None
         };
+        eprintln!("Vaulta Git fixture phase: {state} certificate remote");
         let refs = host.run(&python, &["remote.py"], decision, active);
         if active {
             assert!(refs.stdout.ends_with(b"\tHEAD\n"));

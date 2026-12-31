@@ -211,6 +211,28 @@ test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out"""
             "FAIL vault_git_remote",
         ])
 
+    def test_loopback_certificate_reports_only_its_own_allowed_phase(self):
+        payload = """test vault_certificate_after_reopen ... FAILED
+failures:
+
+---- vault_certificate_after_reopen stdout ----
+    stderr:
+        Vaulta Git fixture phase: valid certificate import
+        Vaulta Git fixture phase: expired certificate list
+        Vaulta Git fixture phase: reopened remote
+        assertion `left == right` failed: Vaulta Git fixture reason: child exit mismatch
+        Vaulta Git fixture reason: unlisted-private-value
+---- vault_git_remote stdout ----
+    stderr:
+        Vaulta Git fixture phase: locked remote
+
+failures:
+    vault_certificate_after_reopen
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 2 filtered out; finished in 0.05s"""
+        self.assertEqual(self.run_general_failure("loopback Git", payload, 101), [
+            "FAIL vault_certificate_after_reopen [expired certificate list / child exit mismatch]",
+        ])
+
     def test_general_diagnostics_fail_closed(self):
         for check in ("Rust", "release controls", "loopback Git"):
             for broken in (False, True):

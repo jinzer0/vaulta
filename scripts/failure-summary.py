@@ -75,16 +75,27 @@ def loopback_git_failures(lines):
         report = lines[start:index + 1]
         start = index + 1
         for failure in libtest_failures(report, names, result):
-            if failure == "FAIL vault_git_remote":
-                diagnostic = vault_git_diagnostic(report)
-                if diagnostic:
-                    failure += f" [{diagnostic}]"
+            diagnostic = vault_git_diagnostic(report, failure.removeprefix("FAIL "))
+            if diagnostic:
+                failure += f" [{diagnostic}]"
             yield failure
 
 
-def vault_git_diagnostic(lines):
-    labels = ("setup", "commit signing", "read HEAD", "approved remote",
-              "lock during approval", "locked remote", "reopen vault", "reopened remote")
+def vault_git_diagnostic(lines, test):
+    labels_by_test = {
+        "vault_git_remote": ("setup", "commit signing", "read HEAD", "approved remote",
+                             "lock during approval", "locked remote", "reopen vault", "reopened remote"),
+        "vault_certificate_after_reopen": (
+            "setup", "commit signing", "certificate authority",
+            "valid certificate import", "valid certificate reopen", "valid certificate metadata",
+            "valid certificate list", "valid certificate remote", "expired certificate import",
+            "expired certificate reopen", "expired certificate metadata", "expired certificate list",
+            "expired certificate remote",
+        ),
+    }
+    labels = labels_by_test.get(test)
+    if labels is None:
+        return None
     phases = {f"Vaulta Git fixture phase: {label}": label for label in labels}
     reasons = {f"Vaulta Git fixture reason: {label}": label for label in
                ("child timeout", "unexpected approval", "approval mismatch", "child exit mismatch")}
@@ -94,7 +105,7 @@ def vault_git_diagnostic(lines):
     reason = None
     for line in lines:
         if line.startswith("---- ") or line == "failures:":
-            in_test = line == "---- vault_git_remote stdout ----"
+            in_test = line == f"---- {test} stdout ----"
             in_stderr = False
         elif in_test and line == "    stderr:":
             in_stderr = True

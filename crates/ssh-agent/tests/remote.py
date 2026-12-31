@@ -10,11 +10,17 @@ async def serve(process):
     if process.command != "git-upload-pack '/fixture.git'":
         process.exit(1)
         return
-    # Git protocol v0 ls-remote only needs a reference advertisement.
+    # After protocol v0 ref discovery, ls-remote sends a flush packet before
+    # disconnecting. Closing early can terminate the client's write with SIGPIPE.
     process.stdout.write(subprocess.check_output(
         ["git", "upload-pack", "--advertise-refs", "."]
     ))
-    process.exit(0)
+    try:
+        flush = await asyncio.wait_for(process.stdin.readexactly(4), timeout=5)
+    except (asyncio.IncompleteReadError, asyncio.TimeoutError):
+        process.exit(1)
+        return
+    process.exit(0 if flush == b"0000" else 1)
 
 
 async def main():

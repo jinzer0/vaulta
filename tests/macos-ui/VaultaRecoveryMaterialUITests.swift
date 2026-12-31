@@ -18,6 +18,7 @@ final class VaultaRecoveryMaterialUITests: XCTestCase {
         let editorForm = editor.scrollViews.firstMatch
         let window = app.windows.firstMatch
         let edit = window.buttons["entry.edit"].firstMatch
+        let recoverySectionID = "entry.recovery.section"
 
         func detailForm(line: UInt = #line) throws -> XCUIElement {
             var form: XCUIElement?
@@ -37,16 +38,8 @@ final class VaultaRecoveryMaterialUITests: XCTestCase {
             NSPredicate(format: "identifier == %@", id)
         }
 
-        func backupWarning(in form: XCUIElement) -> XCUIElement {
-            form.descendants(matching: .any).matching(identified("entry.recovery.backup-warning")).firstMatch
-        }
-
-        func named(_ name: String, prefix: Bool = false) -> NSPredicate {
-            if prefix {
-                return NSPredicate(format: "identifier BEGINSWITH %@ OR label BEGINSWITH %@ OR title BEGINSWITH %@",
-                                   name, name, name)
-            }
-            return NSPredicate(format: "identifier == %@ OR label == %@ OR title == %@", name, name, name)
+        func named(_ name: String) -> NSPredicate {
+            NSPredicate(format: "identifier == %@ OR label == %@ OR title == %@", name, name, name)
         }
 
         func findInForm(_ form: XCUIElement, until ready: () -> Bool) -> Bool {
@@ -66,36 +59,26 @@ final class VaultaRecoveryMaterialUITests: XCTestCase {
             }
         }
 
-        func openDisclosure(_ name: String, in form: XCUIElement, prefix: Bool = false, expanded: () -> Bool) {
-            session.wait("Expected the form containing the \(name) disclosure") { form.exists }
-            let match = named(name, prefix: prefix)
-            let header = form.descendants(matching: .any).matching(match)
-            let label = NSCompoundPredicate(andPredicateWithSubpredicates: [
-                NSPredicate(format: "elementType == %@", NSNumber(value: XCUIElement.ElementType.staticText.rawValue)),
-                match,
-            ])
-            let candidates = [
-                form.disclosureTriangles.matching(match).firstMatch,
-                form.disclosureTriangles.containing(label).firstMatch,
-                header.descendants(matching: .disclosureTriangle).firstMatch,
-                form.buttons.matching(match).firstMatch,
-                form.buttons.containing(label).firstMatch,
-                header.descendants(matching: .button).firstMatch,
-            ]
-            var controls: [XCUIElement] = []
-            scrollTo("Could not find a clickable \(name) disclosure", in: form) {
-                controls = candidates.filter { $0.isHittable }
-                return !controls.isEmpty
+        func openSection(_ id: String, in form: XCUIElement) {
+            session.wait("Expected the form containing \(id)") { form.exists }
+            let buttons = form.buttons.matching(identified(id))
+            let button = buttons.firstMatch
+            scrollTo("Expected a clickable expansion button for \(id)", in: form) {
+                button.isHittable && button.isEnabled
             }
-            XCTAssertFalse(expanded(), "Expected the \(name) disclosure to start collapsed")
-            for control in controls {
-                guard findInForm(form, until: { control.isHittable }) else { continue }
-                if expanded() { return }
-                control.click()
-                // The first row can be below the viewport even when the header is clickable.
-                if findInForm(form, until: expanded) { return }
+            XCTAssertEqual(buttons.count, 1, "Expected exactly one expansion button for \(id) in the form")
+            XCTAssertEqual(button.value as? String, "Collapsed", "Expected \(id) to start collapsed")
+            button.click()
+            session.wait("Expected \(id) to report Expanded after one click") {
+                button.exists && (button.value as? String) == "Expanded"
             }
-            session.wait("Clicking the \(name) disclosure did not expose its expanded content", until: expanded)
+        }
+
+        func expectBackupWarning(in form: XCUIElement, line: UInt = #line) {
+            let warning = form.descendants(matching: .any).matching(identified("entry.recovery.backup-warning")).firstMatch
+            scrollTo("Expected the backup warning in the expanded recovery section", in: form, line: line) {
+                warning.exists
+            }
         }
 
         func enter(_ value: String, field name: String) {
@@ -185,8 +168,9 @@ final class VaultaRecoveryMaterialUITests: XCTestCase {
         let kind = app.menuItems["Recovery"].firstMatch
         session.wait("Expected Recovery in the Type menu") { kind.exists }
         kind.click()
-        let editorWarning = backupWarning(in: editorForm)
-        openDisclosure("Recovery · 0 unused", in: editorForm) { editorWarning.exists }
+        openSection(recoverySectionID, in: editorForm)
+        expectBackupWarning(in: editorForm)
+        expectUnused(0, in: editorForm)
         enter(key, field: "key")
         enter(words.joined(separator: " "), field: "phrase")
         issue(originalCode, action: "Add codes")
@@ -206,8 +190,9 @@ final class VaultaRecoveryMaterialUITests: XCTestCase {
             !save.exists && !app.sheets.firstMatch.exists && session.element("entry.edit").isHittable
         }
         let savedForm = try detailForm()
-        let savedWarning = backupWarning(in: savedForm)
-        openDisclosure("Recovery · 1 unused", in: savedForm) { savedWarning.exists }
+        openSection(recoverySectionID, in: savedForm)
+        expectBackupWarning(in: savedForm)
+        expectUnused(1, in: savedForm)
         try checkRevealCycle(id: "word.1", name: "Word 1", value: words[0], in: savedForm)
 
         session.reopen()
@@ -223,10 +208,14 @@ final class VaultaRecoveryMaterialUITests: XCTestCase {
             !search.exists && !app.sheets.firstMatch.exists && session.element("entry.edit").isHittable
         }
         let reopenedForm = try detailForm()
-        let reopenedWarning = backupWarning(in: reopenedForm)
-        openDisclosure("Recovery · 1 unused", in: reopenedForm) { reopenedWarning.exists }
+        openSection(recoverySectionID, in: reopenedForm)
+        expectBackupWarning(in: reopenedForm)
+        expectUnused(1, in: reopenedForm)
+        openSection("entry.recovery.retired.1.section", in: reopenedForm)
         let retiredReveal = reopenedForm.buttons.matching(identified("entry.recovery.retired.1.1.reveal")).firstMatch
-        openDisclosure("Retired ", in: reopenedForm, prefix: true) { retiredReveal.isHittable }
+        scrollTo("Expected the retired code's Reveal button in the expanded batch", in: reopenedForm) {
+            retiredReveal.isHittable
+        }
         try checkRevealCycle(id: "key", name: "Recovery key", value: key, in: reopenedForm)
         for (index, word) in words.enumerated() {
             try checkRevealCycle(id: "word.\(index + 1)", name: "Word \(index + 1)", value: word, in: reopenedForm)

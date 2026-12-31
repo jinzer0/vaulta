@@ -183,6 +183,38 @@ private struct Masked: View {
     }
 }
 
+private struct RecoveryDisclosureStyle: DisclosureGroupStyle {
+    let identifier: String
+
+    func makeBody(configuration: Configuration) -> some View {
+        VStack(alignment: .leading) {
+            Button {
+                configuration.isExpanded.toggle()
+            } label: {
+                HStack(spacing: 6) {
+                    Image(systemName: configuration.isExpanded ? "chevron.down" : "chevron.forward")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(.secondary)
+                        .frame(width: 12)
+                        .accessibilityHidden(true)
+                    configuration.label
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.vertical, 4)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier(identifier)
+            .accessibilityValue(configuration.isExpanded ? Text("Expanded") : Text("Collapsed"))
+
+            if configuration.isExpanded {
+                configuration.content
+                    .padding(.leading, 18)
+            }
+        }
+    }
+}
+
 private struct RecoveryEditor: View {
     @Binding var raw: String
     let editing: Bool
@@ -206,7 +238,6 @@ private struct RecoveryEditor: View {
                         Text("Keep a separate backup. If this vault locks, recovery material here may also be unavailable.")
                             .font(.callout).foregroundStyle(.secondary)
                             .accessibilityIdentifier("entry.recovery.backup-warning")
-                            .accessibilityHidden(!expanded)
                         if editing {
                             SecureField("Recovery key", text: recovery.key)
                                 .accessibilityIdentifier("entry.recovery.input.key")
@@ -267,6 +298,7 @@ private struct RecoveryEditor: View {
                                            name: name, value: code.value, model: model)
                                 }
                             }
+                            .disclosureGroupStyle(RecoveryDisclosureStyle(identifier: "entry.recovery.retired.\(batchIndex + 1).section"))
                         }
                     } else {
                         Text("Cannot read recovery data. Original preserved.").foregroundStyle(.red)
@@ -274,6 +306,7 @@ private struct RecoveryEditor: View {
                 } label: {
                     Label("Recovery · \(decoded?.unused ?? 0) unused", systemImage: "lifepreserver")
                 }
+                .disclosureGroupStyle(RecoveryDisclosureStyle(identifier: "entry.recovery.section"))
             }
         }
     }

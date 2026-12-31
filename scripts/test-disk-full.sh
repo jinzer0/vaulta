@@ -2,18 +2,29 @@
 # Optional macOS integration test. Never accept a caller-supplied volume.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-if [[ $(uname -s) != Darwin || $EUID == 0 || ( $# != 0 && ${1:-} != --apfs ) ||
-      ( $# == 2 && $2 != --ui ) || $# -gt 2 ]]; then
-    echo "Run scripts/test-disk-full.sh [--apfs [--ui]] as a regular macOS user." >&2
+usage() {
+    echo "Run scripts/test-disk-full.sh [--apfs [--ui [--exact-app PATH]]] as a regular macOS user." >&2
     exit 1
-fi
+}
+[[ $(uname -s) == Darwin && $EUID != 0 ]] || usage
 
 fs=HFS+
 size=64m
+ui_args=()
 if [[ ${1:-} == --apfs ]]; then
+    shift
     fs=APFS
     size=128m
+    if [[ ${1:-} == --ui ]]; then
+        shift
+        ui_args=(--disk-full)
+        if [[ $# == 2 && $1 == --exact-app && -n $2 ]]; then
+            ui_args+=("--exact-app" "$2")
+            shift 2
+        fi
+    fi
 fi
+[[ $# == 0 ]] || usage
 
 umask 077
 work=$(mktemp -d /private/tmp/vaulta-enospc.XXXXXXXXXX)
@@ -66,10 +77,10 @@ device=$(hdiutil attach -mount required -nobrowse -noautoopen -mountpoint "$volu
     }
 
 export VAULTA_ENOSPC_FS="$fs" VAULTA_ENOSPC_RUN=${work##*.} VAULTA_ENOSPC_DEVICE="$device"
-if [[ ${2:-} == --ui ]]; then
+if [[ ${#ui_args[@]} != 0 ]]; then
     /usr/bin/python3 -I -B scripts/test-disk-full-ui.py &
     helper=$!
-    scripts/ui-test.sh --disk-full
+    scripts/ui-test.sh "${ui_args[@]}"
     status=0
     wait "$helper" || status=$?
     helper=

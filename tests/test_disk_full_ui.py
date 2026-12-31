@@ -1,17 +1,76 @@
 import importlib.util
+import os
 from pathlib import Path
 import plistlib
 import stat
+import subprocess
+import tempfile
 from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
 
+ROOT = Path(__file__).resolve().parents[1]
 spec = importlib.util.spec_from_file_location(
-    "disk_full_ui", Path(__file__).resolve().parents[1] / "scripts/test-disk-full-ui.py"
+    "disk_full_ui", ROOT / "scripts/test-disk-full-ui.py"
 )
 helper = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(helper)
+
+
+class DiskFullCLITests(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.directory = Path(temp.name)
+        self.calls = self.directory / "calls"
+        self.missing_app = self.directory / "Signed Candidate" / "Vaulta.app"
+
+        # Allow only parser dependencies and record any attempt to start setup.
+        (self.directory / "dirname").symlink_to("/usr/bin/dirname")
+        uname = self.directory / "uname"
+        uname.write_text("#!/bin/bash\nprintf 'Darwin\\n'\n")
+        uname.chmod(0o755)
+        for name in ("mktemp", "hdiutil", "xcrun", "xcodebuild"):
+            stub = self.directory / name
+            stub.write_text(f"#!/bin/bash\nprintf '%s\\n' {name} >> \"$CLI_CALLS\"\nexit 99\n")
+            stub.chmod(0o755)
+
+    def run_cli(self, script, *args, **env):
+        result = subprocess.run(
+            ["/bin/bash", ROOT / "scripts" / script, *args], cwd=ROOT,
+            env={"PATH": str(self.directory), "CLI_CALLS": str(self.calls), **env},
+            capture_output=True, text=True, timeout=10,
+        )
+        if self.calls.exists():
+            self.fail(f"Unexpected setup commands\n{self.calls.read_text()}")
+        return result
+
+    def test_disk_full_wrapper_validates_the_exact_bundle(self):
+        result = self.run_cli(
+            "ui-test.sh", "--disk-full", "--exact-app", self.missing_app,
+            VAULTA_ENOSPC_FS="APFS", VAULTA_ENOSPC_RUN="AbCd012345",
+            VAULTA_ENOSPC_DEVICE="/dev/disk77s1",
+        )
+
+        self.assertEqual(result.returncode, 2, result.stderr)
+        self.assertIn("Provide an existing Vaulta.app with --exact-app.", result.stderr)
+
+    @unittest.skipIf(os.geteuid() == 0, "The disk-full CLI requires a regular user.")
+    def test_disk_full_driver_rejects_invalid_arguments_before_image_setup(self):
+        for args in (
+            ("--ui",),
+            ("--exact-app", self.missing_app),
+            ("--apfs", "--exact-app", self.missing_app),
+            ("--apfs", "--ui", "--exact-app"),
+            ("--apfs", "--ui", "--unknown", self.missing_app),
+            ("--apfs", "--ui", "--exact-app", self.missing_app, "extra"),
+        ):
+            with self.subTest(args=args):
+                result = self.run_cli("test-disk-full.sh", *args)
+
+                self.assertNotEqual(result.returncode, 0, result.stderr)
+                self.assertIn("[--apfs [--ui [--exact-app PATH]]]", result.stderr)
 
 
 class DiskFullImageTests(unittest.TestCase):

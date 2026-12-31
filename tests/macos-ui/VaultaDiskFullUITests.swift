@@ -56,7 +56,7 @@ final class VaultaDiskFullUITests: XCTestCase {
         }
         addTeardownBlock { try files.removeItem(at: home) }
 
-        let app = XCUIApplication()
+        let app = vaultaTestApplication()
         addTeardownBlock { @MainActor () async in app.terminate() }
         app.launchArguments = ["-theme", "Light", "-language", "en", "-ApplePersistenceIgnoreState", "YES"]
         app.launchEnvironment["HOME"] = home.path

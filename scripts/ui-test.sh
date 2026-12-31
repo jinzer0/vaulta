@@ -8,7 +8,8 @@ selection=(-skip-testing:VaultaUITests/VaultaDiskFullUITests)
 app="$PWD/dist/Vaulta.app"
 exact_app=0
 unset TEST_RUNNER_VAULTA_XCUITEST_APP_PATH VAULTA_XCUITEST_APP_PATH
-if [[ $# == 1 && $1 == --disk-full ]]; then
+if [[ ${1:-} == --disk-full ]]; then
+    shift
     mode=disk-full
     if [[ ${VAULTA_ENOSPC_FS:-} != APFS || ! ${VAULTA_ENOSPC_RUN:-} =~ ^[A-Za-z0-9]{10}$ ||
           ! ${VAULTA_ENOSPC_DEVICE:-} =~ ^/dev/disk[0-9]+s[0-9]+$ ]]; then
@@ -19,7 +20,8 @@ if [[ $# == 1 && $1 == --disk-full ]]; then
     export TEST_RUNNER_VAULTA_ENOSPC_RUN="$VAULTA_ENOSPC_RUN"
     export TEST_RUNNER_VAULTA_ENOSPC_DEVICE="$VAULTA_ENOSPC_DEVICE"
     selection=(-only-testing:VaultaUITests/VaultaDiskFullUITests/testRealAPFSSpaceFailureAndRetry)
-elif [[ $# == 2 && $1 == --exact-app ]]; then
+fi
+if [[ $# == 2 && $1 == --exact-app ]]; then
     case "$2" in
         /*) app=$2 ;;
         *) app="$PWD/$2" ;;
@@ -36,7 +38,7 @@ elif [[ $# == 2 && $1 == --exact-app ]]; then
     exact_app=1
     export TEST_RUNNER_VAULTA_XCUITEST_APP_PATH="$app"
 elif [[ $# != 0 ]]; then
-    echo "Usage: scripts/ui-test.sh [--disk-full | --exact-app PATH]" >&2
+    echo "Usage: scripts/ui-test.sh [--disk-full] [--exact-app PATH]" >&2
     exit 2
 fi
 if ! xcrun --find xcodebuild >/dev/null 2>&1 || ! xcodebuild -version >/dev/null 2>&1; then

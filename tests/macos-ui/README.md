@@ -29,4 +29,4 @@ Run the real disk-space failure test on the same disposable desktop after buildi
 scripts/test-disk-full.sh --apfs --ui
 ```
 
-The command mounts a private 128 MiB APFS image, fills it until writes return `ENOSPC`, and checks that a GUI save preserves the encrypted file and draft. It frees the space, retries the save, and reopens the vault to check the saved entry. The command detaches the image after the test.
+The command mounts a private 128 MiB APFS image, fills it until writes return `ENOSPC`, and checks that a GUI save preserves the encrypted file and draft. It frees the space, retries the save, and reopens the vault to check the saved entry. The command detaches the image after the test. To test a notarized candidate directly, quit Vaulta and pass the extracted bundle with `scripts/test-disk-full.sh --apfs --ui --exact-app /path/to/Vaulta.app`. The runner opens that bundle by URL and verifies its signature before and after the test.

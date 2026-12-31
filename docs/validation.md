@@ -128,7 +128,7 @@ SSH 시험은 실제 OpenSSH·Git과 시험용 승인 백엔드를 사용한다.
 | 4 | G14 | CLI 생성·잠금·재인증 | [`interactive_terminal`][cli] 실제 가상 터미널에서 암호 표시 차단, Ctrl+C·D와 SIGINT·SIGTERM·SIGHUP 후 터미널 복구, 잠금·재인증 시 이전 요청 거부. [공증 빌드 7의 실제 가상 터미널](verification-results.md)에서 단말 상태 복구, 재인증과 이전 선택 거부도 확인 | 앱 승인 창과 사용자 입력으로 실제 조작 확인 |
 | 4 | G15 | CLI 데이터 작업 | [`approved_workflow`][cli] 내보내기·병합·가져오기·분석·복원 결과, 실패 시 종료 코드와 빈 출력 확인. [공증 빌드 4](verification-results.md)에서 두 합성 금고의 병합 충돌과 다른 금고의 백업 거부, 복원·가져오기 뒤 항목과 첨부 전수 비교 | — |
 | 4 | G16 | 허용 필드만 전달 | [`interactive_terminal`][cli] `/bin/cat`에 파이프로 전달한 JSON·템플릿 바이트 대조. [`rejects_unauthorized_template_and_private_key_before_ipc`][args] 권한 밖 요청 거부. [공증 빌드 4 CLI](verification-results.md)에서 선택한 사용자명만 전달하고 비밀번호는 별도 승인 뒤 전달 | 파이프 이후의 수신 프로그램과 전달된 값은 호출자가 관리 |
-| 4 | M09 | CLI 설정·진단 | [`flag_environment_and_config_precedence`][process] 옵션·환경·설정 우선순위. [`diagnostics_are_redacted_and_app_is_required`][process] 실패 출력 점검. [공증 빌드 7](verification-results.md)에서 틀린 비밀번호, 승인·읽기 전용 거부, 잘못된 입력·설정, 연결 불가와 출력 파이프 오류를 재현했다. CLI와 시험 서비스 출력 및 수집한 통합 로그에 합성 비밀값이 없었다. 조회한 12개 CLI PID의 로그 이벤트는 0건이었고 시험 서비스의 공개 표식은 수집됐다. | 다른 실패 경로의 시스템 로그와 충돌 보고서 평문 검사 |
+| 4 | M09 | CLI 설정·진단 | [`flag_environment_and_config_precedence`][process] 옵션·환경·설정 우선순위. [`diagnostics_are_redacted_and_app_is_required`][process] 실패 출력 점검. [공증 빌드 7](verification-results.md)에서 틀린 비밀번호, 승인·읽기 전용 거부, 잘못된 입력·설정, 연결 불가와 출력 파이프 오류를 재현했다. CLI와 시험 서비스 출력 및 수집한 통합 로그에 합성 비밀값이 없었다. 조회한 12개 CLI PID의 로그 이벤트는 0건이었고 시험 서비스의 공개 표식은 수집됐다. 잠금 해제 승인 대기 중 `SIGABRT`로 생성된 시험 CLI 보고서에 합성 비밀번호가 없었다. | 다른 실패 경로의 시스템 로그와 CLI·GUI 충돌 보고서 검사 |
 
 [release]: ../tests/test_release.py
 [core]: ../crates/vault-core/tests/engine.rs

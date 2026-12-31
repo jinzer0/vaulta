@@ -1,0 +1,78 @@
+name: Restore an offline backup on a fresh Mac runner
+on:
+  push:
+    paths:
+      - .github/workflows/offline-backup.yml
+      - scripts/build-bridge.sh
+      - scripts/test-offline.sh
+      - tests/offline/Offline.swift
+  workflow_dispatch:
+permissions:
+  contents: read
+env:
+  DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
+
+jobs:
+  export:
+    runs-on: macos-15
+    timeout-minutes: 30
+    outputs:
+      vault: ${{ steps.package.outputs.vault }}
+      ids: ${{ steps.package.outputs.ids }}
+      sha256: ${{ steps.package.outputs.sha256 }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Build the Swift bridge
+        run: |
+          test "$(uname -m)" = arm64
+          rustup toolchain install 1.101.0 --profile minimal
+          rustup default 1.101.0
+          scripts/build-bridge.sh
+      - name: Export a network-denied synthetic fixture
+        id: package
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          package=$(mktemp -d "$RUNNER_TEMP/vaulta-cross-runner.XXXXXXXX")
+          trap 'rm -r -- "$package"' EXIT
+          scripts/test-offline.sh --export-to "$package"
+          sha256=$(shasum -a 256 "$package/fixture.kdbx" | cut -d ' ' -f 1)
+          vault=$(/usr/bin/base64 -i "$package/fixture.kdbx" | tr -d '\n')
+          ids=$(/usr/bin/base64 -i "$package/ids.json" | tr -d '\n')
+          printf 'sha256=%s\nvault=%s\nids=%s\n' "$sha256" "$vault" "$ids" >> "$GITHUB_OUTPUT"
+
+  restore:
+    needs: export
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Build the Swift bridge
+        run: |
+          test "$(uname -m)" = arm64
+          rustup toolchain install 1.101.0 --profile minimal
+          rustup default 1.101.0
+          scripts/build-bridge.sh
+      - name: Verify and restore the package as a different OS account
+        shell: bash
+        env:
+          VAULTA_SYNTHETIC_EXPORT: ${{ needs.export.outputs.vault }}
+          VAULTA_SYNTHETIC_IDS: ${{ needs.export.outputs.ids }}
+          VAULTA_SYNTHETIC_SHA256: ${{ needs.export.outputs.sha256 }}
+        run: |
+          set -euo pipefail
+          umask 077
+          [[ "$VAULTA_SYNTHETIC_SHA256" =~ ^[a-f0-9]{64}$ ]]
+          [[ -n "$VAULTA_SYNTHETIC_EXPORT" && -n "$VAULTA_SYNTHETIC_IDS" ]]
+          package=$(mktemp -d "$RUNNER_TEMP/vaulta-cross-runner.XXXXXXXX")
+          trap 'rm -r -- "$package"' EXIT
+          printf '%s' "$VAULTA_SYNTHETIC_EXPORT" | /usr/bin/base64 -D -o "$package/fixture.kdbx"
+          printf '%s' "$VAULTA_SYNTHETIC_IDS" | /usr/bin/base64 -D -o "$package/ids.json"
+          test "$(shasum -a 256 "$package/fixture.kdbx" | cut -d ' ' -f 1)" = "$VAULTA_SYNTHETIC_SHA256"
+          unset VAULTA_SYNTHETIC_EXPORT VAULTA_SYNTHETIC_IDS VAULTA_SYNTHETIC_SHA256
+          scripts/test-offline.sh --restore-as-nobody "$package"

@@ -194,7 +194,9 @@ final class VaultaRecoveryUITests: XCTestCase {
             if editing {
                 visible("entry.edit").click()
             } else {
-                app.typeKey("n", modifierFlags: .command)
+                let newEntry = app.buttons.matching(identifier: "New Entry").firstMatch
+                XCTAssertTrue(newEntry.waitForExistence(timeout: 15))
+                newEntry.click()
             }
             enter("entry.title", title, replacing: editing)
             enter("entry.password", secret, replacing: editing)

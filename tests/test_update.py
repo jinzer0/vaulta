@@ -141,16 +141,22 @@ class UpdateTests(unittest.TestCase):
         gate.write_text("""#!/bin/sh
 if [ "$(cat "$1/Contents/MacOS/Vaulta")" = 10 ] && [ "$1" = "$VAULTA_TEST_INSTALLED" ]; then
     kill -TERM "$PPID"
+    exit "$VAULTA_TEST_GATE_STATUS"
 fi
 """)
         gate.chmod(0o700)
-        result = subprocess.run(
-            [script, self.old, self.new, TEAM],
-            env=dict(os.environ, VAULTA_TEST_INSTALLED=str(self.old)),
-            capture_output=True, timeout=10,
-        )
-        self.assert_preserved()
-        self.assertEqual(128 + signal.SIGTERM, result.returncode, result.stderr)
+        # A terminal signal can also interrupt the verifier subprocess.
+        for gate_status in (0, 128 + signal.SIGTERM):
+            with self.subTest(gate_status=gate_status):
+                result = subprocess.run(
+                    [script, self.old, self.new, TEAM],
+                    env=dict(os.environ, VAULTA_TEST_INSTALLED=str(self.old),
+                             VAULTA_TEST_GATE_STATUS=str(gate_status)),
+                    capture_output=True, timeout=10,
+                )
+                self.assert_preserved()
+                self.assertEqual(128 + signal.SIGTERM, result.returncode, result.stderr)
+                self.assertIn(b"Update interrupted by SIGTERM", result.stderr)
 
     def test_cleanup_failure_retains_verified_update_and_reports_previous_app(self):
         diagnostics = io.StringIO()

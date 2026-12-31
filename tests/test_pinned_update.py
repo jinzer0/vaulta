@@ -114,3 +114,14 @@ class PinnedUpdateTests(unittest.TestCase):
         self.assertEqual(["seal 10"], swapped)
         self.assert_old_app_restored()
         self.assertEqual("seal 09", (self.installed / RESOURCES).read_text())
+
+    def test_rolls_back_when_final_policy_rejects_a_matching_candidate(self):
+        rejection = ValueError("Synthetic Gatekeeper rejection")
+        with mock.patch.object(
+            update, "verify_offline_policy", side_effect=[None, None, rejection]
+        ) as verify:
+            with self.assertRaisesRegex(ValueError, "Gatekeeper rejection"):
+                update.install_pinned(self.installed, *self.old_pin, *self.new_pin, TEAM)
+        self.assertEqual((self.installed, TEAM), verify.call_args.args)
+        self.assert_old_app_restored()
+        self.assertEqual("seal 09", (self.installed / RESOURCES).read_text())

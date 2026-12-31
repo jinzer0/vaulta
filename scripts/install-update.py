@@ -277,11 +277,14 @@ def main():
             installed_zip, installed_sha, candidate_sha = args.offline_pinned
             install_pinned(args.installed, Path(installed_zip), installed_sha, args.candidate,
                            candidate_sha, args.team, check_interrupted=check_interrupted)
-    except SystemExit:
-        print(f"Update interrupted by {signal.Signals(interrupted_by).name}", file=sys.stderr)
+    except (subprocess.CalledProcessError, SystemExit) as error:
+        if interrupted_by is not None:
+            print(f"Update interrupted by {signal.Signals(interrupted_by).name}", file=sys.stderr)
+            sys.exit(128 + interrupted_by)
+        if isinstance(error, subprocess.CalledProcessError):
+            sys.exit(f"Update failed: {error}")
         raise
-    except (OSError, RuntimeError, ValueError, plistlib.InvalidFileException, zipfile.BadZipFile,
-            subprocess.CalledProcessError) as error:
+    except (OSError, RuntimeError, ValueError, plistlib.InvalidFileException, zipfile.BadZipFile) as error:
         sys.exit(f"Update failed: {error}")
 
 

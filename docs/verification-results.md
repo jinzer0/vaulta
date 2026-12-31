@@ -188,6 +188,10 @@ Vaulta 0.1.0 (빌드 1, arm64)의 최적화 후보 복사본을 Developer ID App
 
 커밋 `459695a`에서 Chrome·Firefox 제출 ZIP과 Firefox 검토용 소스 ZIP을 준비했다. 소스 ZIP을 새 위치에 풀어 잠금 파일로 의존성을 설치한 뒤 빌드했고, 두 제출 ZIP에 들어 있는 파일 7개씩이 바이트 단위로 일치했다. Chrome은 이전 제출용 ZIP과 파일 내용이 같고 Firefox는 설치 데이터 고지로 매니페스트만 달라졌다. 세 ZIP의 SHA-256과 소스 커밋을 같은 배포 폴더에 기록했다. 수정한 매니페스트는 Firefox 162.0.2의 일회용 프로필에서 공증 앱 빌드 10의 실제 네이티브 호스트와 연결해 통과했다. [브라우저 검증](browser-matrix.md#firefox-설치-시-데이터-고지) · [Mozilla 소스 제출 안내](https://extensionworkshop.com/documentation/publish/source-code-submission/)
 
+커밋 `b495988`은 비공개 창에서 로그인 저장과 새 패스키 등록을 막는다. 창별 승인 후 채우기와 기존 패스키 로그인은 제공한다. 확장 단위 시험 17건, Chromium 팝업 시험 2건, 배포 검증 포함 Python 시험 102건이 통과했다. Firefox 162.0.2 일반 창에서 공증 빌드 10 호스트와 연결했다. 새 Firefox 소스 ZIP을 풀어 오프라인으로 빌드한 Chrome·Firefox 확장의 7개 파일씩이 제출 ZIP과 일치했다. 두 제출 ZIP의 고지와 세 ZIP의 해시도 대조했다. [비공개 창 시험](browser-matrix.md#비공개-창) · [확장 후보 CI](https://github.com/jinzer0/vaulta/actions/runs/53010378833)
+
+커밋 `5bf2c35`는 패스키 요청을 네이티브 호스트에 보내기 직전에 활성 탭과 권한을 다시 확인한다. 준비 응답을 기다리는 동안 탭을 바꿨을 때의 미전송을 회귀 시험으로 확인했다. 단위 시험 18건, Playwright 40건, 실제 Chromium과 VaultService 통합 시험 7건이 통과했다. Firefox 전용 실행에서 Chromium 전용 8건을 건너뛰었다. Firefox 162.0.2 일반 창과 공증 빌드 10 호스트의 연결도 통과했다. 이 커밋의 소스 ZIP을 다시 빌드해 Chrome·Firefox 제출 ZIP의 7개 파일씩을 대조했다. [확장 후보 CI](https://github.com/jinzer0/vaulta/actions/runs/53010642962) · [브라우저 검증](browser-matrix.md)
+
 별도 검토에서 공증 빌드 10 ZIP의 고지 리소스를 대조했다. 저장소 Apache-2.0 원문, 참조와 바이트가 일치하는 제품 고지 292개, EFF 고지, Rust 라이브러리 고지를 확인했다. Chrome·Firefox 제출용 ZIP은 보관한 해시와 일치했고, 각각의 7개 파일이 대응하는 로컬 빌드 출력과 일치했다. 두 확장의 고지는 저장소 생성기로 다시 생성한 결과와 일치했다. [배포 ZIP 자동 검사](release.md#무료-기능과-고지)로 세 ZIP을 다시 확인했다. 실제 스토어 서명본, 제출본별 소스 커밋 증명과 최종 재배포 검토는 남아 있다.
 
 RE2JS 2.13.1이 포함한 Unicode 17.0.0 데이터 및 Go `regexp`, Google RE2, Google RE2/J의 고지와 라이선스 원문을 Chrome·Firefox 제출용 ZIP에 포함했다. 두 ZIP의 일곱 파일을 이전 제출본과 비교해 `Third-Party-Notices.txt`만 바뀐 것을 확인했다. 재추출한 고지는 생성 결과와 바이트 단위로 일치했다. Chrome ZIP의 SHA-256은 `3d14b088095bd004831bac965152c5790eeb54e151767e00b51d49594162e7b3`, Firefox ZIP은 `077cbe60623e679955deee98d3e9bc53e12a162bb00cc270c4baef87764899cd`다. 배포 후보 앱의 고지는 공증 빌드 7의 추출본과 다시 대조했다. [고지 원문과 출처](../packaging/licenses/README.md)

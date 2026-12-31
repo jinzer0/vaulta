@@ -76,3 +76,5 @@
 ## 스토어 제출 파일 재현
 
 - `459695a`의 Chrome·Firefox ZIP과 Firefox 소스 ZIP을 검증했다. 소스 ZIP 자체에서 다시 빌드한 두 확장의 파일을 배포 ZIP에 대조했다. Firefox의 네이티브 메시징 데이터와 설치 고지를 맞췄고 빌드 10의 공증 호스트와 연결했다. 스토어 등록 ID, 배포 채널, 서명본과 설치·업데이트·원복은 남아 있다. [확장 배포 기록](verification-results.md#확장-배포-고지-검증) · [Mozilla 데이터 고지](https://extensionworkshop.com/documentation/publish/add-on-policies/#data-collection-and-transmission-disclosure-and-control)
+- `b495988`에서 비공개 창의 로그인 저장과 새 패스키 등록을 막았다. 확장 시험과 Firefox 일반 창의 공증 호스트 연결, 새 제출 ZIP 3개의 재현과 해시 검사를 통과했다. [검증 결과](verification-results.md#확장-배포-고지-검증)
+- `5bf2c35`에서 패스키의 호스트 전송 직전 활성 탭 검사를 추가했다. 단위 18건, Playwright 40건, Chromium 통합 7건, 실제 Firefox 일반 창의 빌드 10 호스트 연결과 동일 소스 ZIP 재현을 확인했다. [확장 후보 CI](https://github.com/jinzer0/vaulta/actions/runs/53010642962)

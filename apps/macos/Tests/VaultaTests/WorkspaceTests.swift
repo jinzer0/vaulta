@@ -111,6 +111,38 @@ import VaultBridge
     }
 }
 
+@Test @MainActor func recentSortSelectionIsIndependent() {
+    let model = VaultModel(client: Client { _ in [:] })
+    model.entries = [
+        Entry(id: "a", title: "Alpha", username: "c", lastUsed: 200),
+        Entry(id: "b", title: "Bravo", username: "a", lastUsed: 100),
+        Entry(id: "c", title: "Charlie", username: "b", lastUsed: 300),
+        Entry(id: "d", title: "Delta"),
+        Entry(id: "e", title: "Echo"),
+    ]
+
+    model.filter = .recent
+    #expect(model.effectiveOrder == .recent)
+    #expect(model.visible.map(\.id) == ["c", "a", "b"])
+
+    model.effectiveOrder = .title
+    #expect(model.effectiveOrder == .title)
+    #expect(model.visible.map(\.id) == ["a", "b", "c"])
+    model.effectiveOrder = .username
+    #expect(model.effectiveOrder == .username)
+    #expect(model.visible.map(\.id) == ["b", "c", "a"])
+
+    model.filter = .all
+    #expect(model.effectiveOrder == .title)
+    #expect(model.visible.map(\.id) == ["a", "b", "c", "d", "e"])
+    model.effectiveOrder = .recent
+    #expect(model.visible.map(\.id) == ["c", "a", "b", "d", "e"])
+
+    model.filter = .recent
+    #expect(model.effectiveOrder == .username)
+    #expect(model.visible.map(\.id) == ["b", "c", "a"])
+}
+
 @Test @MainActor func trashDecisionSurvivesReopen() async throws {
     try await withWorkspace { model, file in
         let item = try await save(Entry(title: "Discard", group: "Space/Group"), in: model)

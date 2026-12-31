@@ -58,13 +58,13 @@ macOS 27.0 arm64에서 시험했다. 공증 빌드 3의 Auto-Type은 지정한 �
 | 2 | B02 | 보안 메모·일반 비밀 | [`privateRecordsAndFiltersReopen`][workspace] 보안 메모와 일반 비밀을 편집·재열기 후 원문·보호 필드 대조. 요약에서 비밀값 제외와 상세 기본 마스킹 정책 확인 | 실제 화면과 접근성 표시 확인 |
 | 2 | B08 | 중첩 그룹 이동 | [`movedEntryRespectsInheritedPoliciesAfterReopen`][workspace] 그룹 이동 후 재열어 하위 항목의 경로와 검색·자동 입력 제한 상속 확인 | 사이드바에서 이동 직후 선택 상태 확인 |
 | 2 | B09 | 태그·즐겨찾기 | [`privateRecordsAndFiltersReopen`][workspace] 태그와 즐겨찾기 추가·제거 후 재열어 필터별 ID 대조 | 실제 사이드바와 목록 갱신 확인 |
-| 2 | B10 | 최근 사용·정렬 | [`recentSelectionAndStableSort`][workspace] 항목 선택 직후 사용 시각과 최근 목록 갱신, 시각 동률과 사용자명 정렬 확인 | 실제 화면에서 정렬 변경 확인 |
+| 2 | B10 | 최근 사용·정렬 | [`recentSelectionAndStableSort`][workspace] 항목 선택 직후 사용 시각과 최근 목록 갱신, 시각 동률과 사용자명 정렬 확인. [`recentSortSelectionIsIndependent`][workspace] 최근 사용의 기본 순서, 이름·사용자명 정렬과 전체 목록의 독립 설정 확인 | 실제 화면에서 정렬 변경 확인 |
 | 2 | B15 | 휴지통·영구 삭제 | [`trashDecisionSurvivesReopen`][workspace] 미확인 삭제 거부와 확인 후 재열기·조회 거부. [`group_inheritance_trash_and_failed_save`][core] 복원 | 실제 확인창 취소와 포커스 확인 |
 | 2 | B25 | 화면 모드·접근성 | [SwiftUI 접근성 시험][appkit] 밝은 모드와 어두운 모드에서 빈 화면·사이드바·보안 입력·표시 전환·잠금·저장 실패와 복원 안내 확인. [원격 XCUITest](https://github.com/jinzer0/vaulta/actions/runs/52975993455/job/164023258448) 실제 창의 라이트·다크 표시, 빠른 검색, Tab·Space 편집 열기, Escape 취소 뒤 포커스 복귀, 잠금 검증. [공증 빌드 2](verification-results.md)에서 VoiceOver를 켜고 가려진 비밀번호가 `Hidden`으로 표시되는 것을 소유자와 함께 확인했다. | 소유자 결정으로 추가 VoiceOver 음성 시험 생략. 다른 화면의 키보드 탐색은 미확인 |
 | 2 | B26 | 빠른 검색 | [`pendingQueryCannotOpenPreviousMatch`][swift] 이전 결과 차단. [AppKit 접근성 동작][appkit]으로 상세 선택과 포커스 요청 확인. [공증 빌드 2](verification-results.md)에서 ⌘K, Enter와 상세 포커스 이동 확인 | 다른 앱에서 실제 전역 ⌃⌥Space 호출 확인 |
 | 2 | E01 | 비밀번호 규칙 | [`generator_constraints_and_entropy`][codes] 길이·문자군·제외 검증. [`invalid_generator_settings_fail_closed`][codes] 불가능한 조합 거부 | 잘못된 설정의 화면 안내 |
 | 2 | E02 | Diceware 문구 | [`generator_constraints_and_entropy`][codes] 단어 수·구분자·대소문자 반복 대조 | 선택값과 실제 편집기에 적용한 값 비교 |
-| 2 | E04 | 사용자명·PIN | [`generator_constraints_and_entropy`][codes] 접두·접미·대문자와 숫자 전용 길이 반복 대조 | 종류 전환 뒤 이전 설정 간섭 여부 |
+| 2 | E04 | 사용자명·PIN | [`generator_constraints_and_entropy`][codes] 접두·접미·대문자와 숫자 전용 길이 반복 대조. [`generatorPasswordAndUsernameKeepSeparateDigitOptions`][feature] 종류 전환 후 비밀번호와 사용자명의 숫자 설정을 각각 확인 | 실제 생성기 화면에서 종류 전환과 토글 확인 |
 | 2 | E05 | 생성 강도 표시 | [`entropy_follows_choice_space`][codes] 선택지에 따라 추정 엔트로피 변화 | 화면 표시 및 실제 생성값의 시스템 로그 노출 검사 |
 | 2 | E06 | TOTP 등록 | [`desktopOTPLabels`][otpui] 제목에 비밀키가 들어가지 않음. [`desktopOTPDamagedQR`][otpui] 손상된 QR을 읽으면 이전 URI 제거 | 실제 창에서 손상된 QR·수동 입력 오류 안내 확인 |
 | 2 | E07 | 오프라인 OTP·복사 | [`desktopOTPMigrationAndReopen`][otpui] 59초에서 60초로 넘어간 뒤 새 코드로 재시도하고 선택이 바뀌면 복사 거부. 전용 클립보드 사용 | 시스템 클립보드·실제 화면 카운트다운 확인 |
@@ -91,13 +91,13 @@ Playwright의 Firefox 프로젝트는 폼과 페이지 함수를 실행하고 Ch
 | 3 | D01 | 브라우저별 로그인·저장 | [서명된 설치본 시험](browser-matrix.md) Firefox·Chrome·Edge·Brave·Vivaldi의 제품 호스트에서 로그인·가입·변경·OTP·재열기 확인. [공증 빌드 7 호스트](verification-results.md)로 Chromium과 설치된 Firefox의 서비스 시험 재통과 | 일회용 프로필과 시험용 승인 응답 사용. 브라우저 스토어 배포와 실제 앱 승인창은 미검증 |
 | 3 | D03 | Native Messaging 인증 | [`browser_approval_and_revocation`][native] 미페어링·해제·이전 토큰 거부. [Chromium 통합 시험][service] 재시작 후 이전 승인 거부와 재페어링. [공증 빌드 7 호스트](verification-results.md)로 받아 둔 정상 응답을 잠금·재인증 후 돌려줘도 입력되지 않음 | 실제 Mac 앱 승인창의 거부·재등록 |
 | 3 | D04 | 여러 계정 제안 | [inline chooser uses trusted keyboard selection][forms] 검색 후 두 번째 계정 선택 | 실제 금고의 동명 계정에서 올바른 항목 확인 |
-| 3 | D05 | 다단계 로그인 | [폼 시험][forms] 사용자명·비밀번호 분리 입력. [Chromium 통합 시험][service] 페이지 이동 후 같은 탭·출처에서 이전 계정이 첫 후보로 유지됨 | 선택 만료 시간 경계와 브라우저별 재현 |
+| 3 | D05 | 다단계 로그인 | [폼 시험][forms] 사용자명·비밀번호 분리 입력. [Chromium 통합 시험][service] 페이지 이동 후 같은 탭·출처에서 이전 계정이 첫 후보로 유지됨. [확장 백그라운드 시험][policy] 시험 시계에서 119,999 ms까지 선택 유지, 120,000 ms에 선택만 만료 | 브라우저별 실제 페이지 이동과 만료 재현 |
 | 3 | D06 | 신규 저장·변경 승인 | [팝업][popup]을 열면 신규·변경 폼을 감지해 저장이나 업데이트 제안. 입력 변경 시 중단. [서비스 시험][service] 확인 후 재열기 대조 | 사이트 제출 완료 여부는 감지하지 않음. 비밀번호가 그대로인 일반 로그인도 사용자명이 일치하면 업데이트를 제안할 수 있음 |
 | 3 | D07 | 생성값 삽입·저장 | [Chromium 통합 시험][service] 가입·변경 양쪽에서 생성값을 삽입하고 승인 후 별도 프로세스가 금고를 다시 열어 채운 값 대조 | [Chrome·Edge·Brave](browser-matrix.md)는 자동으로 팝업 호출. 실제 툴바 클릭과 앱 승인창 확인 |
 | 3 | D08 | 카드·신원·주소 | [Chromium 통합 시험][service] 제품 KDBX의 카드·신원·주소 항목 중 선택한 필드만 요청하고 다른 입력값 유지 | Firefox와 실제 툴바에서 같은 동작 확인 |
 | 3 | D09 | 사용자 필드 연결 | [Chromium 통합 시험][service] autocomplete·ID·이름으로 지정한 입력에만 채우고 중복 이름 거부 | 작업별 매핑 방식. 실제 사이트에서 복잡한 폼 확인 |
 | 3 | D10 | HTTP Basic 인증 | [native messaging handshake][basic] 시험 호스트로 루프백 HTTPS 인증. [Basic Auth 검사][policy] 포트·탭·출처 불일치 거부 | 실제 권한창 취소·일회 승인 만료와 브라우저 캐시 확인 |
-| 3 | D11 | 사이트 규칙 | [matching rules narrow trusted origins][policy] 도메인·호스트·정확한 URL·정규식의 일치와 불일치 대조 | 저장된 HTTPS 출처 안에서만 범위를 좁힘. 불일치 시 제안 숨김 확인 |
+| 3 | D11 | 사이트 규칙 | [matching rules narrow trusted origins][policy] 도메인·호스트·정확한 URL·정규식의 일치와 불일치 대조. [확장 백그라운드 시험][policy] 같은 HTTPS 출처에서 제한 경로가 다르면 항목 제안·금고 검색·폼 검사가 없음을 확인 | 실제 팝업에서 규칙 변경과 제안 숨김 확인 |
 | 3 | D12 | 사이트별 채우기·저장 | [Chromium 재시작 시험][popup] 사이트별 채우기·저장 권한이 유지되고 채우기 차단 시 네이티브 검색 0건 확인 | 실제 브라우저별 설정 UI와 저장 단계 확인 |
 | 3 | D13 | 위험한 대상 거부 | [폼 시험][forms]과 [호스트 시험][native]에서 숨김·프레임·HTTP·유사 출처 거부. [Chromium 통합 시험][service] 승인 대기 중 탭 전환·다른 출처 이동 시 입력 중단 | 다른 브라우저의 제품 호스트에서 재현 |
 | 3 | D14 | 키보드·메뉴·단축키 | [실제 확장 팝업][actionsweb] 등록된 단축키 확인 후 브라우저 동작 호출, 키보드로 두 번째 계정 선택·채우기. 문맥 메뉴 처리기의 잘못된 대상 거부 | 브라우저별 실제 키 조합 입력과 OS 문맥 메뉴 선택 확인 |

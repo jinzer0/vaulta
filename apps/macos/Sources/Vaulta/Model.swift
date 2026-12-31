@@ -66,6 +66,7 @@ enum Panel: Identifiable, Equatable {
     }
     @Published var filter = Filter.all
     @Published var order = Order.title
+    @Published private var recentOrder = Order.recent
     @Published var busy = false
     @Published var focusDetail = false
     @Published var lastPath = ""
@@ -85,7 +86,13 @@ enum Panel: Identifiable, Equatable {
         self.privateBoard = board
     }
     var readOnly: Bool { active?.readOnly ?? true }
-    var visible: [Entry] { (filter == .recent ? Order.recent : order).sorted(entries.filter(filter.includes)) }
+    var effectiveOrder: Order {
+        get { filter == .recent ? recentOrder : order }
+        set {
+            if filter == .recent { recentOrder = newValue } else { order = newValue }
+        }
+    }
+    var visible: [Entry] { effectiveOrder.sorted(entries.filter(filter.includes)) }
 
     func report(_ message: String) { self.message = message }
 

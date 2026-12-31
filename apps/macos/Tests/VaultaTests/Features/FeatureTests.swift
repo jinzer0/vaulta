@@ -64,6 +64,21 @@ import VaultBridge
     #expect(Set(options.payload.keys) == ["kind","words","separator","case"])
 }
 
+@Test func generatorPasswordAndUsernameKeepSeparateDigitOptions() {
+    var options = GeneratorOptions()
+    options.passwordDigits = false
+    #expect(options.payload["digits"] as? Bool == false)
+    options.kind = "username"
+    #expect(options.payload["digits"] as? Bool == true)
+    options.usernameDigits = false
+    #expect(options.payload["digits"] as? Bool == false)
+    options.kind = "password"
+    options.passwordDigits = true
+    #expect(options.payload["digits"] as? Bool == true)
+    options.kind = "username"
+    #expect(options.payload["digits"] as? Bool == false)
+}
+
 @Test func featureChecksActions() throws {
     let values = ["USERNAME": "bob", "PASSWORD": "{TAB}$HOME", "URL": "https://example.test"]
     let sequence = try Substitutions.type("{USERNAME}{TAB}{PASSWORD}", values)

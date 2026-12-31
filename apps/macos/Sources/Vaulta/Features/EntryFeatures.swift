@@ -98,14 +98,14 @@ private struct Generator: View {
                     HStack {
                         Toggle("a–z", isOn: $options.lower)
                         Toggle("A–Z", isOn: $options.upper)
-                        Toggle("0–9", isOn: $options.digits)
+                        Toggle("0–9", isOn: $options.passwordDigits)
                         Toggle("#?!", isOn: $options.symbols)
                     }
                     Toggle("Require each selected group", isOn: $options.requireEach)
                     TextField("Excluded characters", text: $options.exclude)
                 }
                 if options.kind == "username" {
-                    Toggle("Include digits", isOn: $options.digits)
+                    Toggle("Include digits", isOn: $options.usernameDigits)
                     TextField("Prefix", text: $options.prefix)
                     TextField("Suffix", text: $options.suffix)
                 }

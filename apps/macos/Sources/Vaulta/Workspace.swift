@@ -174,8 +174,10 @@ struct Workspace: View {
                 Button("") { searching = true }.keyboardShortcut("f").frame(width: 0).opacity(0)
                     .accessibilityHidden(true)
                 Menu(L("Sort", "정렬"), systemImage: "arrow.up.arrow.down") {
-                    Picker("Order", selection: $model.order) {
-                        ForEach(Order.allCases, id: \.self) { Text($0.rawValue) }
+                    Picker("Order", selection: $model.effectiveOrder) {
+                        ForEach(Order.allCases, id: \.self) { order in
+                            Text(order.rawValue).tag(order)
+                        }
                     }
                 }.labelStyle(.iconOnly).menuStyle(.borderlessButton).fixedSize()
             }.padding(10)

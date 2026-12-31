@@ -53,16 +53,17 @@ struct OTPSetup {
 struct GeneratorOptions: Equatable {
     var kind = "password"
     var length = 20
-    var lower = true, upper = true, digits = true, symbols = true, requireEach = true
+    var lower = true, upper = true, passwordDigits = true, symbols = true, requireEach = true
+    var usernameDigits = true
     var exclude = "", separator = "-", casing = "lower", prefix = "", suffix = ""
     var words = 6
     var payload: [String: Any] {
         switch kind {
         case "passphrase": return ["kind":kind, "words":words, "separator":separator, "case":casing]
-        case "username": return ["kind":kind, "length":length, "case":casing, "digits":digits,
+        case "username": return ["kind":kind, "length":length, "case":casing, "digits":usernameDigits,
                                  "prefix":prefix, "suffix":suffix]
         case "pin": return ["kind":kind, "length":length]
-        default: return ["kind":kind, "length":length, "lower":lower, "upper":upper, "digits":digits,
+        default: return ["kind":kind, "length":length, "lower":lower, "upper":upper, "digits":passwordDigits,
                          "symbols":symbols, "requireEach":requireEach, "exclude":exclude]
         }
     }

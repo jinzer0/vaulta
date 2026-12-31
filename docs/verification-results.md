@@ -482,7 +482,8 @@ Vaulta 0.1.0 (빌드 1, arm64)의 최적화 후보 복사본을 Developer ID App
 - `c9e511e`의 일반 macOS 작업은 Swift 58개, 배포 제어 115개, Playwright 49개, 제품 서비스 연동 7개를 통과했다. 일반 Playwright 작업은 환경 조건이 다른 시험 9개를 건너뛰었다. [일반 macOS 작업](https://github.com/jinzer0/vaulta/actions/runs/53050199393/job/164270408285)
 - 같은 커밋의 UI 작업에서 Finder가 실제 전면 앱인 상태로 ⌃⌥Space를 입력했다. Vaulta가 전면으로 돌아왔고 빠른 검색의 초기 키보드 포커스, 정확한 검색 결과, Enter 뒤 가려진 상세, Tab·Space로 해당 항목을 편집하는 흐름을 확인했다. 결과 로그의 `Hosted global shortcut PASS`를 확인했다. [macOS UI 작업](https://github.com/jinzer0/vaulta/actions/runs/53050199393/job/164270408515)
 - 앱 재실행 뒤 현재 SHA-256·31초·8자리 OTP를 Mac의 시스템 클립보드에 복사했다. 독립 계산값과 복사값이 일치했고 복사값의 수명이 끝나기 전에 ⌘L로 금고를 잠그자 클립보드가 비었다. 결과 로그의 `Hosted OTP clipboard PASS`를 확인했다. 전체 UI는 9개 중 7개를 통과했다. 이 커밋의 폴더 선택기와 휴지통 전환은 이전 위치에서 실패했다. [macOS UI 작업](https://github.com/jinzer0/vaulta/actions/runs/53050199393/job/164270408515)
-- `2f22faf`에서 분리한 기본 UI 작업은 라이트, 다크, 저장 실패 후 백업 복구 3개 및 Finder 전역 단축키를 모두 통과했다. 폴더 선택기와 휴지통을 보강한 `8f8a81a`의 상세 UI는 별도 실행이다. [기본 macOS UI 작업](https://github.com/jinzer0/vaulta/actions/runs/53050812897/job/164272479310) · [최신 실행](https://github.com/jinzer0/vaulta/actions/runs/53051779771)
+- `2f22faf`에서 분리한 기본 UI 작업은 라이트, 다크, 저장 실패 후 백업 복구 3개 및 Finder 전역 단축키를 모두 통과했다. 일반 작업은 Swift 58개, 배포 제어 116개, Playwright 49개와 제품 서비스 연동 7개가 통과했다. Playwright 9개는 환경에 따라 건너뛰었다. [기본 macOS UI 작업](https://github.com/jinzer0/vaulta/actions/runs/53050812897/job/164272479310) · [일반 macOS 작업](https://github.com/jinzer0/vaulta/actions/runs/53050812897/job/164272478863)
+- 분리한 상세 UI는 비밀 항목·생성기·개발자 항목·OTP 4개와 시스템 클립보드 판정을 통과했다. 폴더 선택기와 휴지통은 이전 실행과 같은 위치에서 실패했다. 두 경로의 수정본 `8f8a81a`는 상세 UI 러너에서 실행을 시작했다. [이전 상세 macOS UI](https://github.com/jinzer0/vaulta/actions/runs/53050812897/job/164272479435) · [수정본 상세 macOS UI](https://github.com/jinzer0/vaulta/actions/runs/53051779771/job/164275667414)
 
 ## 공개 전에 남은 일
 

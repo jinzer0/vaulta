@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Vaulta synthetic passkey RP</title>
+<h1>Passkey test site</h1>
+<p>Choose an action in the Vaulta popup, then review the request in the app.</p>
+<output>Waiting</output>
+<script>
+  // Synthetic transport fixture only. A real RP must issue a server challenge
+  // and verify the returned attestation/assertion before accepting a login.
+  const encode = bytes => btoa(String.fromCharCode(...bytes))
+    .replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')
+  addEventListener('message', event => {
+    if (event.origin !== location.origin || event.source !== window ||
+        event.data?.type !== 'vaulta.passkey.v1' || event.ports.length !== 1) return
+    const port = event.ports[0]
+    const challenge = encode(crypto.getRandomValues(new Uint8Array(32)))
+    const create = event.data.operation === 'create'
+    const options = create
+      ? {challenge, rp:{name:'Fixture', id:location.hostname},
+          user:{id:'AQ', name:'synthetic', displayName:'Fixture'},
+          pubKeyCredParams:[{type:'public-key',alg:-7}]}
+      : {challenge, rpId:location.hostname}
+    const status = document.querySelector('output')
+    status.textContent = 'Pending'
+    port.onmessage = ({data}) => {
+      status.textContent = data.credential?.type === 'public-key' ? 'Received' : 'Denied'
+      port.close()
+    }
+    port.postMessage(JSON.stringify(options))
+  })
+</script>
+</html>

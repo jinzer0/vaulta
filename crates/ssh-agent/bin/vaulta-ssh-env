@@ -1,0 +1,48 @@
+#!/bin/sh
+# Execute this file as a program so the caller keeps its original environment.
+set -u
+mode="${1:-}"
+case "$mode" in
+    --status) test "$#" -eq 1 || exit 64 ;;
+    --) shift; test "$#" -gt 0 || exit 64 ;;
+    *) echo 'usage: vaulta-ssh-env --status | -- command [args...]' >&2; exit 64 ;;
+esac
+
+runtime="${VAULTA_RUNTIME_DIR-${HOME:?}/.vaulta}"
+case "$runtime" in /*) ;; *) exit 64 ;; esac
+SSH_AUTH_SOCK="$runtime/agent.sock"
+export SSH_AUTH_SOCK
+# Match Agent::bind's private directory and socket requirements. Bound the
+# probe even when a stale listener accepts the connection and never replies.
+if ! python3 -I - <<'PY'
+import os, stat, subprocess, sys
+
+path = os.environ["SSH_AUTH_SOCK"]
+try:
+    directory = os.lstat(os.path.dirname(path))
+    sock = os.lstat(path)
+    if not stat.S_ISDIR(directory.st_mode) or not stat.S_ISSOCK(sock.st_mode):
+        sys.exit(1)
+    if any(info.st_uid != os.geteuid() or info.st_mode & 0o077 for info in (directory, sock)):
+        sys.exit(1)
+    result = subprocess.run(["/usr/bin/ssh-add", "-l"], timeout=3,
+                            env=dict(os.environ, LC_ALL="C"), stdin=subprocess.DEVNULL,
+                            stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+    # ssh-add exits 1 for empty, locked and broken agents alike.
+    if result.returncode and not (result.returncode == 1 and result.stdout.strip() in (
+            b"The agent has no identities.", b"error fetching identities: agent refused operation")):
+        sys.exit(1)
+    if not os.path.samestat(sock, os.lstat(path)):
+        sys.exit(1)
+except (OSError, subprocess.TimeoutExpired):
+    sys.exit(1)
+PY
+then
+    echo 'Vaulta SSH agent unavailable' >&2
+    exit 2
+fi
+if test "$mode" = --status; then
+    echo 'Vaulta SSH agent connected (signing availability untested)'
+    exit 0
+fi
+exec "$@"

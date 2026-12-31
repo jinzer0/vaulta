@@ -1,0 +1,59 @@
+# Phase 3 · 브라우저별 확장 검증
+
+2026-12-31에 macOS 27.0 (26A425, arm64), Node 24.24.0, Vaulta 0.1.0 개발 빌드로 시험했다. 서명된 다섯 브라우저에서 확장과 제품 네이티브 호스트, Swift 서비스를 연결해 로그인·저장·OTP를 검증했다. 각 시험은 합성 데이터와 일회용 프로필을 사용했다.
+
+| 서명된 브라우저 | 합성 호스트 | 제품 호스트 + Swift 서비스 | 실행 경로와 제약 |
+| --- | --- | --- | --- |
+| Firefox 162.0.2 | 통과 | 통과 | WebDriver BiDi로 임시 부가 기능을 설치하고 `vaulta@vaulta.local`을 확인했다. 시스템 접근 권한을 추가하지 않았다. |
+| Microsoft Edge 159.0.4402.72 | 통과 | 통과 | Playwright에서 개발용 확장을 로드하고 서비스 워커를 확인했다. |
+| Vivaldi 8.3.4191.69 | 통과 | 통과 | 루프백 DevTools 연결로 첫 탭의 시험 페이지를 제공했다. 합성 시험은 동시 실행 중 한 차례 시작에 실패했고 단독 재실행에서 통과했다. |
+| Brave 159.1.101.68 | 통과 | 통과 | macOS의 Chrome 공유 경로에 동의해 등록했다. 이전의 Brave 전용 경로에서는 페어링이 실패했다. |
+| Google Chrome 159.0.8154.113 | 통과 | 통과 | Playwright의 브라우저 세션에서 [개발용 확장 로드](../tests/browser-matrix/chrome.mjs) 후 ID를 확인했다. 별도 [폼 시험](../apps/extension/tests/forms.spec.ts)도 13개 통과했다. |
+
+## 제품 호스트와 KDBX 재열기
+
+[실행기](../scripts/browser-matrix.mjs)의 `--service` 모드는 임시 홈에 [설치 스크립트](../scripts/install-native.sh)로 `local.vaulta.connector`를 등록하고 상태를 확인한다. 브라우저가 직접 실행한 [제품 native-host](../crates/native-host/src/main.rs)는 IPC로 앱의 VaultService와 통신한다. [Swift 시험 프로세스](../apps/extension/tests/ServiceFixture.swift)가 앱의 UniFFI 바인딩으로 합성 금고를 만들고, 페어링할 확장 ID와 각 요청의 작업·사이트·확장 ID를 확인해 승인 또는 거부한다. SwiftUI 승인창은 사용하지 않는다.
+
+[팝업 시험](../tests/browser-matrix/service-driver.js)과 [서비스 제어 코드](../tests/browser-matrix/service.mjs)가 다음 순서로 검증한다.
+
+1. 페어링과 검색을 승인하고 기존 계정의 사용자명·암호를 대조한다. OTP 입력란에 여섯 자리 숫자가 채워지는지 확인한다.
+2. 가입 폼에 생성한 24자 암호가 두 칸에 동일하게 들어가는지 확인한다. 팝업에서 한 번 취소하고 서비스에서 한 번 거부한 뒤 다시 요청해 저장한다.
+3. 서비스를 종료하고 별도 프로세스에서 같은 KDBX를 다시 연다. 팝업이 연결 불가로 바뀌고 계정이 사라지는지 확인한다. 연결 해제와 재페어링 후 기존 계정과 신규 계정 두 개를 확인하고 신규 계정의 암호를 대조한다.
+4. 변경 폼에서 현재 암호를 유지한 채 다른 암호를 생성해 저장한다. 서비스를 다시 시작하고 재페어링한 뒤 변경한 값이 채워지는지 확인한다.
+5. 다음 로그인 채우기 승인 도중 금고를 잠근다. 입력란은 비어 있고 팝업에서 계정이 사라져야 한다. 연결을 해제하고 승인 대기열이 비었는지 확인한다.
+
+[Brave 소스](https://github.com/brave/brave-core/blob/v1.101.68/app/brave_main_delegate.cc#L130-L151)에서 macOS 사용자용 네이티브 호스트 경로를 `Google/Chrome/NativeMessagingHosts`로 정한다. 시험용 홈에서만 `scripts/install-native.sh brave install --share-with-chrome`으로 등록하고 같은 옵션으로 상태 확인과 제거를 수행한다. 기존 Chrome 소유 등록은 Brave 제거 시 보존한다.
+
+[정식 Chrome은 137부터 기존 로드 플래그를 지원하지 않는다](https://groups.google.com/a/chromium.org/g/chromium-extensions/c/1-g8EFx2BBY). 자동 시험은 별도 프로필에서 Playwright가 연결한 브라우저 세션에 `Extensions.loadUnpacked`를 요청한다. 수동으로 시험할 때는 [Chrome의 개발자 모드에서 폴더를 로드](https://developer.chrome.com/docs/extensions/get-started/tutorial/hello-world)한다.
+
+## 합성 호스트 시험과 공통 한계
+
+기본 모드의 [시험 드라이버](../tests/browser-matrix/driver.js)는 임의 이름의 [합성 stdio 호스트](../tests/browser-matrix/native.cjs)를 사용한다. 로그인과 분리된 사용자명·암호 필드, 가입·변경 저장 요청과 업데이트 버전, 단일·분할 OTP를 대조한다. 만료 응답, 호스트 중단, 잠금 시 입력란이 비어 있는지와 연결 해제도 확인한다. Brave에서는 Chrome 경로를 사용한다.
+
+두 모드 모두 새 홈과 프로필에 개발용 확장을 복사하고 [시험 코드](../tests/browser-matrix/popup.js)로 React 팝업의 버튼을 누른다. 브라우저 자동화가 시험 페이지를 직접 제공하며 공개 사이트로 자격증명을 보내지 않는다. Chromium 계열의 허용 ID는 `nogghgfkkepcmjpkgckkhjnofnnknmpg`다. 종료 시 임시 프로필과 금고를 삭제한다.
+
+- Chrome·Edge·Brave에서는 `Extensions.triggerAction`으로 실제 팝업을 열고 브라우저가 부여한 `activeTab` 권한으로 동작을 확인했다. 확장 매니페스트에 사이트 권한을 추가하지 않았다.
+- Firefox·Vivaldi에서는 팝업을 비활성 탭에 열었다. 시험 복사본에만 `https://shop.example.org/*`(제품) 또는 `https://shop.test/*`(합성) 권한을 추가했다.
+- [별도 Chromium 시험](../apps/extension/tests/browser-actions.spec.ts)에서는 다른 출처로 이동한 뒤 임시 권한이 사라지는지, 키보드로 두 번째 계정을 선택해 채울 수 있는지 확인했다. 문맥 메뉴는 등록한 처리기를 직접 호출했다.
+
+설치본 시험은 같은 문서에서 폼을 교체한다. 실제 페이지 이동 후의 계정 선택 유지, 물리적인 툴바 클릭·단축키·문맥 메뉴, 비공개 모드, 기본 저장 관리자와의 충돌, 네트워크 차단 환경과 배포용 확장 설치는 브라우저별로 별도 확인해야 한다.
+
+## 재현 방법
+
+macOS의 `/Applications/Firefox.app`과 저장소 내 `.tools/browser-matrix/` 아래의 `Google Chrome.app`, `Microsoft Edge.app`, `Brave Browser.app`, `Vivaldi.app` 중 시험할 것만 준비한다. 실행기는 번들 ID와 개발팀 ID를 `codesign`으로 검증하고 Gatekeeper 평가를 통과한 앱만 실행한다. 브라우저를 설치하거나 다운로드하지 않는다.
+
+저장소 루트에서 실행한다. 브라우저 인수를 생략하면 선택한 모드로 다섯 브라우저를 모두 시도한다. 하나라도 실패하면 종료 코드가 0이 아니다.
+
+```sh
+(cd apps/extension && npm ci && npm run build)
+scripts/build-bridge.sh
+cargo build --locked -p native-host
+
+node scripts/browser-matrix.mjs --service firefox chrome edge brave vivaldi
+node scripts/browser-matrix.mjs firefox chrome edge brave vivaldi
+node --test tests/browser-matrix/chrome.test.mjs
+
+# Chrome 단독 재현
+node scripts/browser-matrix.mjs --service chrome
+node scripts/browser-matrix.mjs chrome
+```

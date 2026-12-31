@@ -1,0 +1,51 @@
+name: VaultaUI
+options:
+  deploymentTarget:
+    macOS: "14.0"
+settings:
+  base:
+    CODE_SIGN_IDENTITY: "-"
+    CODE_SIGN_STYLE: Manual
+    SWIFT_VERSION: "5.0"
+targets:
+  Vaulta:
+    type: application
+    platform: macOS
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: dev.vaulta.experimental.uitest
+        INFOPLIST_FILE: UIInfo.plist
+        ENABLE_USER_SCRIPT_SANDBOXING: NO
+        ENABLE_DEBUG_DYLIB: NO
+    # Only the bundle identifier and signature change. Exercise the SwiftPM
+    # executable from the packaged app without reimplementing the app target.
+    postBuildScripts:
+      - name: Stage packaged executable and resources
+        basedOnDependencyAnalysis: false
+        script: |
+          set -eu
+          for part in MacOS Helpers Resources; do
+            /usr/bin/ditto "$SRCROOT/Vaulta.app/Contents/$part" "$TARGET_BUILD_DIR/$CONTENTS_FOLDER_PATH/$part"
+          done
+          /usr/bin/cmp "$SRCROOT/Vaulta.app/Contents/MacOS/Vaulta" "$TARGET_BUILD_DIR/$EXECUTABLE_PATH"
+  VaultaUITests:
+    type: bundle.ui-testing
+    platform: macOS
+    sources: [VaultaUITests.swift, VaultaRecoveryUITests.swift]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: dev.vaulta.experimental.uitests
+        TEST_TARGET_NAME: Vaulta
+        GENERATE_INFOPLIST_FILE: YES
+    dependencies:
+      - target: Vaulta
+schemes:
+  VaultaUI:
+    build:
+      targets:
+        Vaulta: all
+        VaultaUITests: [test]
+    test:
+      targets:
+        - name: VaultaUITests
+          parallelizable: false

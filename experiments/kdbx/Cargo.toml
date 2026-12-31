@@ -1,0 +1,15 @@
+[package]
+name = "kdbx-matrix"
+version = "0.1.0"
+edition = "2024"
+license = "Apache-2.0"
+publish = false
+
+[dependencies]
+ov-kdbx = { package = "openvireo-kdbx", version = "=1.2.2" }
+keepass = { version = "=0.18.14", features = ["save_kdbx4"] }
+keepassxcr = { version = "=0.3.1", default-features = false }
+tempfile = "3"
+
+[profile.dev.package."*"]
+opt-level = 2

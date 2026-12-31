@@ -1,0 +1,22 @@
+[package]
+name = "vault-passkeys"
+edition = "2024"
+license.workspace = true
+version = "0.1.0"
+
+[dependencies]
+async-trait = "0.1"
+data-encoding = "2"
+futures-executor = "0.3"
+passkey-authenticator = "0.6.1"
+passkey-client = "0.6.1"
+passkey-crypto = "0.1.2"
+passkey-types = { version = "0.6.1", features = ["serialize_bytes_as_base64_string"] }
+public-suffix = "0.2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+url = "2"
+zeroize = { version = "1", features = ["derive"] }
+
+[dev-dependencies]
+ring = "0.17"

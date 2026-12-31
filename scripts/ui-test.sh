@@ -1,0 +1,60 @@
+#!/bin/bash
+# Run only on an unlocked, disposable macOS desktop with UI automation enabled.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+umask 077
+if ! xcrun --find xcodebuild >/dev/null 2>&1 || ! xcodebuild -version >/dev/null 2>&1; then
+    echo "Full Xcode 16+ is required for XCUITest. Select it with DEVELOPER_DIR." >&2
+    exit 1
+fi
+command -v xcodegen >/dev/null || { echo "Install XcodeGen 2.49.1 on the test runner." >&2; exit 1; }
+app="$PWD/dist/Vaulta.app"
+[[ -x "$app/Contents/MacOS/Vaulta" ]] || { echo "Run scripts/build-app.sh first." >&2; exit 1; }
+codesign --verify --strict --deep "$app"
+work=$(mktemp -d /private/tmp/vaulta-test.XXXXXXXX)
+trap 'rm -r -- "$work"' EXIT
+cp tests/macos-ui/{project.yml,VaultaUITests.swift,VaultaRecoveryUITests.swift} "$work/"
+ditto "$app" "$work/Vaulta.app"
+cp "$app/Contents/Info.plist" "$work/UIInfo.plist"
+plutil -replace CFBundleIdentifier -string '$(PRODUCT_BUNDLE_IDENTIFIER)' "$work/UIInfo.plist"
+cd "$work"
+xcodegen generate
+status=0
+xcodebuild test -project VaultaUI.xcodeproj -scheme VaultaUI \
+    -destination 'platform=macOS' -parallel-testing-enabled NO \
+    -derivedDataPath "$work/DerivedData" -resultBundlePath "$work/Tests.xcresult" \
+    >"$work/build.log" 2>&1 || status=$?
+if ! xcrun xcresulttool get test-results tests --path "$work/Tests.xcresult" \
+    >"$work/tests.json" 2>"$work/results.log"; then
+    printf 'XCUITest results unavailable (xcodebuild exit %d).\n' "$status" >&2
+    if (( status != 0 )); then exit "$status"; fi
+    exit 1
+fi
+# Xcode diagnostics can contain test input values and screenshots.
+python3 - "$status" <<'PY'
+import json
+import sys
+
+expected = ("testDarkWorkspace()", "testLightWorkspace()", "testFailedSaveAndBackupRecovery()")
+status = int(sys.argv[1])
+tests = {}
+case_count = 0
+try:
+    with open("tests.json") as report:
+        pending = json.load(report)["testNodes"]
+    while pending:
+        node = pending.pop()
+        pending.extend(node.get("children", []))
+        if node.get("nodeType") == "Test Case":
+            case_count += 1
+            tests[node["name"]] = node.get("result")
+except (OSError, ValueError, TypeError, KeyError, AttributeError):
+    print(f"XCUITest results unavailable (xcodebuild exit {status}).", file=sys.stderr)
+    raise SystemExit(status or 1)
+
+for name in expected:
+    result = tests.get(name)
+    print(f"{name} {'PASS' if result == 'Passed' else 'FAIL' if result == 'Failed' else 'NOT VERIFIED'}")
+if status or case_count != len(expected) or any(tests.get(name) != "Passed" for name in expected):
+    raise SystemExit(status or 1)
+PY

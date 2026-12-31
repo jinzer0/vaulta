@@ -1,0 +1,21 @@
+[workspace]
+resolver = "3"
+members = ["crates/*"]
+# The GPL comparison tool is never linked into a product target.
+exclude = ["experiments/kdbx", "vendor/openvireo-kdbx"]
+
+[workspace.package]
+license = "Apache-2.0"
+
+[profile.dev.package.argon2]
+opt-level = 3
+
+[profile.dev.package.blake2]
+opt-level = 3
+
+[profile.dev.package.aes]
+opt-level = 3
+
+# Keep the compatibility experiment on its own unmodified upstream dependency.
+[patch.crates-io]
+openvireo-kdbx = { path = "vendor/openvireo-kdbx" }

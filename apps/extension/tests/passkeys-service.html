@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Local WebAuthn verifier</title>
+<output>Waiting</output>
+<script type="module">
+  // The synthetic RP keeps PRF bytes in this document only, even across service restarts.
+  let registered
+  let count = 0
+  const status = document.querySelector('output')
+  addEventListener('message', async event => {
+    if (event.origin !== location.origin || event.source !== window ||
+        event.data?.type !== 'vaulta.passkey.v1' || event.ports.length !== 1) return
+    const port = event.ports[0]
+    const operation = event.data.operation
+    const attempt = ++count
+    status.textContent = 'Pending ' + attempt
+    port.onmessage = async ({data}) => {
+      port.close()
+      if (data.error === 'NotAllowedError' && !data.credential) {
+        status.textContent = 'Denied ' + attempt
+        return
+      }
+      const credential = data.credential
+      const { prf } = credential.clientExtensionResults
+      delete credential.clientExtensionResults.prf
+      const { first, second } = prf.results
+      const valid = value => /^[A-Za-z0-9_-]{43}$/.test(value)
+      if (!valid(first) || !valid(second) || first === second ||
+          (operation === 'create' ? !prf.enabled :
+            first !== registered.first || second !== registered.second)) {
+        status.textContent = 'Invalid PRF'
+        return
+      }
+      const response = await fetch('/verify', { method: 'POST', body: JSON.stringify(credential) })
+      if (response.ok && operation === 'create') registered = { first, second }
+      status.textContent = (response.ok ? 'Verified ' : 'Rejected ') + attempt
+    }
+    const options = await fetch('/options/' + operation).then(response => response.json())
+    options.extensions ??= {}
+    options.extensions.prf = { eval: { first: 'AQ', second: 'Ag' } }
+    port.postMessage(JSON.stringify(options))
+  })
+</script>
+</html>

@@ -1,0 +1,28 @@
+[package]
+name = "vault-ffi"
+version = "0.1.0"
+edition = "2024"
+license.workspace = true
+
+[dependencies]
+serde_json = "1"
+vault-ipc = {path="../vault-ipc"}
+vault-core = {path="../vault-core"}
+ssh-agent = {path="../ssh-agent"}
+uniffi = "0.31"
+url = "2"
+uuid = {version="1",features=["v4"]}
+
+[features]
+bindgen = ["uniffi/cli"]
+
+[lib]
+crate-type = ["staticlib","rlib"]
+
+[[bin]]
+name = "vaulta-bindgen"
+path = "src/bindgen.rs"
+required-features = ["bindgen"]
+
+[dev-dependencies]
+tempfile = "3"

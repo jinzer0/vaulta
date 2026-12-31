@@ -1,0 +1,16 @@
+[package]
+name = "vault-ipc"
+version = "0.1.0"
+edition = "2024"
+license.workspace = true
+
+[dependencies]
+serde_json = "1"
+libc = "0.2"
+getrandom = "0.3"
+hmac = "0.12"
+sha2 = "0.10"
+zeroize = "1"
+
+[dev-dependencies]
+tempfile = "3"

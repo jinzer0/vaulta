@@ -1,0 +1,78 @@
+name: Verify experimental builds
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  macos:
+    runs-on: macos-15
+    timeout-minutes: 90
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24.24.0
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+      - name: Install validation dependencies
+        run: |
+          rustup toolchain install 1.101.0 --profile minimal --component rustfmt,clippy
+          rustup default 1.101.0
+          cargo install cargo-audit --locked --version 0.23.0
+          python3 -m venv "$RUNNER_TEMP/ssh"
+          "$RUNNER_TEMP/ssh/bin/python" -m pip install asyncssh==2.21.1
+          echo "VAULTA_TEST_PYTHON=$RUNNER_TEMP/ssh/bin/python" >> "$GITHUB_ENV"
+          echo "VAULTA_TEST_DISK_FULL=1" >> "$GITHUB_ENV"
+          echo "VAULTA_FETCH_KDBX_CORPUS=1" >> "$GITHUB_ENV"
+          npm ci --prefix apps/extension
+          (cd apps/extension && npx playwright install chromium firefox)
+          brew install xcodegen
+          brew install --cask keepassxc macpass
+          echo "KEEPASSXC_CLI=/Applications/KeePassXC.app/Contents/MacOS/keepassxc-cli" >> "$GITHUB_ENV"
+          echo "MACPASS_APP=/Applications/MacPass.app" >> "$GITHUB_ENV"
+      - name: Check runner and installed tools
+        run: |
+          test "$(uname -m)" = arm64
+          sw_vers
+          xcodebuild -version
+          xcrun swift --version
+          xcrun xcresulttool help get test-results tests >/dev/null
+          xcodegen --version
+          rustc --version
+          node --version
+          python3 --version
+          "$VAULTA_TEST_PYTHON" -c 'import asyncssh; assert asyncssh.__version__ == "2.21.1"'
+          test -x "$KEEPASSXC_CLI"
+          test -d "$MACPASS_APP/Contents/Frameworks/KeePassKit.framework"
+          df -h "$RUNNER_TEMP"
+      - name: Verify code, interoperability, dependencies and local bundle
+        run: scripts/verify.sh
+
+  macos-ui:
+    runs-on: macos-15
+    timeout-minutes: 90
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+      - name: Install UI build and test dependencies
+        run: |
+          rustup toolchain install 1.101.0 --profile minimal
+          rustup default 1.101.0
+          brew install xcodegen
+      - name: Build macOS app
+        run: scripts/build-app.sh
+      - name: Check macOS UI with disposable data
+        run: scripts/ui-test.sh

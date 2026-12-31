@@ -1,0 +1,17 @@
+.tools/
+.DS_Store
+target/
+.build/
+.swiftpm/
+node_modules/
+.output/
+.wxt/
+dist/
+*.kdbx
+*.keyx
+*.xcuserstate
+xcuserdata/
+apps/macos/Sources/VaultBridge/vault_ffi.swift
+apps/macos/Sources/vault_ffiFFI/
+__pycache__/
+crates/*/Cargo.lock

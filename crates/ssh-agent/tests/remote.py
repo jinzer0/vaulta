@@ -1,0 +1,44 @@
+"""Optional loopback-only Git fixture. Run via the ignored Rust test with asyncssh."""
+import asyncio
+import os
+from pathlib import Path
+import subprocess
+import asyncssh
+
+
+async def serve(process):
+    if process.command != "git-upload-pack '/fixture.git'":
+        process.exit(1)
+        return
+    # Git protocol v0 ls-remote only needs a reference advertisement.
+    process.stdout.write(subprocess.check_output(
+        ["git", "upload-pack", "--advertise-refs", "."]
+    ))
+    process.exit(0)
+
+
+async def main():
+    host = asyncssh.generate_private_key("ssh-ed25519")
+    listener = await asyncssh.listen(
+        "127.0.0.1", 0, server_host_keys=[host], authorized_client_keys="authorized",
+        process_factory=serve, encoding=None, config=None
+    )
+    port = listener.get_port()
+    Path("hosts").write_bytes(f"[127.0.0.1]:{port} ".encode() + host.export_public_key())
+    os.environ["GIT_SSH_COMMAND"] = (
+        "ssh -F /dev/null -o BatchMode=yes -o IdentityFile=none "
+        "-o StrictHostKeyChecking=yes -o UserKnownHostsFile=hosts "
+        "-o GlobalKnownHostsFile=/dev/null -o ConnectTimeout=5"
+    )
+    try:
+        git = await asyncio.create_subprocess_exec(
+            "git", "-c", "protocol.version=0", "ls-remote", "--exit-code",
+            f"ssh://fixture@127.0.0.1:{port}/fixture.git", "HEAD"
+        )
+        raise SystemExit(await asyncio.wait_for(git.wait(), 15))
+    finally:
+        listener.close()
+        await listener.wait_closed()
+
+
+asyncio.run(main())

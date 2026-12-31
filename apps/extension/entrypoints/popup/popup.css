@@ -1,0 +1,89 @@
+:root {
+  font:
+    14px/1.45 system-ui,
+    sans-serif;
+  color: #142a34;
+  background: #f4f7f6;
+}
+body {
+  width: 340px;
+  margin: 0;
+  padding: 16px;
+  overflow-wrap: anywhere;
+}
+header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 21px;
+  letter-spacing: -0.4px;
+}
+header span,
+small {
+  color: #18715c;
+  font-size: 13px;
+}
+.site {
+  font:
+    13px/1.5 ui-monospace,
+    monospace;
+  margin: 4px 0 10px;
+}
+fieldset {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+}
+input,
+button {
+  border: 1px solid #b8c7c6;
+  background: white;
+  color: inherit;
+  font: inherit;
+  padding: 7px 10px;
+  border-radius: 7px;
+  margin: 6px 5px 6px 0;
+}
+input:not([type='checkbox']) {
+  width: 100%;
+  box-sizing: border-box;
+}
+.primary {
+  background: #12624f;
+  color: white;
+  border-color: #12624f;
+}
+button,
+summary {
+  cursor: pointer;
+  font-weight: 550;
+}
+button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+section {
+  background: white;
+  padding: 11px;
+  border-radius: 10px;
+  margin: 6px 0;
+  border: 1px solid #dce6e6;
+}
+label {
+  display: block;
+  font-size: 13px;
+}
+details {
+  padding: 9px 0;
+  margin-top: 6px;
+  border-top: 1px solid #dce6e6;
+}
+p {
+  margin: 8px 0;
+  font-size: 13px;
+}
+:focus-visible {
+  outline: 2px solid #086ebc;
+  outline-offset: 2px;
+}

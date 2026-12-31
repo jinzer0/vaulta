@@ -1,0 +1,14 @@
+Vaulta uses a modified openvireo-kdbx 1.2.2 under the MIT license.
+Upstream https://github.com/openvireo/openvireo-core/tree/f3ba085f0f8a625228f8dcaf49c93e5253db6090/crates/ov-kdbx
+crates.io archive SHA-256 5b9f50462df2b0680c2a36683f2ee4c57102e85c9cd00c9613f9c29494636567
+
+The src directory and normalized manifest come from the published crate.
+Vaulta omits upstream integration targets, disables publication, limits
+payload and attachment expansion, checks round-trip fidelity, resolves
+XML attachment IDs explicitly and handles out-of-range timestamps.
+Compare src against the verified archive before updating this dependency.
+
+Run cargo test --locked -p openvireo-kdbx --lib from the workspace root.
+Four upstream tests require synthetic fixtures absent from the published
+archive. Vaulta redirects the corpus reader to a disposable directory of
+verified files. Run scripts/test-codec-fixtures.sh from the workspace root.

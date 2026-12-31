@@ -1,0 +1,257 @@
+import SwiftUI
+
+extension VaultModel {
+    func isEditing(_ token: UUID) -> Bool {
+        panel == .edit && draft != nil && draftToken == token && !busy
+    }
+
+    // A modal file picker or a queued request can outlive its editor. New drafts
+    // have no entry ID, and replacing one does not change the vault session.
+    func requestForDraft(_ op: String, _ data: Object, token: UUID) async throws -> Object {
+        guard !Task.isCancelled, isEditing(token) else { throw Failure.stale }
+        let result = try await request(op, data)
+        guard !Task.isCancelled, isEditing(token) else { throw Failure.stale }
+        return result
+    }
+}
+
+extension Entry {
+    subscript(feature key: String) -> String {
+        get { fields.first { $0.name == "Vaulta." + key }?.value ?? "" }
+        set {
+            let name = "Vaulta." + key
+            fields.removeAll { $0.name == name }
+            guard !newValue.isEmpty else { return }
+            fields.append(EntryField(name: name, value: newValue, kind: "concealed", protected: true))
+        }
+    }
+}
+
+struct EntryFeatures: View {
+    @Binding var entry: Entry
+    let editing: Bool
+    @ObservedObject var model: VaultModel
+    @FeatureState private var generating = false
+
+    var body: some View {
+        if editing && !["ssh", "otp", "recovery"].contains(entry.kind) {
+            Button("Generate credentials…", systemImage: "dice") { generating = true }
+                .sheet(isPresented: $generating) { Generator(entry: $entry, model: model) }
+        }
+        if ["api", "token", "database"].contains(entry.kind) {
+            Section("Credential details") {
+                ForEach(["Service", "Scope", "Expiry"], id: \.self) { key in
+                    if editing {
+                        TextField(key, text: $entry[feature: key],
+                                  prompt: Text(key == "Expiry" ? "YYYY-MM-DD" : key))
+                    } else if !entry[feature: key].isEmpty {
+                        LabeledContent(key, value: entry[feature: key])
+                    }
+                }
+            }
+        }
+        if entry.kind == "ssh" {
+            SSHKey(entry: $entry, editing: editing, model: model)
+        }
+        if ["otp", "login"].contains(entry.kind) || !entry.otp.isEmpty {
+            Authenticator(entry: $entry, editing: editing, model: model)
+        }
+        if ["recovery", "otp", "login"].contains(entry.kind) || !entry[feature: "Recovery"].isEmpty {
+            RecoveryEditor(raw: $entry[feature: "Recovery"], editing: editing, model: model)
+        }
+        AttachmentList(files: $entry.attachments, editing: editing, model: model)
+        if !entry.trashed {
+            Actions(entry: $entry, editing: editing, model: model)
+        }
+    }
+}
+
+private struct Generator: View {
+    @Binding var entry: Entry
+    @ObservedObject var model: VaultModel
+    @Environment(\.dismiss) private var dismiss
+    @FeatureState private var options = GeneratorOptions()
+    @FeatureState private var nonce = UUID()
+    @FeatureState private var value = ""
+    @FeatureState private var error = false
+    @FeatureState private var entropy = 0.0
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            Text("Generate credentials").font(.title2.bold())
+            Picker("Type", selection: $options.kind) {
+                ForEach(["password", "passphrase", "username", "pin"], id: \.self) {
+                    Text($0 == "pin" ? "PIN" : $0.capitalized).tag($0)
+                }
+            }.pickerStyle(.segmented).labelsHidden()
+                .onChange(of: options.kind) { _, kind in
+                    options.length = kind == "pin" ? 6 : kind == "username" ? 12 : 20
+                }
+            Grid(alignment: .leading, verticalSpacing: 10) {
+                if options.kind == "passphrase" {
+                    Stepper("Words   \(options.words)", value: $options.words, in: 1...32)
+                    TextField("Separator", text: $options.separator)
+                } else {
+                    Stepper("Random characters   \(options.length)", value: $options.length, in: 1...256)
+                }
+                if options.kind == "password" {
+                    HStack {
+                        Toggle("a–z", isOn: $options.lower)
+                        Toggle("A–Z", isOn: $options.upper)
+                        Toggle("0–9", isOn: $options.digits)
+                        Toggle("#?!", isOn: $options.symbols)
+                    }
+                    Toggle("Require each selected group", isOn: $options.requireEach)
+                    TextField("Excluded characters", text: $options.exclude)
+                }
+                if options.kind == "username" {
+                    Toggle("Include digits", isOn: $options.digits)
+                    TextField("Prefix", text: $options.prefix)
+                    TextField("Suffix", text: $options.suffix)
+                }
+                if ["username", "passphrase"].contains(options.kind) {
+                    Picker("Letter case", selection: $options.casing) {
+                        ForEach(["lower", "upper", "title"], id: \.self) { Text($0.capitalized).tag($0) }
+                    }
+                }
+            }
+            Divider()
+            if error {
+                Text("Cannot generate with these settings. Check the length, groups and exclusions.")
+                    .foregroundStyle(.red)
+            } else {
+                ScrollView { Text(value).font(.title3.monospaced()).frame(maxWidth: .infinity) }
+                    .frame(height: 55)
+                ProgressView(value: min(entropy, 128), total: 128)
+                Text("Estimated entropy · \(Int(entropy)) bits").foregroundStyle(.secondary)
+            }
+            HStack {
+                Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction)
+                Spacer()
+                Button("Regenerate") { nonce = UUID() }
+                Button(options.kind == "username" ? "Use username" : "Use password") {
+                    if options.kind == "username" { entry.username = value } else { entry.password = value }
+                    dismiss()
+                }.disabled(value.isEmpty).buttonStyle(.borderedProminent)
+            }
+        }.frame(width: 395).padding(24)
+            .onChange(of: options) { value = ""; nonce = UUID() }
+            .task(id: nonce) {
+                value = ""
+                error = false
+                let draft = model.draftToken
+                let result = try? await model.requestForDraft("generate", ["options":options.payload], token: draft)
+                guard !Task.isCancelled, model.isEditing(draft) else { return }
+                guard let generated = result?["value"] as? String,
+                      let bits = result?["entropy"] as? NSNumber else { error = true; return }
+                value = generated
+                entropy = bits.doubleValue
+            }
+    }
+}
+
+struct Masked: View {
+    let label: String
+    let value: String
+    @ObservedObject var model: VaultModel
+    @FeatureState private var visible = false
+    var body: some View {
+        HStack {
+            Text(label).foregroundStyle(.secondary)
+            Spacer()
+            Text(visible ? value : "••••••••").monospaced().privacySensitive()
+            Button(visible ? "Hide" : "Reveal", systemImage: visible ? "eye.slash" : "eye") {
+                visible.toggle()
+            }.labelsHidden()
+            Button("Copy", systemImage: "doc.on.doc") { model.copy(value) }.labelsHidden()
+        }.onChange(of: value) { visible = false }
+    }
+}
+
+private struct RecoveryEditor: View {
+    @Binding var raw: String
+    let editing: Bool
+    @ObservedObject var model: VaultModel
+    @FeatureState private var batch = ""
+    @FeatureState private var expanded = false
+    private var decoded: Recovery? {
+        raw.isEmpty ? Recovery() : try? JSONDecoder().decode(Recovery.self, from: Data(raw.utf8))
+    }
+    private var recovery: Binding<Recovery> {
+        Binding(get: { decoded ?? Recovery() }, set: {
+            if let data = try? JSONEncoder().encode($0) { raw = String(decoding: data, as: UTF8.self) }
+        })
+    }
+
+    var body: some View {
+        if editing || !raw.isEmpty {
+            Section {
+                DisclosureGroup(isExpanded: $expanded) {
+                    if let record = decoded {
+                        Text("Keep a separate backup. If this vault locks, recovery material here may also be unavailable.")
+                            .font(.callout).foregroundStyle(.secondary)
+                        if editing {
+                            SecureField("Recovery key", text: recovery.key)
+                            SecureField("Recovery phrase", text: recovery.phrase)
+                            Button("Paste exact phrase") {
+                                if let text = NSPasteboard.general.string(forType: .string) {
+                                    recovery.wrappedValue.phrase = text
+                                }
+                            }
+                            SecureField("New recovery codes", text: $batch)
+                            HStack {
+                                Button("Paste lines") {
+                                    if let text = NSPasteboard.general.string(forType: .string) { batch = text }
+                                }
+                                if !batch.isEmpty {
+                                    Text("\(batch.split(whereSeparator: \.isNewline).count) lines ready")
+                                        .foregroundStyle(.secondary)
+                                }
+                            }
+                            HStack {
+                                Button("Import TXT…") {
+                                    let session = model.sessionID
+                                    guard let file = LocalFile.choose(), session == model.sessionID, let bytes = try? LocalFile.read(file, limit: 65536),
+                                          let text = String(data: bytes, encoding: .utf8) else { return }
+                                    batch = text
+                                }
+                                Button(record.codes.isEmpty ? "Add codes" : "Archive and replace codes") {
+                                    recovery.wrappedValue.issue(batch)
+                                    batch = ""
+                                }.disabled(batch.isEmpty)
+                            }
+                        } else if !record.key.isEmpty {
+                            Masked(label: "Key", value: record.key, model: model)
+                        }
+                        ForEach(Array(record.words.enumerated()), id: \.offset) { index, word in
+                            Masked(label: "Word \(index + 1)", value: word, model: model)
+                        }
+                        if !record.phrase.isEmpty { Button("Copy exact phrase") { model.copy(record.phrase) } }
+                        ForEach(Array(record.codes.enumerated()), id: \.offset) { index, code in
+                            HStack {
+                                if editing {
+                                    Toggle("Used", isOn: recovery.codes[index].used)
+                                }
+                                Masked(label: code.used ? "Used" : "Code \(index + 1)", value: code.value, model: model)
+                            }
+                        }
+                        ForEach(Array(record.history.enumerated()), id: \.offset) { _, batch in
+                            DisclosureGroup("Retired \(batch.retired.formatted())") {
+                                ForEach(Array(batch.codes.enumerated()), id: \.offset) { _, code in
+                                    Masked(label: code.used ? "Used" : "Unused", value: code.value, model: model)
+                                }
+                            }
+                        }
+                    } else {
+                        Text("Cannot read recovery data. Original preserved.").foregroundStyle(.red)
+                    }
+                } label: {
+                    Label("Recovery · \(decoded?.unused ?? 0) unused", systemImage: "lifepreserver")
+                }
+            }
+        }
+    }
+}
+
+// Use the property wrapper on CLT installations without the SwiftUI State macro plugin.
+typealias FeatureState<T> = SwiftUI.State<T>

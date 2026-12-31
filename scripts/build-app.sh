@@ -1,0 +1,54 @@
+#!/bin/bash
+# Both outputs are experimental and ad-hoc signed. The optimized candidate
+# requires separate distribution signing, notarization and release checks.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+export MACOSX_DEPLOYMENT_TARGET=14.0
+# SwiftPM's linker and the staging paths below share this Cargo output tree.
+export CARGO_TARGET_DIR="$PWD/target"
+profile=debug
+cargo_profile=dev
+out=dist
+if [[ $# == 1 && ${1:-} == --candidate ]]; then
+    profile=release
+    cargo_profile=release
+    out=dist/candidate
+elif [[ $# != 0 ]]; then
+    echo "Usage: scripts/build-app.sh [--candidate]" >&2
+    exit 2
+fi
+scripts/build-bridge.sh "$@"
+cargo build --locked --profile "$cargo_profile" -p vault-cli -p native-host
+swift build --package-path apps/macos -c "$profile" --product Vaulta
+bin=$(swift build --package-path apps/macos -c "$profile" --show-bin-path)
+mkdir -p "$out"
+work=$(mktemp -d "$out/.build.XXXXXX")
+trap 'rm -rf "$work"' EXIT
+app="$work/Vaulta.app"
+mkdir -p "$app/Contents/"{MacOS,Resources,Helpers}
+cp packaging/Info.plist "$app/Contents/"
+cp "$bin/Vaulta" "$app/Contents/MacOS/"
+cp "target/$profile"/{native-host,vaulta} "$app/Contents/Helpers/"
+cp LICENSE "$app/Contents/Resources/"
+cp crates/vault-codes/NOTICE.md "$app/Contents/Resources/Wordlist-Notice.md"
+python3 scripts/notices.py macos > "$app/Contents/Resources/Third-Party-Notices.txt"
+for bundle in "$bin"/*.bundle; do
+    [[ -e "$bundle" ]] && ditto "$bundle" "$app/Contents/Resources/$(basename "$bundle")"
+done
+for helper in "$app"/Contents/Helpers/*; do
+    codesign --force --sign - "$helper"
+done
+codesign --force --sign - "$app"
+codesign --verify --strict --deep "$app"
+if [[ -e "$out/Vaulta.app" ]]; then
+    mv "$out/Vaulta.app" "$work/previous.app"
+fi
+if ! mv "$app" "$out/Vaulta.app"; then
+    [[ ! -d "$work/previous.app" ]] || mv "$work/previous.app" "$out/Vaulta.app"
+    exit 1
+fi
+if [[ "$profile" == release ]]; then
+    echo "Experimental optimized candidate (ad-hoc signed, not notarized): $PWD/$out/Vaulta.app"
+else
+    echo "Experimental build for synthetic data only: $PWD/dist/Vaulta.app"
+fi

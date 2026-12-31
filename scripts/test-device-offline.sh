@@ -1,0 +1,220 @@
+#!/bin/bash -p
+# From a trusted kit, run scripts/test-device-offline.sh --check-kit while online.
+# Before scripts/test-device-offline.sh, turn Wi-Fi off, unplug network cables,
+# disconnect VPNs and disable other uplinks manually. Stay disconnected throughout.
+# Route snapshots are supporting evidence only. They cannot prove isolation.
+set -euo pipefail
+export PATH=/usr/bin:/bin:/usr/sbin:/sbin LC_ALL=C
+unset CDPATH
+umask 077
+cd -P "$(dirname "$0")/.."
+exec /usr/bin/python3 -I -B - "$@" <<'PY'
+import argparse
+from contextlib import redirect_stdout
+import hashlib
+import os
+from pathlib import Path
+import platform
+import plistlib
+import re
+import shutil
+import stat
+import subprocess
+import sys
+import tempfile
+import time
+import zipfile
+
+TEAM = "397452Z366"
+ARCHIVES = {
+    Path("Vaulta-0.1.0-build1-arm64.zip"):
+        "5bfeb844614d4e55713e3a62761be3925ebe96128544e6040507d89021a27135",
+    Path("Vaulta-0.1.0-build2-arm64.zip"):
+        "bb57aac2c22a5259fe3b339cd9ba6ef6468eb61de434768c4f4de68a1ee36ca4",
+}
+GATE = Path("scripts/check-release.sh")
+UPDATE = Path("scripts/test-signed-update.py")
+SCRIPTS = [GATE, UPDATE, Path("scripts/install-update.py"), Path("scripts/test-device-offline.sh")]
+NOTICE = ("Manually turn off Wi-Fi, unplug network cables, disconnect VPNs and disable "
+          "other uplinks before testing. Stay disconnected throughout. Before/after "
+          "default routes are supporting evidence only and cannot prove isolation.")
+
+
+def require(ok, message):
+    if not ok:
+        raise ValueError(message)
+
+
+def preflight(stage_only=False):
+    version = subprocess.check_output(["sw_vers", "-productVersion"], text=True).strip()
+    build = subprocess.check_output(["sw_vers", "-buildVersion"], text=True).strip()
+    arch = platform.machine()
+    require(sys.platform == "darwin" and int(version.split(".")[0]) >= 14 and arch == "arm64",
+            f"Requires native Apple Silicon macOS 14+ (found {version} {arch})")
+    tools = ["ditto", "xattr", "netstat"]
+    if not stage_only:
+        tools.extend(["codesign", "spctl", "xcrun", "mktemp", "find", "rm"])
+    for tool in tools:
+        require(shutil.which(tool), f"Missing tool: {tool}")
+    if not stage_only:
+        subprocess.run(["xcrun", "--find", "stapler"], check=True, stdout=subprocess.DEVNULL)
+    manifest = Path("SHA256SUMS.txt")
+    require(not Path("scripts").is_symlink(), "Unexpected scripts symlink")
+    files = {str(path): path for path in [*ARCHIVES, *SCRIPTS]}
+    for path in [manifest, *files.values()]:
+        require(not path.is_symlink() and path.is_file() and os.access(path, os.R_OK),
+                f"Missing or unsafe kit file: {path}")
+        if path in SCRIPTS:
+            require(os.access(path, os.X_OK), f"Script needs execute permission: {path}")
+
+    checked = set()
+    for line in manifest.read_text(encoding="utf-8").splitlines():
+        if not line.strip():
+            continue
+        match = re.fullmatch(r"([a-fA-F0-9]{64}) [ *](?:\./)?(.+)", line)
+        require(match and match[2] in files, "Invalid or unexpected SHA256SUMS.txt entry")
+        path = files[match[2]]
+        require(path not in checked, f"Duplicate digest: {path}")
+        digest = hashlib.sha256()
+        with path.open("rb") as stream:
+            for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+                digest.update(chunk)
+        actual = digest.hexdigest()
+        require(actual == match[1].lower(), f"Digest mismatch: {path}")
+        if path in ARCHIVES:
+            require(actual == ARCHIVES[path], f"Digest differs from recorded notarized ZIP: {path}")
+        checked.add(path)
+        print(f"SHA256 {actual}  {path}")
+    for path in files.values():
+        require(path in checked, f"Missing digest: {path}")
+    print(f"Kit checked on macOS {version} ({build}) {arch}, Team ID {TEAM}", flush=True)
+
+
+def routes(stage, log):
+    # Include interface-scoped defaults. Record only defaults, not local peers.
+    problems = []
+    for family in ("inet", "inet6"):
+        result = subprocess.run(["netstat", "-rn", "-f", family], capture_output=True, text=True)
+        rows = [line.split() for line in result.stdout.splitlines() if line.strip()]
+        if result.returncode or result.stderr or not any(r[:2] == ["Destination", "Gateway"] for r in rows):
+            status = "unknown (netstat failed or missing route table)"
+            problems.append(family)
+        else:
+            defaults = [r for r in rows if r[0] in ("default", "0/0", "0.0.0.0/0", "::/0")]
+            status = f"{len(defaults)} present" if defaults else "none"
+            if defaults:
+                problems.append(family)
+        print(f"{time.time():.0f} {stage} {family} default: {status}", file=log, flush=True)
+    require(not problems, "Cannot confirm absence of default routes: " + ", ".join(problems))
+
+
+def extract(archive, build, root, log):
+    # Only the flat release layout plus ditto's AppleDouble metadata is expected.
+    with zipfile.ZipFile(archive) as package:
+        for item in package.infolist():
+            name = item.filename.rstrip("/")
+            parts = name.split("/")
+            require(parts[0] in ("Vaulta.app", "__MACOSX")
+                    and not any(p in ("", ".", "..") for p in parts)
+                    and stat.S_IFMT(item.external_attr >> 16) in (0, stat.S_IFREG, stat.S_IFDIR),
+                    f"Unsafe ZIP entry in {archive}")
+    directory = Path(tempfile.mkdtemp(prefix=f"build{build}-", dir=root))
+    subprocess.run(["ditto", "-x", "-k", archive, directory], check=True, stdout=log,
+                   stderr=subprocess.STDOUT)
+    app = directory / "Vaulta.app"
+    require(app.is_dir() and not app.is_symlink(), f"Missing extracted app in {archive}")
+    quarantine = f"0083;{int(time.time()):x};VaultaDeviceKit;"
+    subprocess.run(["xattr", "-w", "com.apple.quarantine", quarantine, app], check=True)
+    with (app / "Contents/Info.plist").open("rb") as stream:
+        info = plistlib.load(stream)
+    require((info.get("CFBundleShortVersionString"), info.get("CFBundleVersion"))
+            == ("0.1.0", str(build)), f"Unexpected version in {archive}")
+    return app
+
+
+def check_launch_policy(app, log):
+    subprocess.run(["codesign", "--verify", "--strict", "--deep", app],
+                   check=True, stdout=log, stderr=subprocess.STDOUT)
+    result = subprocess.run(["spctl", "--assess", "--type", "execute", "--ignore-cache",
+                             "--no-cache", "--verbose", app],
+                            stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+    print(result.stdout, end="", file=log, flush=True)
+    require(result.returncode == 0 and "source=Notarized Developer ID" in result.stdout.splitlines(),
+            f"Gatekeeper did not accept the downloaded app as Notarized Developer ID: {app}")
+
+
+def main():
+    parser = argparse.ArgumentParser(prog="test-device-offline.sh", description=NOTICE)
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--check-kit", action="store_true",
+                      help="Online-safe file, digest, host and tool checks only")
+    mode.add_argument("--stage", action="store_true",
+                      help="Extract quarantined apps for manual first launch without assessing them")
+    args = parser.parse_args()
+    if args.check_kit:
+        preflight()
+        print("VAULTA_KIT_CHECK=PASS")
+        return
+
+    print(NOTICE, flush=True)
+    root = Path(tempfile.mkdtemp(prefix="vaulta-device-", dir="/private/tmp"))
+    result = root / "result.log"
+    status = "VAULTA_DEVICE_STAGE" if args.stage else "VAULTA_DEVICE_OFFLINE"
+    print(f"Result log: {result}", flush=True)
+    with result.open("x", encoding="utf-8") as log:
+        phase = "kit preflight"
+        print(NOTICE, file=log)
+        try:
+            with redirect_stdout(log):
+                preflight(stage_only=args.stage)
+            phase = "initial routes"
+            routes("before", log)
+            phase = "ZIP extraction"
+            old, new = [extract(path, n, root, log) for n, path in enumerate(ARCHIVES, 1)]
+            paths = f"Build 1: {old}\nBuild 2: {new}"
+            print(paths, file=log, flush=True)
+            print(paths, flush=True)
+            if not args.stage:
+                # Report the first-run policy separately from the updater's stricter gate.
+                phase = "Gatekeeper execution assessment"
+                for app in (old, new):
+                    check_launch_policy(app, log)
+                print("VAULTA_DEVICE_GATEKEEPER=PASS", file=log, flush=True)
+                print("VAULTA_DEVICE_GATEKEEPER=PASS", flush=True)
+                for build, app in enumerate((old, new), 1):
+                    phase = f"release validation for build {build}"
+                    subprocess.run([GATE, app, TEAM], check=True, stdout=log,
+                                   stderr=subprocess.STDOUT)
+                phase = "update and rollback"
+                subprocess.run([UPDATE, old, new, TEAM], check=True, stdout=log,
+                               stderr=subprocess.STDOUT)
+        except (Exception, KeyboardInterrupt) as error:
+            primary_error = error
+        else:
+            primary_error = None
+        try:
+            routes("after", log)
+        except (Exception, KeyboardInterrupt) as error:
+            if primary_error is None:
+                phase = "final routes"
+                primary_error = error
+            else:
+                print(f"FAIL checking final routes: {error}", file=log, flush=True)
+        if primary_error is not None:
+            detail = "interrupted" if isinstance(primary_error, KeyboardInterrupt) else str(primary_error)
+            print(f"FAIL during {phase}: {detail}", file=log, flush=True)
+            print(f"{status}=FAIL", file=log, flush=True)
+            print(f"{status}=FAIL", flush=True)
+            if isinstance(primary_error, KeyboardInterrupt):
+                sys.exit(f"Interrupted during {phase}. See {result}")
+            raise primary_error
+        summary = f"{status}=PASS"
+        print(summary, file=log)
+    print(summary)
+
+
+try:
+    main()
+except Exception as error:
+    sys.exit(f"FAIL: {error}")
+PY

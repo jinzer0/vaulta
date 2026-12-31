@@ -1,0 +1,136 @@
+import base64
+import hashlib
+import json
+import os
+import pathlib
+import plistlib
+import subprocess
+import tempfile
+import unittest
+
+ROOT = pathlib.Path(__file__).resolve().parents[1]
+
+
+class ReleaseTests(unittest.TestCase):
+    def test_local_app_identity(self):
+        with (ROOT / "packaging/Info.plist").open("rb") as f:
+            info = plistlib.load(f)
+        self.assertEqual(info["CFBundleExecutable"], "Vaulta")
+        self.assertEqual(info["LSMinimumSystemVersion"], "14.0")
+        self.assertEqual(info["CFBundlePackageType"], "APPL")
+        self.assertFalse(info.get("NSAppTransportSecurity", {}).get("NSAllowsArbitraryLoads"))
+
+    def test_log_scan_does_not_echo_the_canary(self):
+        with tempfile.TemporaryDirectory() as folder:
+            log = pathlib.Path(folder, "build.txt")
+            for value, expected in [("all tests passed", 0), ("fixture-secret", 1)]:
+                log.write_text(value)
+                result = subprocess.run(["python3", "scripts/check-logs.py", log],
+                                        cwd=ROOT, capture_output=True, text=True)
+                self.assertEqual(result.returncode, expected)
+                self.assertNotIn(value, result.stdout + result.stderr)
+
+    def test_release_rejects_unsigned_local_build(self):
+        with tempfile.TemporaryDirectory() as folder:
+            bad = pathlib.Path(folder, "Vaulta.app")
+            bad.mkdir()
+            result = subprocess.run(["scripts/check-release.sh", bad, "ABCDEFGHIJ"],
+                                    cwd=ROOT, capture_output=True)
+            self.assertNotEqual(0, result.returncode)
+
+    def test_matrix_covers_all_ids_once(self):
+        import re
+        plan = (ROOT / "docs/milestone-1.md").read_text()
+        expected = []
+        phase = None
+        for line in plan.splitlines():
+            if line.startswith("## "):
+                section = re.match(r"## Phase ([0-4])\b", line)
+                phase = section[1] if section else None
+            if phase is not None:
+                expected.extend((phase, code) for code in re.findall(r"\b[A-Z]\d{2}\b", line))
+        evidence = (ROOT / "docs/validation.md").read_text()
+        matches = re.findall(r"^\|\s*(\d+)\s*\|\s*([^|\s]+)\s*\|", evidence, re.MULTILINE)
+        self.assertEqual([sum(row[0] == str(i) for row in expected) for i in range(5)],
+                         [2, 19, 27, 20, 15])
+        self.assertEqual(len(set(code for _, code in expected)), 83)
+        self.assertCountEqual(matches, expected)
+
+
+@unittest.skipUnless(os.environ.get("VAULTA_CHECK_BUNDLES") == "1",
+                     "Run scripts/verify.sh to build and check the bundles.")
+class BundleTests(unittest.TestCase):
+    app = ROOT / "dist/Vaulta.app"
+    output = ROOT / "apps/extension/.output"
+
+    def test_kdbx_writers_match_reviewed_matrix(self):
+        writers = {"openvireo", "keepass", "keepassxcr"}
+        if os.environ.get("KEEPASSXC_CLI"):
+            writers.add("KeePassXC")
+        if os.environ.get("MACPASS_APP") or os.environ.get("MACPASS_PROBE"):
+            writers.add("MacPassKit")
+
+        def rows(path):
+            return [line for line in path.read_text().splitlines()
+                    if line.startswith(("| 3.", "| 4."))]
+
+        expected = [row for row in rows(ROOT / "docs/compatibility.md")
+                    if row.split("|")[3].strip() in writers]
+        self.assertEqual(len(set(expected)), 12 * len(writers))
+        self.assertEqual(rows(pathlib.Path(os.environ["VAULTA_CHECK_MATRIX"])), expected)
+
+    def test_bundled_notices(self):
+        for directory, package in [(self.app / "Contents/Resources", "openvireo-kdbx"),
+                                   (self.output / "chrome-mv3", "react"),
+                                   (self.output / "firefox-mv3", "react")]:
+            with self.subTest(directory=directory):
+                notices = (directory / "Third-Party-Notices.txt").read_text()
+                self.assertIn(package, notices)
+                self.assertIn("copyright", notices.lower())
+
+    def test_local_signature_rejects_tampering_and_fails_release_gate(self):
+        verify = ["codesign", "--verify", "--strict", "--deep"]
+        subprocess.run([*verify, self.app], check=True)
+        result = subprocess.run(["scripts/check-release.sh", self.app, "ABCDEFGHIJ"],
+                                cwd=ROOT, capture_output=True)
+        self.assertNotEqual(0, result.returncode)
+        with tempfile.TemporaryDirectory() as directory:
+            candidate = pathlib.Path(directory, "Vaulta.app")
+            subprocess.run(["ditto", self.app, candidate], check=True)
+            subprocess.run([*verify, candidate], check=True)
+            with (candidate / "Contents/Helpers/native-host").open("ab") as helper:
+                helper.write(b"modified")
+            result = subprocess.run([*verify, candidate], capture_output=True)
+            self.assertNotEqual(0, result.returncode)
+
+    def test_native_registration_matches_extensions_and_host(self):
+        chrome = json.loads((self.output / "chrome-mv3/manifest.json").read_text())
+        firefox = json.loads((self.output / "firefox-mv3/manifest.json").read_text())
+        # Chromium maps each nibble of the first 128 digest bits to a-p.
+        digest = hashlib.sha256(base64.b64decode(chrome["key"])).hexdigest()
+        extension_id = "".join(chr(97 + int(n, 16)) for n in digest[:32])
+        origin = f"chrome-extension://{extension_id}/"
+        gecko = firefox["browser_specific_settings"]["gecko"]["id"]
+        helper = self.app / "Contents/Helpers/native-host"
+        with tempfile.TemporaryDirectory() as home:
+            env = dict(os.environ, HOME=home, VAULTA_NATIVE_HOST=str(helper))
+            for browser in ("chrome", "chromium", "edge", "brave", "vivaldi", "firefox"):
+                with self.subTest(browser=browser):
+                    tool = ["scripts/install-native.sh", browser]
+                    options = ["--share-with-chrome"] if browser == "brave" else []
+                    path = pathlib.Path(subprocess.check_output(
+                        [*tool, "install", *options], text=True, cwd=ROOT, env=env).strip())
+                    self.assertTrue(path.is_relative_to(home))
+                    manifest = json.loads(path.read_text())
+                    self.assertEqual(manifest["path"], str(helper))
+                    if browser == "firefox":
+                        self.assertEqual(manifest["allowed_extensions"], [gecko])
+                        args = [path, gecko]
+                    else:
+                        self.assertEqual(manifest["allowed_origins"], [origin])
+                        args = [origin]
+                    # EOF at launch tests the packaged host's identity allowlist
+                    # without attempting a connection to a running application.
+                    subprocess.run([helper, *args], env=env, input=b"", check=True)
+                    subprocess.check_output([*tool, "remove", *options], cwd=ROOT, env=env)
+                    self.assertFalse(path.exists())

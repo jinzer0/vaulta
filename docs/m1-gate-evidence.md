@@ -57,3 +57,8 @@
 - `30578de`에서 추가된 공증 앱 APFS 시험 도우미 변경을 `57e55b3`에 통합했다. UI 명령의 구문 검사, APFS 도우미와 인자 처리 시험 12개, 복구 확인창 선택 회귀 시험을 다시 통과했다.
 - 공증 빌드 7 직접 실행에서 쓰기 실패, 편집 초안과 두 금고 파일의 보존을 확인했다. macOS의 Automation 승인창이 다음 버튼을 가려 실제 과거 백업 복원과 두 금고 재열기는 미검증이다. CI가 자체 빌드한 UI 시험의 기존 통과 기록은 별도로 유지한다. [공증 앱 복구 전용 시험](../tests/macos-ui/README.md)
 - 기존 공증 빌드 6·7과 수정한 업데이트 도구로 시험 키트 `Vaulta-M1-build6-7-offline-pinned-24affa2.zip`을 조립했다. SHA-256은 `5f02663e895113fe3af94a050b8826efb0afcd59a8f1b5908ca50576462ff253`이다. ZIP을 다시 풀어 키트 검사를 통과했다. 업데이트 프로세스와 자식의 네트워크 접근을 차단한 상태에서 6→7 교체와 시험용 티켓 변경 후 6 원복을 확인했다. 새 환경의 완전 오프라인 Finder 첫 실행과 업데이트는 별도 기기 시험으로 남긴다. [기기 시험지](device-checks.md)
+
+## 공증 빌드 9 검증
+
+- CI 브랜치 `ci/m1-xcuitest-20261231`에 단일 금고 페어링 수정과 회귀 시험을 통합했다. 이전 CI `2ac1df2`의 라이트·다크·저장 실패 및 백업 복구 XCUITest가 모두 통과했다. [이전 CI](https://github.com/jinzer0/vaulta/actions/runs/53003744634) · [빌드 9 소스 CI](https://github.com/jinzer0/vaulta/actions/runs/53006219261)
+- 빌드 9의 Developer ID, Apple 공증, ZIP 재추출과 Gatekeeper를 확인했다. 이 Mac에서 프로세스의 IP 송신을 제한한 고정 ZIP 시험은 1→2와 8→9 교체 및 실패 후 원복을 통과했다. 기기 전체가 오프라인인 깨끗한 환경의 Finder 첫 실행, 서명된 앱의 GUI 복구·APFS 부족, 실제 화면 잠금 중 Auto-Type은 남아 있다. [배포 검증](verification-results.md#병렬-재검증)

@@ -88,9 +88,9 @@ fn pairing_consent_requires_the_original_vault_to_be_the_only_session() {
             .engine
             .deliver_only(&original.0, original.1, || ())
     };
-    assert_eq!(deliver(), Some(()));
+    assert_eq!(deliver(), Ok(()));
     open("second.kdbx");
-    assert_eq!(deliver(), None);
+    assert_eq!(deliver(), Err("denied"));
 
     thread::scope(|scope| {
         let decision = scope.spawn(|| {
@@ -115,6 +115,11 @@ fn pairing_consent_requires_the_original_vault_to_be_the_only_session() {
         assert_eq!(decision.join().unwrap(), 0);
         assert!(!prompted);
     });
+    let locked = app.broker.engine.execute(json!({
+        "op":"lock","vault":original.0,"generation":original.1
+    }));
+    assert_eq!(locked["ok"], true);
+    assert_eq!(deliver(), Err("locked"));
 }
 
 #[test]

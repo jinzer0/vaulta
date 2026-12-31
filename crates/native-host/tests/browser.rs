@@ -47,6 +47,43 @@ fn approved(app: &VaultService, dir: &Path, req: Value) -> Value {
         response.join().unwrap()
     })
 }
+
+#[test]
+fn pairing_rechecks_the_vault_selection_before_resolving_consent() {
+    let temp = tempfile::tempdir().unwrap();
+    let dir = temp.path().join("ipc");
+    let app = VaultService::new();
+    let _listener = app.bind_ipc(&dir).unwrap();
+    let call =
+        |request: Value| serde_json::from_str::<Value>(&app.execute(request.to_string())).unwrap();
+    let open = |name| {
+        let opened = call(json!({
+            "op":"create","path":temp.path().join(name),"password":"synthetic"
+        }));
+        assert_eq!(opened["ok"], true);
+        opened
+    };
+    open("first.kdbx");
+    let pair = || json!({"op":"pair"});
+    let second = thread::scope(|scope| {
+        let response = scope.spawn(|| native(&dir, pair()));
+        let consent = pending(&app);
+        let second = open("second.kdbx");
+        app.resolve_approval(consent, 1);
+        let response = response.join().unwrap();
+        assert_eq!(response["error"], "denied");
+        assert!(response.get("token").is_none());
+        second
+    });
+    assert_eq!(native(&dir, pair())["error"], "chooseVault");
+    assert!(app.pending_approval().is_empty());
+    assert_eq!(
+        call(json!({"op":"lock","vault":second["vault"],"generation":second["generation"]}))["ok"],
+        true
+    );
+    assert!(approved(&app, &dir, pair())["token"].is_string());
+}
+
 #[test]
 fn browser_approval_and_revocation() {
     let temp = tempfile::tempdir().unwrap();

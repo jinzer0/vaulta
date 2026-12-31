@@ -124,9 +124,15 @@ impl Engine {
         vault: &str,
         generation: u64,
         f: impl FnOnce() -> T,
-    ) -> Option<T> {
-        let r = self.registry().ok()?;
-        (r.slots.len() == 1 && r.valid(vault, generation)).then(f)
+    ) -> Result<T> {
+        let r = self.registry()?;
+        if !r.valid(vault, generation) {
+            return Err("locked");
+        }
+        if r.slots.len() != 1 {
+            return Err("denied");
+        }
+        Ok(f())
     }
 
     pub fn deliver_many<T>(&self, sessions: &[(String, u64)], f: impl FnOnce() -> T) -> Option<T> {

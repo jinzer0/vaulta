@@ -90,20 +90,17 @@ impl Broker {
                 return Err("denied");
             }
             let token = Uuid::new_v4().to_string();
-            return self
-                .engine
-                .deliver_only(&session.0, session.1, || {
-                    access.pairs.insert(
-                        ext.into(),
-                        Pairing {
-                            token: token.clone(),
-                            session: session.clone(),
-                            valid: Arc::new(AtomicBool::new(true)),
-                        },
-                    );
-                    out.send(json!({"ok":true,"token":token}));
-                })
-                .ok_or("denied");
+            return self.engine.deliver_only(&session.0, session.1, || {
+                access.pairs.insert(
+                    ext.into(),
+                    Pairing {
+                        token: token.clone(),
+                        session: session.clone(),
+                        valid: Arc::new(AtomicBool::new(true)),
+                    },
+                );
+                out.send(json!({"ok":true,"token":token}));
+            });
         }
         let token = r["token"].as_str().ok_or("unpaired")?;
         let (session, valid) = {

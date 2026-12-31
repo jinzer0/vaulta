@@ -55,7 +55,7 @@ macOS 27.0 arm64에서 시험했다. 공증 빌드 10은 실제 화면 잠금 �
 |---|---|---|---|---|
 | 2 | A07 | Mac에서 오프라인 금고 사용 | [`offlineVault`][swift]와 [`twoVaultFailedSaveAndRecovery`][workspace] 두 금고 중 하나에 쓰기 충돌을 유도해 백업 복원. 다른 금고의 파일·세션·값 유지. [XCUITest][ui] 실제 창에서 생성·저장·잠금·재실행·검색. [공증 빌드 12](verification-results.md#공증-빌드-12와-firefox-기본-설정)에서 앱 프로세스 IP 송신을 차단한 채 쓰기 실패, 백업 복원, 앱 재실행과 두 금고 재열기 확인. | 기기 전체 오프라인 및 처음 평가하는 환경에서 GUI 재실행과 오류·복원 화면 확인 |
 | 2 | B01 | 로그인 편집 | [`offlineVault`][swift] 사용자명 검색, 비밀번호·여러 URL·메모 재열기 일치. [`staleDraftDoesNotOverwriteNewerCredential`][swift] 오래된 초안 거부. [macOS CI](verification-results.md#기존-로그인-수정과-메모-줄바꿈) 라이트·다크에서 제목·사용자명·비밀번호·순서 있는 URL 두 개·여러 줄 메모를 수정하고 앱 재실행 뒤 대조 | 이 UI 시험은 `389cd8f`의 CI 빌드를 사용했다. 공증 빌드 12 이후의 메모 편집기 변경은 배포 검증 필요 |
-| 2 | B02 | 보안 메모·일반 비밀 | [`privateRecordsAndFiltersReopen`][workspace] 보안 메모와 일반 비밀을 편집·재열기 후 원문·보호 필드 대조. 요약에서 비밀값 제외와 상세 기본 마스킹 정책 확인 | 실제 화면과 접근성 표시 확인 |
+| 2 | B02 | 보안 메모·일반 비밀 | [`privateRecordsAndFiltersReopen`][workspace] 원문·보호 필드와 요약 대조. [`testPrivateRecordMaskingAndReopen`](verification-results.md#보안-메모와-일반-비밀의-macos-ui-검증)에서 실제 창으로 두 종류를 생성·수정·재실행 후 검색하고, 숨김·공개·다시 숨기기와 가린 상태의 접근성 값을 확인 | macOS CI 빌드의 합성 항목에서 시험. 추가 VoiceOver 음성 시험은 소유자 결정에 따라 생략 |
 | 2 | B08 | 중첩 그룹 이동 | [`movedEntryRespectsInheritedPoliciesAfterReopen`][workspace] 그룹 이동 후 재열어 하위 항목의 경로와 검색·자동 입력 제한 상속 확인 | 사이드바에서 이동 직후 선택 상태 확인 |
 | 2 | B09 | 태그·즐겨찾기 | [`privateRecordsAndFiltersReopen`][workspace] 태그와 즐겨찾기 추가·제거 후 재열어 필터별 ID 대조 | 실제 사이드바와 목록 갱신 확인 |
 | 2 | B10 | 최근 사용·정렬 | [`recentSelectionAndStableSort`][workspace] 항목 선택 직후 사용 시각과 최근 목록 갱신, 시각 동률과 사용자명 정렬 확인. [`recentSortSelectionIsIndependent`][workspace] 최근 사용의 기본 순서, 이름·사용자명 정렬과 전체 목록의 독립 설정 확인 | 실제 화면에서 정렬 변경 확인 |

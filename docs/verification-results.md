@@ -413,6 +413,11 @@ Vaulta 0.1.0 (빌드 1, arm64)의 최적화 후보 복사본을 Developer ID App
 - 공증 CLI와 IP 송신을 차단한 Release 시험 서비스로 암호와 32바이트 합성 키 파일을 사용하는 금고를 만들었다. 같은 키를 바이너리, 64자 16진수, XML 버전 1·2로 각각 표현했다. Vaulta와 KeePassXC 2.8.0이 네 형식 모두에서 같은 금고를 열고 같은 계정값을 읽었다.
 - 키 파일 누락, 다른 바이너리 키, 검사값이 틀린 XML 2 키, 틀린 암호로는 공증 CLI가 열기를 거부했다. 네 경우 모두 표준 출력이 비었고 열린 세션이 없었다. KeePassXC가 별도로 생성한 암호·키 파일 조합의 금고도 공증 CLI로 열어 합성 계정값을 확인했다. 조회와 실패 시도 뒤 두 금고의 암호화 파일 해시가 유지됐다.
 
+## 보안 메모와 일반 비밀의 macOS UI 검증
+
+- GitHub Actions의 macOS 15에서 `e02fe9f`의 실제 앱 창으로 보안 메모와 일반 비밀을 각각 생성하고 수정했다. 재실행 후 빠른 검색에서 두 항목을 다시 열었다. 가려진 상태의 접근성 트리에 합성 보호값이 없었고, 공개 후 예상한 값이 보였으며 다시 숨길 수 있었다. `testPrivateRecordMaskingAndReopen`과 기존 라이트·다크·백업 복구 XCUITest가 통과했다. [macOS UI 작업](https://github.com/jinzer0/vaulta/actions/runs/53045014507/job/164253449295)
+- 같은 실행의 분류와 휴지통 시험은 저장 뒤 목록 확인, 생성기 시험은 불가능한 조합의 오류·미리보기·적용 버튼 상태를 함께 확인하는 단계에서 실패했다. 이 세 케이스는 재시험 결과를 별도로 기록한다.
+
 ## 공개 전에 남은 일
 
 1. [설계](security-design.md)와 [기술 선택](compatibility.md)의 검증 근거를 검토하고 [배포물별 재배포 조건과 고지](release.md)를 최종 확인한다. 빌드 3의 Apache-2.0 원문과 EFF 고지, macOS 의존성 292행의 고지가 해당 소스와 일치했다. `6d9c3a4`에서 Rolldown·Vite 고지를, `51f676d`에서 Public Suffix List의 플랫폼별 출처와 Go·Rust 표준 라이브러리 고지를 추가했다. 두 브라우저 빌드의 고지와 공증 빌드 4의 고지를 생성 결과와 바이트 단위로 대조했다. [확장의 Public Suffix List 원문](https://github.com/publicsuffix/list/blob/12c041cdee5e0c1f58bbb79e9b5bb8866d556023/public_suffix_list.dat) · [macOS의 Public Suffix List 원문](https://github.com/1Password/passkey-rs/blob/d619c62515ed34a62152393e2d341023726b4433/public-suffix/public_suffix_list.dat)

@@ -87,13 +87,13 @@ Playwright의 Firefox 프로젝트는 폼과 페이지 함수를 실행하고 Ch
 
 | 단계 | ID | 요구사항 | 확인한 범위와 근거 | 남은 확인·제한 |
 |---|---|---|---|---|
-| 3 | A10 | 로컬 페어링과 채우기 | [Chromium 통합 시험][service] 확장→호스트→서비스 페어링·검색·로그인 채우기 성공 | 네트워크 차단 상태에서 실제 Mac 앱의 승인창과 함께 재현 |
-| 3 | D01 | 브라우저별 로그인·저장 | [서명된 설치본 시험](browser-matrix.md) Firefox·Chrome·Edge·Brave·Vivaldi의 제품 호스트에서 로그인·가입·변경·OTP·재열기 확인. [공증 빌드 7 호스트](verification-results.md)로 Chromium과 설치된 Firefox의 서비스 시험 재통과 | 일회용 프로필과 시험용 승인 응답 사용. 브라우저 스토어 배포와 실제 앱 승인창은 미검증 |
-| 3 | D03 | Native Messaging 인증 | [`browser_approval_and_revocation`][native] 미페어링·해제·이전 토큰 거부. [Chromium 통합 시험][service] 재시작 후 이전 승인 거부와 재페어링. [공증 빌드 7 호스트](verification-results.md)로 받아 둔 정상 응답을 잠금·재인증 후 돌려줘도 입력되지 않음 | 실제 Mac 앱 승인창의 거부·재등록 |
+| 3 | A10 | 로컬 페어링과 채우기 | [Chromium 통합 시험][service] 확장→호스트→서비스 페어링·검색·로그인 채우기 성공. [Firefox와 공증 앱 승인창](browser-matrix.md#공증-앱의-실제-승인창)에서 앱·번들 호스트의 IP 송신을 차단하고 실제 페어링·조회·채우기 확인 | Firefox를 포함한 기기 전체 오프라인과 Chromium 계열의 실제 앱 승인창 확인 |
+| 3 | D01 | 브라우저별 로그인·저장 | [서명된 설치본 시험](browser-matrix.md) Firefox·Chrome·Edge·Brave·Vivaldi의 제품 호스트에서 로그인·가입·변경·OTP·재열기 확인. [공증 빌드 7 호스트](verification-results.md)로 Chromium과 설치된 Firefox의 서비스 시험 재통과. [공증 빌드 10의 AppKit 승인창](browser-matrix.md#공증-앱의-실제-승인창)에서 Firefox 로그인·가입 저장·재열기 확인 | 브라우저 스토어 배포와 나머지 브라우저의 실제 앱 승인창 확인 |
+| 3 | D03 | Native Messaging 인증 | [`browser_approval_and_revocation`][native] 미페어링·해제·이전 토큰 거부. [Chromium 통합 시험][service] 재시작 후 이전 승인 거부와 재페어링. [공증 빌드 7 호스트](verification-results.md)로 받아 둔 정상 응답을 잠금·재인증 후 돌려줘도 입력되지 않음. [공증 빌드 10과 Firefox](browser-matrix.md#공증-앱의-실제-승인창)에서 실제 채우기 거부, 앱 잠금과 재페어링 확인 | 최종 스토어 설치본의 연결·승인·해제 확인 |
 | 3 | D04 | 여러 계정 제안 | [inline chooser uses trusted keyboard selection][forms] 검색 후 두 번째 계정 선택 | 실제 금고의 동명 계정에서 올바른 항목 확인 |
 | 3 | D05 | 다단계 로그인 | [폼 시험][forms] 사용자명·비밀번호 분리 입력. [Chromium 통합 시험][service] 페이지 이동 후 같은 탭·출처에서 이전 계정이 첫 후보로 유지됨. [확장 백그라운드 시험][policy] 시험 시계에서 119,999 ms까지 선택 유지, 120,000 ms에 선택만 만료 | 브라우저별 실제 페이지 이동과 만료 재현 |
 | 3 | D06 | 신규 저장·변경 승인 | [팝업][popup]을 열면 신규·변경 폼을 감지해 저장이나 업데이트 제안. 입력 변경 시 중단. [서비스 시험][service] 확인 후 재열기 대조 | 사이트 제출 완료 여부는 감지하지 않음. 비밀번호가 그대로인 일반 로그인도 사용자명이 일치하면 업데이트를 제안할 수 있음 |
-| 3 | D07 | 생성값 삽입·저장 | [Chromium 통합 시험][service] 가입·변경 양쪽에서 생성값을 삽입하고 승인 후 별도 프로세스가 금고를 다시 열어 채운 값 대조 | [Chrome·Edge·Brave](browser-matrix.md)는 자동으로 팝업 호출. 실제 툴바 클릭과 앱 승인창 확인 |
+| 3 | D07 | 생성값 삽입·저장 | [Chromium 통합 시험][service] 가입·변경 양쪽에서 생성값을 삽입하고 승인 후 별도 프로세스가 금고를 다시 열어 채운 값 대조. [공증 빌드 10과 Firefox](browser-matrix.md#공증-앱의-실제-승인창)에서 가입 생성·실제 저장 거부와 승인·금고 재열기 뒤 값 대조 | 실제 툴바 클릭과 Firefox 이외 브라우저의 앱 승인창 확인 |
 | 3 | D08 | 카드·신원·주소 | [Chromium 통합 시험][service] 제품 KDBX의 카드·신원·주소 항목 중 선택한 필드만 요청하고 다른 입력값 유지 | Firefox와 실제 툴바에서 같은 동작 확인 |
 | 3 | D09 | 사용자 필드 연결 | [Chromium 통합 시험][service] autocomplete·ID·이름으로 지정한 입력에만 채우고 중복 이름 거부 | 작업별 매핑 방식. 실제 사이트에서 복잡한 폼 확인 |
 | 3 | D10 | HTTP Basic 인증 | [native messaging handshake][basic] 시험 호스트로 루프백 HTTPS 인증. [Basic Auth 검사][policy] 포트·탭·출처 불일치 거부 | 실제 권한창 취소·일회 승인 만료와 브라우저 캐시 확인 |

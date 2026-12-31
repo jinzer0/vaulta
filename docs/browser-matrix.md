@@ -26,6 +26,14 @@
 
 [정식 Chrome은 137부터 기존 로드 플래그를 지원하지 않는다](https://groups.google.com/a/chromium.org/g/chromium-extensions/c/1-g8EFx2BBY). 자동 시험은 별도 프로필에서 Playwright가 연결한 브라우저 세션에 `Extensions.loadUnpacked`를 요청한다. 수동으로 시험할 때는 [Chrome의 개발자 모드에서 폴더를 로드](https://developer.chrome.com/docs/extensions/get-started/tutorial/hello-world)한다.
 
+## 공증 앱의 실제 승인창
+
+설치된 Firefox 162.0.2의 일회용 헤드리스 프로필에서 커밋 `5bf2c35`의 개발용 확장을 실행했다. 시험은 팝업을 탭에 열고 합성 HTTPS 사이트에만 자동화용 권한을 부여했다. Firefox가 실행한 공증 빌드 10의 번들 `native-host`가 같은 빌드의 실제 앱과 연결됐다. 시험 코드는 AppKit 승인창에서 프로세스 ID를 서명된 호스트 경로와 맞춰 보고, 확장 ID·작업·사이트와 로그인 채우기의 사용자명·비밀번호 범위를 대조한 뒤 승인 또는 거부를 눌렀다.
+
+채우기를 거부하면 합성 입력란이 비어 있었다. 다시 요청해 승인하자 두 필드가 채워졌다. 생성한 24자 암호를 가입 양식에 넣고 저장을 거부했을 때는 KDBX 해시가 유지됐다. 다시 요청해 저장을 승인한 뒤 앱에서 금고를 잠갔다. 기존 팝업은 비어 있는 입력란에 값을 전달하지 않았다. 같은 파일을 다시 열고 새 페어링을 승인하자 Firefox가 저장한 합성 값 두 개를 다시 채웠다. 시험용 호스트 등록을 제거하고 앱의 서명을 재검사했다.
+
+앱과 번들 호스트의 IPv4·IPv6 송신을 시험 프로세스에서 차단해 같은 승인·채우기·저장·재열기 시험을 통과했다. Firefox와 시험 드라이버는 루프백으로 연결됐다. Firefox까지 같은 상위 프로세스 샌드박스에 넣은 경우에는 합성 페이지가 열리기 전에 탭이 종료됐다. [공증 후보 검증](verification-results.md)
+
 ## 합성 호스트 시험과 공통 한계
 
 기본 모드의 [시험 드라이버](../tests/browser-matrix/driver.js)는 임의 이름의 [합성 stdio 호스트](../tests/browser-matrix/native.cjs)를 사용한다. 로그인과 분리된 사용자명·암호 필드, 가입·변경 저장 요청과 업데이트 버전, 단일·분할 OTP를 대조한다. 만료 응답, 호스트 중단, 잠금 시 입력란이 비어 있는지와 연결 해제도 확인한다. Brave에서는 Chrome 경로를 사용한다.

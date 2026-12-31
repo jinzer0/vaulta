@@ -214,6 +214,11 @@ Vaulta 0.1.0 (빌드 1, arm64)의 최적화 후보 복사본을 Developer ID App
 
 빌드한 개발용 macOS 앱과 Chrome·Firefox 확장, 외부 도구를 포함한 KDBX 비교표로 Python 검증 85개 전체가 통과했다. 이 실행에서 배포물 고지와 런타임 의존성, 등록·해제, 다른 팀과 변조 거부 검사를 포함했다. 공증 빌드 1·2 키트의 파일과 해시는 이 Mac의 Command Line Tools에서 확인했으며 `python3`과 `stapler`를 찾았다. [시험 결과와 한계](device-checks.md)
 
+## 공증 앱 승인창과 빌드 1·2 키트 재검증
+
+- 공증 빌드 10의 실제 AppKit 승인창에서 Firefox 페어링, 채우기 거부와 승인, 생성·저장 거부와 승인, 잠금과 재페어링을 시험했다. 같은 합성 금고를 다시 열어 가입 때 저장한 값이 채워졌다. 앱과 서명된 번들 호스트의 IP 송신을 차단한 실행도 통과했다. 전체 기기의 오프라인 검증은 별도로 남아 있다. [브라우저 검증 범위](browser-matrix.md#공증-앱의-실제-승인창)
+- `38638fa` 스크립트를 넣은 공증 빌드 1·2 키트의 재추출과 해시 검사를 통과했다. 시험 프로세스의 IP 송신을 차단한 상태에서 실제 교체·실패 후 원복을 다시 확인했다. [키트와 검증 결과](updates.md#신뢰하는-zip-두-개로-오프라인-업데이트)
+
 ## 공개 전에 남은 일
 
 1. [설계](security-design.md)와 [기술 선택](compatibility.md)의 검증 근거를 검토하고 [배포물별 재배포 조건과 고지](release.md)를 최종 확인한다. 빌드 3의 Apache-2.0 원문과 EFF 고지, macOS 의존성 292행의 고지가 해당 소스와 일치했다. `6d9c3a4`에서 Rolldown·Vite 고지를, `51f676d`에서 Public Suffix List의 플랫폼별 출처와 Go·Rust 표준 라이브러리 고지를 추가했다. 두 브라우저 빌드의 고지와 공증 빌드 4의 고지를 생성 결과와 바이트 단위로 대조했다. [확장의 Public Suffix List 원문](https://github.com/publicsuffix/list/blob/12c041cdee5e0c1f58bbb79e9b5bb8866d556023/public_suffix_list.dat) · [macOS의 Public Suffix List 원문](https://github.com/1Password/passkey-rs/blob/d619c62515ed34a62152393e2d341023726b4433/public-suffix/public_suffix_list.dat)

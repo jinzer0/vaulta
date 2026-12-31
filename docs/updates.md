@@ -92,4 +92,6 @@ Apple은 첨부 티켓으로 Gatekeeper가 오프라인에서도 공증을 확�
 
 시험 코드가 기존 설치본과 스테이징한 후보, 교체 직후의 설치본을 각 고정 배포본과 대조했다. 경로·파일 내용·권한과 macOS가 생성하는 격리 및 출처 속성을 제외한 확장 속성을 비교했다. 앱과 도우미의 Developer ID 서명, 앱의 Apple `notarized` 요건과 Gatekeeper의 `Notarized Developer ID` 판정도 요구했다. 두 쌍 모두 정상 교체가 끝났다. 교체 직후 시험용 사본의 첨부 티켓을 변경하자 고정 배포본 비교가 거부했고, 이전 앱의 inode·내용·권한과 인접 합성 파일이 원복 및 보존됐다.
 
+공증 빌드 1·2의 원래 ZIP에 `38638fa`의 배포·업데이트 시험 스크립트 네 개를 담아 `Vaulta-M1-build1-2-offline-pinned-kit-38638fa.zip`을 갱신했다. 새 ZIP을 재추출해 여섯 항목의 해시와 실행 권한을 대조했다. SHA-256은 `592f24d4300af549226efe46e21affdb30dd0b0415ff4dfed3ed759d54e1272d`다. 시험 프로세스와 자식의 IPv4·IPv6 송신을 차단한 뒤 실제 1→2 교체, 교체 후 시험용 티켓 변경으로 1 원복, 인접 합성 금고와 원본 두 ZIP의 보존을 확인했다.
+
 사전 시험에서는 별도의 검증 함수를 주입했다. 이후 실제 업데이트 명령과 실기기 스크립트에 `--offline-pinned`를 연결했다. 같은 프로세스 제한으로 빌드 1→2와 6→7의 정상 교체, 교체 이후 시험용 티켓 변경에 따른 원복, 인접 합성 파일과 원본 배포본의 보존을 재확인했다. 기존 번들의 확장 속성이나 ACL만 변경해도 교체 전에 거부됐다. 새 macOS에서 네트워크를 끈 상태의 Finder 첫 실행과 교체·원복 결과는 실기기 시험지에 남긴다. [Apple 공증 워크플로](https://developer.apple.com/documentation/security/customizing-the-notarization-workflow)

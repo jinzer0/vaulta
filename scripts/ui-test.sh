@@ -20,6 +20,20 @@ if [[ ${1:-} == --disk-full ]]; then
     export TEST_RUNNER_VAULTA_ENOSPC_RUN="$VAULTA_ENOSPC_RUN"
     export TEST_RUNNER_VAULTA_ENOSPC_DEVICE="$VAULTA_ENOSPC_DEVICE"
     selection=(-only-testing:VaultaUITests/VaultaDiskFullUITests/testRealAPFSSpaceFailureAndRetry)
+elif [[ $# == 1 && ${1:-} == --workspace-core ]]; then
+    shift
+    mode=workspace-core
+    selection=(
+        -only-testing:VaultaUITests/VaultaUITests
+        -only-testing:VaultaUITests/VaultaRecoveryUITests
+    )
+elif [[ $# == 1 && ${1:-} == --workspace-details ]]; then
+    shift
+    mode=workspace-details
+    selection+=(
+        -skip-testing:VaultaUITests/VaultaUITests
+        -skip-testing:VaultaUITests/VaultaRecoveryUITests
+    )
 fi
 if [[ ${1:-} == --exact-app && ( $# == 2 || ( $mode == workspace && $# == 3 && $3 == --recovery-only ) ) ]]; then
     case "$2" in
@@ -43,7 +57,7 @@ if [[ ${1:-} == --exact-app && ( $# == 2 || ( $mode == workspace && $# == 3 && $
         selection=(-only-testing:VaultaUITests/VaultaRecoveryUITests/testFailedSaveAndBackupRecovery)
     fi
 elif [[ $# != 0 ]]; then
-    echo "Usage: scripts/ui-test.sh [--disk-full [--exact-app PATH] | --exact-app PATH [--recovery-only]]" >&2
+    echo "Usage: scripts/ui-test.sh [--workspace-core | --workspace-details | --disk-full [--exact-app PATH] | --exact-app PATH [--recovery-only]]" >&2
     exit 2
 fi
 if ! xcrun --find xcodebuild >/dev/null 2>&1 || ! xcodebuild -version >/dev/null 2>&1; then
@@ -84,6 +98,11 @@ import re
 import sys
 
 recovery_case = "testFailedSaveAndBackupRecovery()"
+core_cases = {
+    "testDarkWorkspace()": "VaultaUITests",
+    "testLightWorkspace()": "VaultaUITests",
+    recovery_case: "VaultaRecoveryUITests",
+}
 detailed_cases = {
     "testPrivateRecordMaskingAndReopen()": "VaultaPrivateRecordUITests",
     "testClassificationAndSorting()": "VaultaClassificationUITests",
@@ -95,12 +114,9 @@ detailed_cases = {
 expected = {
     "disk-full": {"testRealAPFSSpaceFailureAndRetry()": "VaultaDiskFullUITests"},
     "recovery-only": {recovery_case: "VaultaRecoveryUITests"},
-    "workspace": {
-        "testDarkWorkspace()": "VaultaUITests",
-        "testLightWorkspace()": "VaultaUITests",
-        recovery_case: "VaultaRecoveryUITests",
-        **detailed_cases,
-    },
+    "workspace": {**core_cases, **detailed_cases},
+    "workspace-core": core_cases,
+    "workspace-details": detailed_cases,
 }[sys.argv[2]]
 status = int(sys.argv[1])
 tests = {}
@@ -128,11 +144,12 @@ for name in expected:
     result = tests.get(name)
     print(f"{name} {'PASS' if result == 'Passed' else 'FAIL' if result == 'Failed' else 'NOT VERIFIED'}")
 hosted_unverified = False
-if sys.argv[2] == "workspace" and os.environ.get("TEST_RUNNER_VAULTA_XCUITEST_DISPOSABLE_DESKTOP") == "1":
-    witnesses = {
-        "Vaulta hosted global shortcut verified": ("Hosted global shortcut", "testLightWorkspace()"),
-        "Vaulta hosted OTP clipboard verified": ("Hosted OTP clipboard", "testOTPEnrollmentErrorsAndCountdown()"),
-    }
+witnesses = {
+    "Vaulta hosted global shortcut verified": ("Hosted global shortcut", "testLightWorkspace()"),
+    "Vaulta hosted OTP clipboard verified": ("Hosted OTP clipboard", "testOTPEnrollmentErrorsAndCountdown()"),
+}
+witnesses = {witness: (label, case) for witness, (label, case) in witnesses.items() if case in expected}
+if witnesses and os.environ.get("TEST_RUNNER_VAULTA_XCUITEST_DISPOSABLE_DESKTOP") == "1":
     observed = set()
     try:
         with open("build.log", encoding="utf-8", errors="replace") as log:

@@ -23,6 +23,8 @@ The workspace suite also checks private-record masking and persistence, folder m
 
 The hosted workflow opts into the Finder-to-Vaulta shortcut and system clipboard checks on its disposable desktop. Both checks must report an explicit passing result on that workflow.
 
+The hosted workflow runs `scripts/ui-test.sh --workspace-core` and `scripts/ui-test.sh --workspace-details` on separate runners. Use the same arguments to rerun one group on a disposable desktop. The core group covers workspace and backup recovery, and the details group covers records, classification, the generator, Trash, developer credentials, and OTP.
+
 Run the confirmation selection regression checks from the repository root. They use synthetic control frames and work with the macOS Command Line Tools.
 
 ```sh

@@ -331,7 +331,7 @@ private stderr"""
                              "testGeneratorOptionsAndApply", "testTrashRestoreAndPermanentDeletion",
                              "testDeveloperCredentialFieldsAndMasking", "testOTPEnrollmentErrorsAndCountdown")
 
-    def run_ui(self, payload, report="", status=17, disk_full=False, hosted=False):
+    def run_ui(self, payload, report="", status=17, disk_full=False, hosted=False, suite=None):
         root = pathlib.Path(__file__).resolve().parents[1]
         with tempfile.TemporaryDirectory() as folder:
             runner = pathlib.Path(folder)
@@ -348,8 +348,16 @@ private stderr"""
                 stub = scripts / command
                 stub.write_text("""#!/bin/bash
 if [[ "$1" == test ]]; then
-    case ${EXPECT_DISK_FULL:-0} in
-        1) [[ " $* " == *' -only-testing:VaultaUITests/VaultaDiskFullUITests/testRealAPFSSpaceFailureAndRetry '* ]] || exit 98 ;;
+    case "$EXPECT_UI_SUITE" in
+        disk-full)
+            [[ " $* " == *' -only-testing:VaultaUITests/VaultaDiskFullUITests/testRealAPFSSpaceFailureAndRetry '* ]] || exit 98 ;;
+        core)
+            [[ " $* " == *' -only-testing:VaultaUITests/VaultaUITests '* &&
+               " $* " == *' -only-testing:VaultaUITests/VaultaRecoveryUITests '* ]] || exit 98 ;;
+        details)
+            [[ " $* " == *' -skip-testing:VaultaUITests/VaultaUITests '* &&
+               " $* " == *' -skip-testing:VaultaUITests/VaultaRecoveryUITests '* &&
+               " $* " == *' -skip-testing:VaultaUITests/VaultaDiskFullUITests '* ]] || exit 98 ;;
         *) [[ " $* " == *' -skip-testing:VaultaUITests/VaultaDiskFullUITests '* ]] || exit 98 ;;
     esac
     echo "$PAYLOAD"
@@ -361,15 +369,18 @@ fi
                 stub.chmod(0o700)
             shutil.copy(scripts / "xcodebuild", bundle / "MacOS/Vaulta")
             env = dict(os.environ, PATH=f"{scripts}:{os.environ['PATH']}",
-                       PAYLOAD=payload, REPORT=report, STATUS=str(status))
+                       PAYLOAD=payload, REPORT=report, STATUS=str(status),
+                       EXPECT_UI_SUITE="disk-full" if disk_full else suite or "all")
             env.pop("TEST_RUNNER_VAULTA_XCUITEST_DISPOSABLE_DESKTOP", None)
             if hosted:
                 env["TEST_RUNNER_VAULTA_XCUITEST_DISPOSABLE_DESKTOP"] = "1"
             arguments = [scripts / "ui-test.sh"]
             if disk_full:
-                env.update(EXPECT_DISK_FULL="1", VAULTA_ENOSPC_FS="APFS",
+                env.update(VAULTA_ENOSPC_FS="APFS",
                            VAULTA_ENOSPC_RUN="AbCd012345", VAULTA_ENOSPC_DEVICE="/dev/disk1s1")
                 arguments.append("--disk-full")
+            if suite:
+                arguments.append(f"--workspace-{suite}")
             return subprocess.run(arguments, env=env, text=True, capture_output=True)
 
     def test_disk_full_ui_requires_the_selected_case_to_pass(self):
@@ -430,6 +441,30 @@ fi
         self.assertEqual(complete.returncode, 0)
         self.assertIn("Hosted global shortcut PASS", complete.stdout)
         self.assertIn("Hosted OTP clipboard PASS", complete.stdout)
+
+    def test_split_workspace_ui_requires_only_the_selected_cases_and_witness(self):
+        core = ("testDarkWorkspace", "testLightWorkspace", "testFailedSaveAndBackupRecovery")
+        details = self.workspace_added_cases
+
+        def report(names):
+            return json.dumps({"testNodes": [
+                {"nodeType": "Test Case", "name": name + "()", "result": "Passed"} for name in names]})
+
+        for suite, names, other, marker, label in (
+            ("core", core, details, "global shortcut", "Hosted global shortcut"),
+            ("details", details, core, "OTP clipboard", "Hosted OTP clipboard"),
+        ):
+            with self.subTest(suite=suite):
+                witness = f"Vaulta hosted {marker} verified"
+                complete = self.run_ui(witness, report(names), status=0, hosted=True, suite=suite)
+                self.assertEqual(complete.returncode, 0)
+                self.assertEqual(set(complete.stdout.splitlines()),
+                                 {name + "() PASS" for name in names} | {label + " PASS"})
+                extra = self.run_ui(witness, report(names + other[:1]), status=0, hosted=True, suite=suite)
+                self.assertEqual(extra.returncode, 1)
+                missing = self.run_ui("", report(names), status=0, hosted=True, suite=suite)
+                self.assertEqual(missing.returncode, 1)
+                self.assertIn(label + " NOT VERIFIED", missing.stdout)
 
     def test_ui_runner_reports_an_exact_automation_startup_timeout(self):
         message = ("The test runner failed to initialize for UI testing. "

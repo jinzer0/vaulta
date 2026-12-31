@@ -13,6 +13,10 @@
 - [ ] 연결이 있는 배포 환경에서 검증한 고정 ZIP을 사용하는 흐름은 `scripts/test-device-offline.sh --offline-pinned`로 실행한다. 빌드 12 후보의 명령은 `scripts/test-device-offline.sh --offline-pinned --pair 11-12`이며, `Vaulta-0.1.0-build12-arm64.zip`의 고정 SHA-256은 `df9cd531d4d42cfbb287f37ddbf7986c2c440ba7e8afa97967c38daf25595e4c`다. `VAULTA_DEVICE_PINNED_OFFLINE=PASS`와 종료 코드 0으로 실제 교체 및 원복을 판정한다. 다른 쌍은 `--pair`를 함께 지정한다. [고정 ZIP 업데이트 조건](updates.md#신뢰하는-zip-두-개로-오프라인-업데이트)
 - [ ] 실패한 검사의 시각·OS·빌드·이전 평가 여부·연결 상태·종료 코드와 가린 오류를 기록한다. 업데이트 검사가 실패해도 첫 실행과 UI 시험 결과는 별도로 기록한다. 검사 실패는 그대로 기록하고 정책 설정을 바꾸지 않는다.
 
+### 빌드 11·12 시험 키트
+
+키트 파일은 `Vaulta-M1-build11-12-offline-pinned-kit-2318fd1.zip`이고 SHA-256은 `b9dfc512d7cc82a955672b02beffee67f9bbe630134c8a2e87488ecf9a98494a`다. 키트 스크립트는 커밋 `2318fd1`에서 가져왔다. 압축을 푼 디렉터리에서 `scripts/test-device-offline.sh --check-kit --pair 11-12`로 사전 점검을 실행한다.
+
 ### macOS 가상 머신에서 첫 실행 검증
 
 - [ ] 게스트에 Apple 개발 도구를 준비하고 `/usr/bin/python3 --version`과 `/usr/bin/xcrun --find stapler`로 사용 가능 여부를 확인한다. Vaulta를 실행하거나 평가하기 전에 게스트를 종료해 기준 이미지를 만든다. 첫 실행을 검증할 빌드마다 이 이미지에서 별도 복제본을 만들고 명령줄 평가와 업데이트에도 별도 복제본을 사용한다.

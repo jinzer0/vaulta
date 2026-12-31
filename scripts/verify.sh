@@ -60,6 +60,7 @@ check "KDBX comparison" cargo test --locked --manifest-path experiments/kdbx/Car
 check "KDBX writers" scripts/compatibility.sh
 cp "$work/check.log" "$work/matrix.log"
 check "UniFFI and app bundle" scripts/build-app.sh
+check "optimized app bundle" scripts/build-app.sh --candidate
 check "Offline Swift sessions" scripts/test-offline.sh
 check "Offline connector approval revocation" /usr/bin/sandbox-exec \
     -p '(version 1) (allow default) (deny network-outbound (remote ip))' \

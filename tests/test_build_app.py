@@ -44,9 +44,21 @@ case "$(basename "$0"):$1" in
         while [[ "$1" != --out-dir ]]; do shift; done
         touch "$2"/{vault_ffi.swift,vault_ffiFFI.h,vault_ffiFFI.modulemap} ;;
     swift:build)
+        shift 5
+        if [[ "$#" == 1 && "$1" == --show-bin-path ]]; then
+            echo "bin/$profile"
+            exit 0
+        fi
+        [[ "$#" == 6 && "$1" == --product && "$2" == Vaulta &&
+           "$3" == -Xlinker && "$4" == -map && "$5" == -Xlinker ]]
+        link_map=$6
+        [[ -L "$VAULTA_RUST_ARCHIVE" &&
+           "$VAULTA_RUST_ARCHIVE" -ef "$PWD/target/$profile/libvault_ffi.a" ]]
+        linked_archive=${SWIFT_LINKED_ARCHIVE:-$VAULTA_RUST_ARCHIVE}
         mkdir -p "bin/$profile"
-        echo "$profile" > "bin/$profile/Vaulta"
-        echo "bin/$profile" ;;
+        cp "$linked_archive" "bin/$profile/Vaulta"
+        printf '# Path: %s\\n# Object files:\\n[  1] %s(vault_ffi.o)\\n' \\
+            "$PWD/bin/$profile/Vaulta" "$linked_archive" > "$link_map" ;;
     codesign:--force)
         if [[ "${!#}" == *.app ]]; then
             test -s "${!#}/Contents/Resources/Rust-Standard-Library-Copyright.html"
@@ -71,7 +83,7 @@ printf '%s\\n' "$(dirname "$0")/test sysroot"
 
     def build(self, *args, verify=0, **overrides):
         env = dict(os.environ, PATH=f"{self.root}:{os.environ['PATH']}", VERIFY_EXIT=str(verify))
-        for variable in ("RUSTC", "CARGO_BUILD_RUSTC"):
+        for variable in ("RUSTC", "CARGO_BUILD_RUSTC", "SWIFT_LINKED_ARCHIVE"):
             env.pop(variable, None)
         env.update(overrides)
         return subprocess.run(["scripts/build-app.sh", *args], cwd=self.root,
@@ -100,6 +112,27 @@ printf '%s\\n' "$(dirname "$0")/test sysroot"
         self.assertNotEqual(self.build("--candidate", verify=1).returncode, 0)
         for path in paths:
             self.assertEqual(path.read_text(), "previous")
+
+    def test_link_map_naming_wrong_archive_keeps_existing_app(self):
+        result = self.build("--candidate")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        candidate = self.root / "dist/candidate"
+        previous = candidate / "Vaulta.app/Contents/MacOS/Vaulta"
+        previous.write_text("previous")
+        wrong_archive = self.root / "target/debug/libvault_ffi.a"
+        wrong_archive.parent.mkdir()
+        wrong_archive.write_text("debug\n")
+        calls = self.root / "calls"
+        calls.unlink()
+
+        failure = self.build("--candidate", SWIFT_LINKED_ARCHIVE=str(wrong_archive))
+
+        self.assertEqual(failure.returncode, 1, failure.stderr)
+        self.assertIn("Vaulta did not link the selected Rust archive.", failure.stderr)
+        self.assertTrue(failure.stderr.endswith("Vaulta app stage: Swift application\n"))
+        self.assertNotIn("codesign ", calls.read_text())
+        self.assertEqual(previous.read_text(), "previous")
+        self.assertEqual(list(candidate.glob(".build.*")), [])
 
     def test_cargo_compiler_overrides_select_the_matching_notice(self):
         build_compiler = self.root / "Cargo build compiler"
@@ -155,7 +188,7 @@ printf '%s\\n' "$(dirname "$0")/test sysroot"
         previous.write_text("previous")
         move = self.root / "mv"
         move.write_text('''#!/bin/bash
-if [[ "$1" == dist/.build.*/*.app && "$2" == dist/Vaulta.app ]]; then exit 31; fi
+if [[ "$1" == "$PWD"/dist/.build.*/*.app && "$2" == dist/Vaulta.app ]]; then exit 31; fi
 exec /bin/mv "$@"
 ''')
         move.chmod(0o755)
@@ -168,7 +201,7 @@ exec /bin/mv "$@"
     def test_cleanup_failure_retains_failed_exit_status_and_stage(self):
         remove = self.root / "rm"
         remove.write_text('''#!/bin/bash
-if [[ "${!#}" == dist/.build.* ]]; then exit 47; fi
+if [[ "${!#}" == "$PWD"/dist/.build.* ]]; then exit 47; fi
 exec /bin/rm "$@"
 ''')
         remove.chmod(0o755)
@@ -182,7 +215,7 @@ exec /bin/rm "$@"
         previous.write_text("previous")
         move = self.root / "mv"
         move.write_text('''#!/bin/bash
-if [[ "$1" == dist/.build.*/Vaulta.app && "$2" == dist/Vaulta.app ]]; then
+if [[ "$1" == "$PWD"/dist/.build.*/Vaulta.app && "$2" == dist/Vaulta.app ]]; then
     kill -TERM "$PPID"
     exit 0
 fi

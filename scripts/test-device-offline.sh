@@ -37,6 +37,7 @@ ARCHIVE_DIGESTS = {
     8: "1cfea45268449716dab5e09d5982f15ddc91ba112d35eb91096ab1522d1d984b",
     9: "6bdf1d925f0113453330b5c314a04817450712fe735532d02ca2b227a7b34fb2",
     10: "7a43862da3d332b0a60f3f0162c54b9ac29e0d52e9d570f807f1523c1658b4b0",
+    11: "ec9edfd5a2e5f0e7f41ef4dfdf084175b660a582de093dad17e1df4e802b7337",
 }
 ARCHIVE_PAIRS = {
     "1-2": (1, 2),
@@ -46,6 +47,7 @@ ARCHIVE_PAIRS = {
     "6-7": (6, 7),
     "8-9": (8, 9),
     "9-10": (9, 10),
+    "10-11": (10, 11),
 }
 GATE = Path("scripts/check-release.sh")
 UPDATE = Path("scripts/test-signed-update.py")

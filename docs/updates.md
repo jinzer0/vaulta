@@ -23,6 +23,19 @@ scripts/install-update.py "/path/to/installed/Vaulta.app" "/path/to/candidate/Va
 3. 설치 경로를 다시 검사한다. 실패하면 즉시 두 번들을 원래 위치로 교환한다. 복원마저 실패하면 오류에 표시된 `.vaulta-update-*/Vaulta.app`에 이전 앱을 보존한다. 성공 시 임시 디렉터리와 이전 앱을 정리한다. 정리 중 오류가 나면 설치본을 유지하고 남은 작업 경로를 오류 출력에 표시한다.
 4. 복원 실패 또는 강제 종료 시 앱을 실행하지 말고 두 경로를 보존한다. 신뢰하는 기존 빌드 기록과 대조하고 `check-release.sh`를 다시 통과한 원본을 별도 경로에 확보한 후 수동으로 복원한다. 강제 종료 시 자동 복구, 디스크 장애 내구성, 같은 사용자 권한의 악성 프로세스에 의한 동시 변경 방지는 보장하지 않는다.
 
+## 신뢰하는 ZIP 두 개로 오프라인 업데이트
+
+연결할 수 있는 배포 환경에서 최종 ZIP 두 개를 각각 재추출해 `check-release.sh`를 통과시킨다. 그 ZIP들의 SHA-256과 Team ID를 독립적으로 신뢰하는 배포 기록에서 확인한다. 키트에 동봉된 해시 목록은 운반 중 파일의 일관성을 확인하는 용도다.
+
+```sh
+scripts/install-update.py "/path/to/installed/Vaulta.app" "$CANDIDATE_ZIP" "$EXPECTED_TEAM_ID" \
+  --offline-pinned "$INSTALLED_ZIP" "$INSTALLED_SHA256" "$CANDIDATE_SHA256"
+```
+
+두 ZIP을 비공개 경로에 복사한 뒤 고정 SHA-256과 일치할 때만 추출한다. 현재 앱은 이전 ZIP과, 스테이징과 교체 후 앱은 후보 ZIP과 파일 내용·권한·ACL·확장 속성이 일치해야 한다. macOS가 관리하는 격리·출처·사용자 승인 속성은 비교에서 제외하고 복사 시 보존한다. 엄격한 Developer ID 서명과 Apple의 `notarized` 요건, Gatekeeper의 `Notarized Developer ID` 판정을 요구한다. 검사 실패 시 교체 전에 중단하거나 기존 앱을 원복한다.
+
+이 경로는 연결된 배포 환경에서 수행한 공증 티켓 검사를 정확히 같은 ZIP에 결부한다. 오프라인 환경에서 새로 등록된 공증 철회는 확인할 수 없다. 연결 상태의 표준 명령은 기존과 같이 매번 `stapler validate`를 실행한다. [Apple 공증 워크플로](https://developer.apple.com/documentation/security/customizing-the-notarization-workflow)
+
 ## 자동 시험과 남은 검증
 
 `python3 -m unittest discover -s tests -p 'test_update.py'`로 임시 번들에서 실제 macOS 복사와 디렉터리 교환, 버전 거부, 재검사 실패 후 복원을 확인한다. 정상 서명 판정과 일부 장애를 모의 처리한다. 별도 합성 실행 파일은 실제 `codesign`으로 임시 서명한 뒤 배포 조건 불일치와 도우미 변조 거부를 검사한다.
@@ -77,4 +90,4 @@ Apple은 첨부 티켓으로 Gatekeeper가 오프라인에서도 공증을 확�
 
 시험 코드가 기존 설치본과 스테이징한 후보, 교체 직후의 설치본을 각 고정 배포본과 대조했다. 경로·파일 내용·권한과 macOS가 생성하는 격리 및 출처 속성을 제외한 확장 속성을 비교했다. 앱과 도우미의 Developer ID 서명, 앱의 Apple `notarized` 요건과 Gatekeeper의 `Notarized Developer ID` 판정도 요구했다. 두 쌍 모두 정상 교체가 끝났다. 교체 직후 시험용 사본의 첨부 티켓을 변경하자 고정 배포본 비교가 거부했고, 이전 앱의 inode·내용·권한과 인접 합성 파일이 원복 및 보존됐다.
 
-사전 시험은 별도의 검증 함수를 주입해 실제 교체와 원복을 실행했다. 배포용 명령의 검증 경로와 신뢰 정책은 기존대로다. 새 macOS에서 네트워크를 끈 상태의 Finder 첫 실행과 교체·원복 결과는 실기기 시험지에 남긴다. [Apple 공증 워크플로](https://developer.apple.com/documentation/security/customizing-the-notarization-workflow)
+사전 시험에서는 별도의 검증 함수를 주입했다. 이후 실제 업데이트 명령과 실기기 스크립트에 `--offline-pinned`를 연결했다. 같은 프로세스 제한으로 빌드 1→2와 6→7의 정상 교체, 교체 이후 시험용 티켓 변경에 따른 원복, 인접 합성 파일과 원본 배포본의 보존을 재확인했다. 기존 번들의 확장 속성이나 ACL만 변경해도 교체 전에 거부됐다. 새 macOS에서 네트워크를 끈 상태의 Finder 첫 실행과 교체·원복 결과는 실기기 시험지에 남긴다. [Apple 공증 워크플로](https://developer.apple.com/documentation/security/customizing-the-notarization-workflow)

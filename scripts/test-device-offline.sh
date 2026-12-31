@@ -121,9 +121,17 @@ def routes(stage, log):
     require(not problems, "Cannot confirm absence of default routes: " + ", ".join(problems))
 
 
-def extract(archive, build, root, log):
+def extract(archive, build, expected_digest, root, log):
+    directory = Path(tempfile.mkdtemp(prefix=f"build{build}-", dir=root))
+    staged = directory / "release.zip"
+    shutil.copyfile(archive, staged)
+    digest = hashlib.sha256()
+    with staged.open("rb") as stream:
+        for block in iter(lambda: stream.read(1024 * 1024), b""):
+            digest.update(block)
+    require(digest.hexdigest() == expected_digest, f"Staged ZIP differs from pinned release: {archive}")
     # Only the flat release layout plus ditto's AppleDouble metadata is expected.
-    with zipfile.ZipFile(archive) as package:
+    with zipfile.ZipFile(staged) as package:
         for item in package.infolist():
             name = item.filename.rstrip("/")
             parts = name.split("/")
@@ -131,9 +139,9 @@ def extract(archive, build, root, log):
                     and not any(p in ("", ".", "..") for p in parts)
                     and stat.S_IFMT(item.external_attr >> 16) in (0, stat.S_IFREG, stat.S_IFDIR),
                     f"Unsafe ZIP entry in {archive}")
-    directory = Path(tempfile.mkdtemp(prefix=f"build{build}-", dir=root))
-    subprocess.run(["ditto", "-x", "-k", archive, directory], check=True, stdout=log,
+    subprocess.run(["ditto", "-x", "-k", staged, directory], check=True, stdout=log,
                    stderr=subprocess.STDOUT)
+    staged.unlink()
     app = directory / "Vaulta.app"
     require(app.is_dir() and not app.is_symlink(), f"Missing extracted app in {archive}")
     quarantine = f"0083;{int(time.time()):x};VaultaDeviceKit;"
@@ -165,6 +173,8 @@ def main():
                       help="Extract quarantined apps for manual first launch without assessing them")
     mode.add_argument("--gatekeeper-only", dest="mode", action="store_const", const="gatekeeper",
                       help="Assess quarantined apps without running release or update checks")
+    mode.add_argument("--offline-pinned", dest="mode", action="store_const", const="pinned",
+                      help="Test update and rollback using the pinned prevalidated ZIP pair")
     parser.set_defaults(mode="full")
     parser.add_argument("--pair", choices=ARCHIVE_PAIRS, default="1-2",
                         help="Pinned old-new build pair (default: 1-2)")
@@ -189,6 +199,7 @@ def main():
         "stage": "VAULTA_DEVICE_STAGE",
         "gatekeeper": "VAULTA_DEVICE_GATEKEEPER",
         "full": "VAULTA_DEVICE_OFFLINE",
+        "pinned": "VAULTA_DEVICE_PINNED_OFFLINE",
     }[args.mode]
     print(f"Result log: {result}", flush=True)
     with result.open("x", encoding="utf-8") as log:
@@ -200,7 +211,7 @@ def main():
             phase = "initial routes"
             routes("before", log)
             phase = "ZIP extraction"
-            apps = {build: extract(path, build, root, log) for build, path, _ in releases
+            apps = {build: extract(path, build, digest, root, log) for build, path, digest in releases
                     if args.build is None or args.build == build}
             paths = "\n".join(f"Build {build}: {app}" for build, app in apps.items())
             print(paths, file=log, flush=True)
@@ -209,17 +220,22 @@ def main():
                 phase = "Gatekeeper execution assessment"
                 for app in apps.values():
                     check_launch_policy(app, log)
-            if args.mode == "full":
-                # Preserve the policy result if a stricter update check fails.
+            if args.mode in ("full", "pinned"):
+                # Preserve the policy result if a later update check fails.
                 print("VAULTA_DEVICE_GATEKEEPER=PASS", file=log, flush=True)
                 print("VAULTA_DEVICE_GATEKEEPER=PASS", flush=True)
-                for build, app in apps.items():
-                    phase = f"release validation for build {build}"
-                    subprocess.run([GATE, app, TEAM], check=True, stdout=log,
-                                   stderr=subprocess.STDOUT)
+                options = []
+                if args.mode == "full":
+                    for build, app in apps.items():
+                        phase = f"release validation for build {build}"
+                        subprocess.run([GATE, app, TEAM], check=True, stdout=log,
+                                       stderr=subprocess.STDOUT)
+                else:
+                    (_, old_zip, old_sha), (_, new_zip, new_sha) = releases
+                    options = ["--offline-pinned", old_zip, old_sha, new_zip, new_sha]
                 phase = "update and rollback"
                 old, new = apps.values()
-                subprocess.run([UPDATE, old, new, TEAM], check=True, stdout=log,
+                subprocess.run([UPDATE, old, new, TEAM, *options], check=True, stdout=log,
                                stderr=subprocess.STDOUT)
         except (Exception, KeyboardInterrupt) as error:
             primary_error = error

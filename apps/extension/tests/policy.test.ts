@@ -112,7 +112,7 @@ function browserEvent<Args extends unknown[]>() {
   }
 }
 
-describe('M1 D05, D11 and D16 background regressions', () => {
+describe('M1 browser background regressions', () => {
   const loginTab = { ...tab, windowId: 1 }
   const privateTab = { ...loginTab, id: 8, windowId: 2, incognito: true }
   const formNonce = 'fixture'
@@ -124,6 +124,7 @@ describe('M1 D05, D11 and D16 background regressions', () => {
   const session = new Map<string, unknown>()
   const nativeOps: string[] = []
   let searchGate: { started: () => void; reply: Promise<unknown> } | undefined
+  let saveGate: { started: () => void; reply: Promise<unknown> } | undefined
   const formModes: FormRequest['mode'][] = []
   const extensionId = 'synthetic-extension'
   const getURL = (path: string) => `chrome-extension://${extensionId}${path}`
@@ -153,7 +154,10 @@ describe('M1 D05, D11 and D16 background regressions', () => {
         return searchGate?.reply ?? { ok: true, entries }
       }
       if (req.op === 'fill') return { ok: true, fields: { username: req.id } }
-      if (req.op === 'save') return { ok: true, id: 'saved', editVersion: 'fixture-version' }
+      if (req.op === 'save') {
+        saveGate?.started()
+        return saveGate?.reply ?? { ok: true, id: 'saved', editVersion: 'fixture-version' }
+      }
       if (req.op === 'passkeyCreate') return { ok: false }
       throw Error(`Unexpected native operation: ${req.op}`)
     },
@@ -319,6 +323,40 @@ describe('M1 D05, D11 and D16 background regressions', () => {
       reply.resolve({ ok: true, entries })
       searchGate = undefined
     }
+  })
+
+  test('D06 closing the popup cancels its pending save and allows a freshly reviewed retry', { timeout: 4000 }, async () => {
+    const target = loginTab
+    const username = 'second'
+    const review = await send({ op: 'review', target, username })
+    assert.ok(review.nonce)
+    const originalHistory = session.get('history')
+    const started = Promise.withResolvers<void>()
+    const reply = Promise.withResolvers<unknown>()
+    saveGate = { started: started.resolve, reply: reply.promise }
+    try {
+      const pending = openPopup({ op: 'save', target, username, nonce: review.nonce })
+      let responded = false
+      void pending.response.then(() => { responded = true })
+      await started.promise
+      const save = nativeFixture.ports.find((port) => port.requests[0]?.op === 'save')
+      assert.equal(save?.disconnected, false)
+      pending.port.disconnect()
+      await new Promise<void>((resolve) => setImmediate(resolve))
+      assert.equal(save?.disconnected, true)
+      reply.resolve({ ok: true, id: 'canceled', editVersion: 'canceled-version' })
+      await new Promise<void>((resolve) => setImmediate(resolve))
+      assert.equal(responded, false)
+      assert.deepEqual(session.get('history'), originalHistory)
+    } finally {
+      reply.resolve({ ok: false })
+      saveGate = undefined
+    }
+    const fresh = await send({ op: 'review', target, username })
+    assert.ok(fresh.nonce)
+    const saved = await send({ op: 'save', target, username, nonce: fresh.nonce })
+    assert.equal(saved.editVersion, 'fixture-version')
+    assert.equal(nativeOps.filter((op) => op === 'save').length, 2)
   })
 
   test('D05 keeps the same-tab same-origin selection at 119999 ms and clears it at 120000 ms', async ({ mock }) => {

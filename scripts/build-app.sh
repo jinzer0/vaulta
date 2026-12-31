@@ -18,6 +18,37 @@ elif [[ $# != 0 ]]; then
     exit 2
 fi
 
+work=
+stage="Rust standard-library notice"
+finish() {
+    local status=$?
+    local cleanup_status
+    if [[ -n "$work" && -d "$work/previous.app" && ! -e "$out/Vaulta.app" ]]; then
+        if ! mv "$work/previous.app" "$out/Vaulta.app"; then
+            printf 'Previous app retained at: %s\n' "$work/previous.app" >&2 || :
+            work=
+            if (( status == 0 )); then status=1; fi
+        fi
+    fi
+    if [[ -n "$work" ]]; then
+        rm -rf "$work" || {
+            cleanup_status=$?
+            if (( status == 0 )); then
+                status=$cleanup_status
+                stage="Staging cleanup"
+            fi
+        }
+    fi
+    if (( status != 0 )); then
+        printf '\nVaulta app stage: %s\n' "$stage" >&2 || :
+    fi
+    exit "$status"
+}
+trap finish EXIT
+trap 'exit 129' HUP
+trap 'exit 130' INT
+trap 'exit 143' TERM
+
 # Use Cargo's compiler environment overrides, or the active rustup/PATH compiler.
 rust_sysroot=$("${RUSTC-${CARGO_BUILD_RUSTC-rustc}}" --print sysroot)
 rust_notice="$rust_sysroot/share/doc/rust/COPYRIGHT-library.html"
@@ -26,13 +57,16 @@ if [[ ! -f "$rust_notice" || ! -r "$rust_notice" || ! -s "$rust_notice" ]]; then
     exit 1
 fi
 
+stage="UniFFI bridge"
 scripts/build-bridge.sh "$@"
+stage="Rust helpers"
 cargo build --locked --profile "$cargo_profile" -p vault-cli -p native-host
+stage="Swift application"
 swift build --package-path apps/macos -c "$profile" --product Vaulta
 bin=$(swift build --package-path apps/macos -c "$profile" --show-bin-path)
+stage="Bundle files"
 mkdir -p "$out"
 work=$(mktemp -d "$out/.build.XXXXXX")
-trap 'rm -rf "$work"' EXIT
 app="$work/Vaulta.app"
 mkdir -p "$app/Contents/"{MacOS,Resources,Helpers}
 cp packaging/Info.plist "$app/Contents/"
@@ -41,20 +75,24 @@ cp "target/$profile"/{native-host,vaulta} "$app/Contents/Helpers/"
 cp LICENSE "$app/Contents/Resources/"
 cp "$rust_notice" "$app/Contents/Resources/Rust-Standard-Library-Copyright.html"
 cp crates/vault-codes/NOTICE.md "$app/Contents/Resources/Wordlist-Notice.md"
+stage="Third-party notices"
 python3 scripts/notices.py macos > "$app/Contents/Resources/Third-Party-Notices.txt"
+stage="Swift resources"
 for bundle in "$bin"/*.bundle; do
     [[ -e "$bundle" ]] && ditto "$bundle" "$app/Contents/Resources/$(basename "$bundle")"
 done
+stage="Ad-hoc signing"
 for helper in "$app"/Contents/Helpers/*; do
     codesign --force --sign - "$helper"
 done
 codesign --force --sign - "$app"
+stage="Signature verification"
 codesign --verify --strict --deep "$app"
+stage="Bundle publication"
 if [[ -e "$out/Vaulta.app" ]]; then
     mv "$out/Vaulta.app" "$work/previous.app"
 fi
 if ! mv "$app" "$out/Vaulta.app"; then
-    [[ ! -d "$work/previous.app" ]] || mv "$work/previous.app" "$out/Vaulta.app"
     exit 1
 fi
 if [[ "$profile" == release ]]; then

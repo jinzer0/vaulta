@@ -145,14 +145,18 @@ def libtest_failures(lines, names, failed_result=r"test result: FAILED\."):
             summary = None
 
 
-def writer_failures(lines):
+def final_stage(lines, prefix, stages):
     # Only the EXIT trap's final, complete record identifies the failed stage.
-    stages = ("setup", "MacPass signature", "MacPass version", "KeePassKit version",
-              "MacPass probe build", "KeePassXC lookup", "KeePassXC version",
-              "matrix", "external tests")
     if len(lines) < 2 or lines[-1]:
-        return
-    stage = next((s for s in stages if lines[-2] == f"KDBX stage: {s}"), None)
+        return None
+    return next((stage for stage in stages if lines[-2] == f"{prefix}: {stage}"), None)
+
+
+def writer_failures(lines):
+    stage = final_stage(lines, "KDBX stage", (
+        "setup", "MacPass signature", "MacPass version", "KeePassKit version",
+        "MacPass probe build", "KeePassXC lookup", "KeePassXC version", "matrix", "external tests",
+    ))
     if not stage:
         return
     yield f"FAIL KDBX {stage}"
@@ -161,9 +165,20 @@ def writer_failures(lines):
         yield from libtest_failures(lines, {f"test {name} ... FAILED": name for name in ignored})
 
 
+def app_build_failures(lines):
+    stage = final_stage(lines, "Vaulta app stage", (
+        "Rust standard-library notice", "UniFFI bridge", "Rust helpers", "Swift application",
+        "Bundle files", "Third-party notices", "Swift resources", "Ad-hoc signing",
+        "Signature verification", "Bundle publication", "Staging cleanup",
+    ))
+    if stage:
+        yield f"FAIL app bundle {stage}"
+
+
 if __name__ == "__main__":
     parser = {"Rust": rust_failures, "release controls": release_failures,
-              "KDBX writers": writer_failures, "loopback Git": loopback_git_failures}[sys.argv[1]]
+              "KDBX writers": writer_failures, "loopback Git": loopback_git_failures,
+              "UniFFI and app bundle": app_build_failures}[sys.argv[1]]
     lines = Path(sys.argv[2]).read_bytes().decode("utf-8", "replace").split("\n")
     for record in dict.fromkeys(parser(lines)):
         print(record)

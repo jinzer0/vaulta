@@ -58,7 +58,8 @@ class RedactionTests(unittest.TestCase):
             if check == "loopback Git":
                 with (runner / "crates/vault-cli/tests/ssh.rs").open("a") as fixture:
                     fixture.write('\n#[test]\n#[ignore]\nfn extra_ignored() {}\n')
-            stub = scripts / ("python3" if check == "release controls" else "cargo")
+            stub = scripts / {"release controls": "python3",
+                              "UniFFI and app bundle": "build-app.sh"}.get(check, "cargo")
             stub.write_text("""#!/bin/bash
 if [[ "$1" == -I ]]; then
     exec "$REAL_PYTHON" "$@"
@@ -66,6 +67,7 @@ fi
 case "$CHECK" in
     Rust) [[ "$*" == 'test --locked --workspace' ]] || exit 80 ;;
     'loopback Git') [[ "$*" == 'test --locked -p ssh-agent -p vault-cli -- --ignored' ]] || exit 80 ;;
+    'UniFFI and app bundle') [[ $# == 0 ]] || exit 80 ;;
     *) [[ "$*" == '-m unittest discover -s tests' && "$VAULTA_CHECK_BUNDLES" == 1 &&
          "$VAULTA_CHECK_MATRIX" == */matrix.log ]] || exit 81 ;;
 esac
@@ -232,6 +234,16 @@ test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 2 filtered out; 
         self.assertEqual(self.run_general_failure("loopback Git", payload, 101), [
             "FAIL vault_certificate_after_reopen [expired certificate list / child exit mismatch]",
         ])
+
+    def test_app_bundle_diagnostics_report_only_final_known_stage(self):
+        record = "Vaulta app stage: Third-party notices"
+        self.assertEqual(self.run_general_failure(
+            "UniFFI and app bundle", "package error /tmp/private\n" + record, 29),
+            ["FAIL app bundle Third-party notices"])
+        for payload in (record + " /tmp/private", record + "\nunknown failure",
+                        "Vaulta app stage: private"):
+            with self.subTest(payload=payload):
+                self.assertEqual(self.run_general_failure("UniFFI and app bundle", payload, 29), [])
 
     def test_general_diagnostics_fail_closed(self):
         for check in ("Rust", "release controls", "loopback Git"):

@@ -138,3 +138,59 @@ printf '%s\\n' "$(dirname "$0")/test sysroot"
         for args in [("--release",), ("--candidate", "extra")]:
             self.assertNotEqual(self.build(*args).returncode, 0)
         self.assertFalse((self.root / "calls").exists())
+
+    def test_signing_failure_reports_stage_and_keeps_existing_app(self):
+        self.assertEqual(self.build().returncode, 0)
+        previous = self.root / "dist/Vaulta.app/Contents/MacOS/Vaulta"
+        previous.write_text("previous")
+        failure = self.build(verify=29)
+        self.assertEqual(failure.returncode, 29)
+        self.assertTrue(failure.stderr.endswith("Vaulta app stage: Signature verification\n"))
+        self.assertEqual(previous.read_text(), "previous")
+        self.assertEqual(list((self.root / "dist").glob(".build.*")), [])
+
+    def test_failed_publish_and_failed_restore_keep_previous_bundle_in_staging(self):
+        self.assertEqual(self.build().returncode, 0)
+        previous = self.root / "dist/Vaulta.app/Contents/MacOS/Vaulta"
+        previous.write_text("previous")
+        move = self.root / "mv"
+        move.write_text('''#!/bin/bash
+if [[ "$1" == dist/.build.*/*.app && "$2" == dist/Vaulta.app ]]; then exit 31; fi
+exec /bin/mv "$@"
+''')
+        move.chmod(0o755)
+        failed = self.build()
+        self.assertNotEqual(failed.returncode, 0)
+        self.assertTrue(failed.stderr.endswith("Vaulta app stage: Bundle publication\n"))
+        snapshots = list((self.root / "dist").glob(".build.*/previous.app/Contents/MacOS/Vaulta"))
+        self.assertEqual([item.read_text() for item in snapshots], ["previous"])
+
+    def test_cleanup_failure_retains_failed_exit_status_and_stage(self):
+        remove = self.root / "rm"
+        remove.write_text('''#!/bin/bash
+if [[ "${!#}" == dist/.build.* ]]; then exit 47; fi
+exec /bin/rm "$@"
+''')
+        remove.chmod(0o755)
+        failed = self.build()
+        self.assertEqual(failed.returncode, 47)
+        self.assertTrue(failed.stderr.endswith("Vaulta app stage: Staging cleanup\n"))
+
+    def test_terminated_publication_restores_previous_app(self):
+        self.assertEqual(self.build().returncode, 0)
+        previous = self.root / "dist/Vaulta.app/Contents/MacOS/Vaulta"
+        previous.write_text("previous")
+        move = self.root / "mv"
+        move.write_text('''#!/bin/bash
+if [[ "$1" == dist/.build.*/Vaulta.app && "$2" == dist/Vaulta.app ]]; then
+    kill -TERM "$PPID"
+    exit 0
+fi
+exec /bin/mv "$@"
+''')
+        move.chmod(0o755)
+        failed = self.build()
+        self.assertEqual(failed.returncode, 143)
+        self.assertTrue(failed.stderr.endswith("Vaulta app stage: Bundle publication\n"))
+        self.assertEqual(previous.read_text(), "previous")
+        self.assertEqual(list((self.root / "dist").glob(".build.*")), [])

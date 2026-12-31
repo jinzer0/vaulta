@@ -18,7 +18,7 @@ check() {
         # Diagnostics can contain arbitrary inputs, beyond known test markers.
         printf 'Check failed (exit %d). Output withheld.\n' "$result" >&2
         case "$label" in
-            Rust|"release controls"|"KDBX writers"|"loopback Git")
+            Rust|"release controls"|"KDBX writers"|"loopback Git"|"UniFFI and app bundle")
                 # Never expose parser errors or replace the original status.
                 python3 -I -S scripts/failure-summary.py "$label" "$work/check.log" >&2 2>/dev/null || :
                 ;;

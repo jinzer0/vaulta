@@ -12,7 +12,7 @@ use std::{
         atomic::{AtomicBool, AtomicU64, Ordering::SeqCst},
         mpsc,
     },
-    time::Duration,
+    time::{Duration, Instant},
 };
 use uuid::Uuid;
 use vault_core::Engine;
@@ -110,7 +110,22 @@ impl Broker {
                 sessions,
             });
         }
-        let result = rx.recv_timeout(Duration::from_secs(45)).unwrap_or(0);
+        let deadline = Instant::now() + Duration::from_secs(45);
+        let result = loop {
+            let remaining = deadline.saturating_duration_since(Instant::now());
+            if remaining.is_zero() {
+                break 0;
+            }
+            match rx.recv_timeout(remaining.min(Duration::from_millis(100))) {
+                Ok(decision) => break decision,
+                Err(mpsc::RecvTimeoutError::Disconnected) => break 0,
+                Err(mpsc::RecvTimeoutError::Timeout) => {
+                    if !permitted(&self.access.lock().unwrap()) {
+                        break 0;
+                    }
+                }
+            }
+        };
         let mut access = self.access.lock().unwrap();
         if access.pending.as_ref().is_some_and(|p| p.id == id) {
             access.pending = None

@@ -1,8 +1,8 @@
 use super::*;
 use std::{
     fs,
-    io::Read,
-    os::unix::fs::PermissionsExt,
+    io::{ErrorKind, Read},
+    os::unix::{fs::PermissionsExt, net::UnixStream},
     path::Path,
     process::{Child, Command, ExitStatus, Stdio},
     sync::atomic::AtomicUsize,
@@ -120,6 +120,66 @@ fn pairing_consent_requires_the_original_vault_to_be_the_only_session() {
     }));
     assert_eq!(locked["ok"], true);
     assert_eq!(deliver(), Err("locked"));
+}
+
+#[test]
+fn disconnected_request_releases_approval() {
+    let temp = tempfile::tempdir().unwrap();
+    let app = VaultService::new();
+    let opened = app.broker.engine.execute(json!({
+        "op":"create","path":temp.path().join("fixture.kdbx"),"password":"synthetic"
+    }));
+    assert_eq!(opened["ok"], true);
+    let session = app.broker.engine.sessions().pop().unwrap();
+
+    let request = || {
+        let (client, connection) = UnixStream::pair().unwrap();
+        connection.set_nonblocking(true).unwrap();
+        let broker = app.broker.clone();
+        let revision = broker.revision();
+        let session = session.clone();
+        let (decision, response) = mpsc::channel();
+        let worker = thread::spawn(move || {
+            let result = broker.ask(
+                1,
+                "Pair synthetic browser client".into(),
+                false,
+                ApprovalScope::OnlySession(&session),
+                |_| {
+                    let mut connection = &connection;
+                    broker.revision() == revision
+                        && matches!(connection.read(&mut [0]), Err(e) if e.kind() == ErrorKind::WouldBlock)
+                },
+            );
+            let _ = decision.send(result);
+        });
+        let id = wait_for("browser pairing approval", || {
+            let pending = app.pending_approval();
+            if pending.is_empty() {
+                assert!(!worker.is_finished(), "request returned before prompting");
+                return None;
+            }
+            let pending: Value = serde_json::from_str(&pending).unwrap();
+            Some(pending["id"].as_str().unwrap().to_owned())
+        });
+        (client, id, response)
+    };
+
+    let timeout = Duration::from_secs(3);
+    let (disconnected, cancelled_id, response) = request();
+    drop(disconnected);
+    assert_eq!(
+        response
+            .recv_timeout(timeout)
+            .expect("disconnected request remained pending"),
+        0
+    );
+    assert!(app.pending_approval().is_empty());
+
+    let (_connected, fresh_id, response) = request();
+    assert_ne!(fresh_id, cancelled_id);
+    app.resolve_approval(fresh_id, 1);
+    assert_eq!(response.recv_timeout(timeout).unwrap(), 1);
 }
 
 #[test]

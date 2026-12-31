@@ -2,14 +2,14 @@ use serde_json::{Value, json};
 use std::{
     io::Write,
     path::Path,
-    process::{Command, Stdio},
+    process::{Child, Command, Stdio},
     thread,
     time::{Duration, Instant},
 };
 use vault_ffi::VaultService;
 use vault_ipc::CHROMIUM;
 
-fn native(dir: &Path, request: Value) -> Value {
+fn begin_native(dir: &Path, request: Value) -> Child {
     let mut child = Command::new(env!("CARGO_BIN_EXE_native-host"))
         .env("VAULTA_RUNTIME_DIR", dir)
         .arg(format!("chrome-extension://{CHROMIUM}/"))
@@ -17,14 +17,72 @@ fn native(dir: &Path, request: Value) -> Value {
         .stdout(Stdio::piped())
         .spawn()
         .unwrap();
-    let mut input = child.stdin.take().unwrap();
+    let input = child.stdin.as_mut().unwrap();
     let data = request.to_string();
     input.write_all(&(data.len() as u32).to_ne_bytes()).unwrap();
     input.write_all(data.as_bytes()).unwrap();
-    drop(input);
+    child
+}
+fn native(dir: &Path, request: Value) -> Value {
+    let mut child = begin_native(dir, request);
+    drop(child.stdin.take());
     let out = child.wait_with_output().unwrap();
     assert!(out.status.success());
     serde_json::from_slice(&out.stdout[4..]).unwrap()
+}
+
+#[test]
+fn closing_a_lifetime_port_cancels_native_save() {
+    let temp = tempfile::tempdir().unwrap();
+    let dir = temp.path().join("ipc");
+    let path = temp.path().join("fixture.kdbx");
+    let app = VaultService::new();
+    let _listener = app.bind_ipc(&dir).unwrap();
+    let opened = app.execute(json!({"op":"create","path":path,"password":"synthetic"}).to_string());
+    assert_eq!(serde_json::from_str::<Value>(&opened).unwrap()["ok"], true);
+    let before = std::fs::read(&path).unwrap();
+    let token = approved(&app, &dir, json!({"op":"pair"}))["token"].clone();
+    assert!(token.is_string());
+    let request = json!({
+        "op":"save", "token":token, "url":"https://example.org/", "username":"fixture",
+        "password":"synthetic", "lifetime":true
+    });
+
+    let mut child = begin_native(&dir, request.clone());
+    let canceled = pending(&app);
+    drop(child.stdin.take());
+    let deadline = Instant::now() + Duration::from_secs(3);
+    while child.try_wait().unwrap().is_none() {
+        if Instant::now() >= deadline {
+            child.kill().unwrap();
+            child.wait().unwrap();
+            panic!("native host remained connected after port closed");
+        }
+        thread::sleep(Duration::from_millis(10));
+    }
+    let output = child.wait_with_output().unwrap();
+    assert!(output.status.success() && output.stdout.is_empty());
+    while !app.pending_approval().is_empty() {
+        assert!(
+            Instant::now() < deadline,
+            "approval remained after port closed"
+        );
+        thread::sleep(Duration::from_millis(10));
+    }
+    app.resolve_approval(canceled, 1);
+    assert_eq!(std::fs::read(&path).unwrap(), before);
+
+    let mut fresh = begin_native(&dir, request);
+    let input = fresh.stdin.take().unwrap();
+    app.resolve_approval(pending(&app), 1);
+    let output = fresh.wait_with_output().unwrap();
+    drop(input);
+    assert!(output.status.success());
+    assert_eq!(
+        serde_json::from_slice::<Value>(&output.stdout[4..]).unwrap()["ok"],
+        true
+    );
+    assert_ne!(std::fs::read(&path).unwrap(), before);
 }
 fn pending(app: &VaultService) -> String {
     let deadline = Instant::now() + Duration::from_secs(4);

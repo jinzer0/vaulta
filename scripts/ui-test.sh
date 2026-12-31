@@ -130,6 +130,9 @@ if status or case_count != len(expected) or any(tests.get(name) != "Passed" for 
         message = message.strip()
         if recovery and message in confirmation_failures:
             return confirmation_failures[message]
+        if message in ("failed - note-value-unavailable", "failed - note-value-mismatch",
+                       "failed - note-line-break-missing"):
+            return " [" + message.removeprefix("failed - ") + "]"
         message = message.lower()
         if message.startswith("failed to click "):
             message = message.partition(": ")[2]

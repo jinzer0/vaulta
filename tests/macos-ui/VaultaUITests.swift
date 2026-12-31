@@ -121,16 +121,23 @@ final class VaultaUITests: XCTestCase {
             type(value, into: urlFields(expected: expected)[index])
         }
 
-        func notesField(line: UInt = #line) -> XCUIElement {
-            let reveal = element("entry.notes.reveal")
-            let notes = element("entry.notes")
-            scrollToEditorControl { reveal.isHittable || notes.isHittable }
-            if reveal.isHittable {
-                reveal.click()
-                scrollToEditorControl { notes.isHittable }
+        func notesField(revealing: Bool = false, line: UInt = #line) -> XCUIElement {
+            let reveal = editor.buttons["entry.notes.reveal"]
+            let notes = editor.descendants(matching: .any).matching(identifier: "entry.notes").firstMatch
+            func input() -> XCUIElement {
+                let textView = editor.textViews.matching(identifier: "entry.notes").firstMatch
+                if textView.exists { return textView }
+                return notes.textViews.firstMatch
             }
-            eventually("Missing editable notes", line: line) { notes.isHittable }
-            return notes
+            if revealing {
+                scrollToEditorControl { reveal.isHittable }
+                eventually("Missing note reveal button", line: line) { reveal.isHittable }
+                XCTAssertFalse(input().exists, "Saved note was editable before reveal", line: line)
+                reveal.click()
+            }
+            scrollToEditorControl { input().isHittable }
+            eventually("Missing editable notes", line: line) { input().isHittable }
+            return input()
         }
 
         func noteValue(_ field: XCUIElement) -> String? {
@@ -138,13 +145,18 @@ final class VaultaUITests: XCTestCase {
             return (value as? NSAttributedString)?.string ?? (value as? String)
         }
 
-        func eventually(_ message: String, line: UInt = #line, _ condition: () -> Bool) {
+        func noteFailure(_ field: XCUIElement) -> String {
+            guard let value = noteValue(field) else { return "note-value-unavailable" }
+            return value.contains("\n") ? "note-value-mismatch" : "note-line-break-missing"
+        }
+
+        func eventually(_ message: @autoclosure () -> String, line: UInt = #line, _ condition: () -> Bool) {
             let deadline = Date().addingTimeInterval(10)
             repeat {
                 if condition() { return }
                 RunLoop.current.run(until: Date().addingTimeInterval(0.1))
             } while Date() < deadline
-            XCTFail(message, line: line)
+            XCTFail(message(), line: line)
         }
 
         func waitForEditorDismissal(line: UInt = #line) {
@@ -246,11 +258,11 @@ final class VaultaUITests: XCTestCase {
         for (field, url) in zip(beforeEdit, urls) {
             type(url, into: field, replacing: true)
         }
-        let editedNotes = notesField()
+        let editedNotes = notesField(revealing: true)
         type(noteLines[0], into: editedNotes, replacing: true)
         editedNotes.typeKey(.return, modifierFlags: [])
         editedNotes.typeText(noteLines[1])
-        eventually("Edited note did not contain both lines before save") { noteValue(editedNotes) == notes }
+        eventually(noteFailure(editedNotes)) { noteValue(editedNotes) == notes }
         app.typeKey("s", modifierFlags: .command)
         waitForEditorDismissal()
         visible("entry.edit")
@@ -307,8 +319,8 @@ final class VaultaUITests: XCTestCase {
         XCTAssertEqual(password.elementType, .secureTextField)
         XCTAssertFalse((password.value as? String ?? "").contains(secret))
         XCTAssertEqual(urlFields(expected: urls.count).map { $0.value as? String ?? "" }, urls)
-        let reopenedNotes = notesField()
-        eventually("Reopened note did not contain both saved lines") { noteValue(reopenedNotes) == notes }
+        let reopenedNotes = notesField(revealing: true)
+        eventually(noteFailure(reopenedNotes)) { noteValue(reopenedNotes) == notes }
         app.typeKey(.escape, modifierFlags: [])
         waitForEditorDismissal()
         try assertDetail()

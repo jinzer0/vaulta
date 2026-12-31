@@ -144,16 +144,19 @@ struct Editor: View {
                     }
                     strings(L("URLs", "웹 주소"), entry.urls)
                     if editingNotes || entry.notes.wrappedValue.isEmpty {
-                        TextField(
-                            L("Notes", "메모"),
-                            text: Binding(
+                        LabeledContent(L("Notes", "메모")) {
+                            TextEditor(text: Binding(
                                 get: { entry.notes.wrappedValue },
                                 set: {
                                     editingNotes = true
                                     entry.notes.wrappedValue = $0
                                 }
-                            ), axis: .vertical
-                        ).lineLimit(3...12).accessibilityIdentifier("entry.notes")
+                            ))
+                            .font(.body)
+                            .frame(minHeight: 64, maxHeight: 144)
+                            .accessibilityLabel(L("Notes", "메모"))
+                            .accessibilityIdentifier("entry.notes")
+                        }
                     } else {
                         Button("Reveal and edit notes") { editingNotes = true }
                             .accessibilityIdentifier("entry.notes.reveal")

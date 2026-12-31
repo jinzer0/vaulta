@@ -72,3 +72,7 @@
 
 - 빌드 10 소스 `79485d8`의 일반 macOS·UI 작업이 모두 성공했다. 그 뒤 배포 ZIP의 고지 검사와 9→10 실기기 키트를 추가했다. 고지 검사는 공증 앱과 두 확장 제출 ZIP에서 통과했다. [빌드 10 CI](https://github.com/jinzer0/vaulta/actions/runs/53007040057) · [고지 대조](release.md#무료-기능과-고지)
 - 실제 화면 잠금 중 Auto-Type 입력이 7자에서 중단되고 해제 후 금고 잠금이 확인됐다. 화면 전환 구간의 입력 간섭과 관찰 시간 제한은 검증 대장에 남겼다. 처음 평가하는 환경의 완전 오프라인 Finder 첫 실행과 교체·원복도 남아 있다. [검증 대장](validation.md)
+
+## 스토어 제출 파일 재현
+
+- `459695a`의 Chrome·Firefox ZIP과 Firefox 소스 ZIP을 검증했다. 소스 ZIP 자체에서 다시 빌드한 두 확장의 파일을 배포 ZIP에 대조했다. Firefox의 네이티브 메시징 데이터와 설치 고지를 맞췄고 빌드 10의 공증 호스트와 연결했다. 스토어 등록 ID, 배포 채널, 서명본과 설치·업데이트·원복은 남아 있다. [확장 배포 기록](verification-results.md#확장-배포-고지-검증) · [Mozilla 데이터 고지](https://extensionworkshop.com/documentation/publish/add-on-policies/#data-collection-and-transmission-disclosure-and-control)

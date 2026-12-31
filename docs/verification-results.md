@@ -255,6 +255,13 @@ Vaulta 0.1.0 (빌드 1, arm64)의 최적화 후보 복사본을 Developer ID App
 - Firefox 162.0.2의 일회용 프로필에서 공증 빌드 11의 번들 호스트와 실제 탐색 툴바를 연결했다. 확인한 툴바 버튼을 손쉬운 사용 동작으로 눌렀고 Gecko가 두 시험 조건 모두의 뷰를 `POPUP`으로 보고했다. 자동 닫힘 기본값에서는 페어링 승인 대기 중 호스트가 종료되고 승인창이 사라지는 현상이 재현됐다. 일회용 진단 프로필에서만 자동 닫힘을 끄면 팝업을 직접 닫았을 때 대기 중 채우기 취소, 실제 승인창의 거부, 새 요청 승인과 합성 값 채우기가 모두 통과했다. 취소·거부 시 입력란은 비었고 모든 흐름에서 금고 해시는 유지됐다. 기본값의 페어링 승인은 수정 후 재검증이 필요하다.
 - 커밋 `d82d2b8`과 후속 `b978559`의 GitHub Actions 일반 macOS와 UI 작업이 모두 통과했다. 후속 일반 작업은 최적화 앱 번들과 배포 제어 시험 111개를 검사했다. UI 로그에서 라이트·다크·실패 후 복구 XCUI 시험 3개가 모두 통과했다. [후속 CI](https://github.com/jinzer0/vaulta/actions/runs/53018462911) · [일반 macOS 작업](https://github.com/jinzer0/vaulta/actions/runs/53018462911/job/164165422855)
 
+## 공증 빌드 12와 Firefox 기본 설정
+
+- 빌드 11의 승인창은 `makeKeyAndOrderFront`로 키 윈도우를 요청했다. Firefox의 기본 팝업은 페어링 중 닫혀 호스트와 승인창도 사라졌다. 수정본은 클릭한 컨트롤에 키 입력이 필요할 때만 키 윈도우가 되도록 하고 `orderFrontRegardless`로 승인창을 표시한다. 기존 코드에서 키 요청과 표시 정책에 대한 두 단정이 실패했고, 수정 뒤 회귀 시험을 포함한 Swift 시험 57개가 통과했다. [AppKit 패널의 키 입력](https://developer.apple.com/documentation/appkit/nspanel/becomeskeyonlyifneeded) · [포커스 유지 순서 변경](https://developer.apple.com/documentation/appkit/nswindow/orderfrontregardless%28%29)
+- 시험용 수정 앱과 공증 빌드 12를 Firefox 162.0.2의 별도 일회용 프로필에서 시험했다. 자동 닫힘 기본값에서 Gecko가 보고한 실제 툴바 팝업 두 개를 대조했다. 페어링을 승인할 때 연결이 유지됐고, 팝업을 닫으면 대기 중인 채우기와 호스트가 종료됐다. 앱 승인창에서 거부하면 입력란이 비었고 새 요청을 승인하면 선택한 합성 값만 채워졌다. 금고 해시는 그대로였다. 개발용 확장 시험이며 스토어 서명본 설치는 남아 있다. [브라우저 시험](browser-matrix.md#공증-앱의-실제-승인창)
+- 소스 `372f0634ce6d0261182962bae4ebf48e88fadf43`에서 최적화 후보를 한 번 빌드하고 한 번 공증에 제출했다. Apple은 `Accepted` 및 지적 사항 0건을 반환했다. 티켓 첨부, 배포 ZIP 재추출, 서명과 Apple의 arm64 CDHash 대조, Gatekeeper·배포 평가, 변조와 다른 팀 ID의 거부를 확인했다. ZIP SHA-256은 `df9cd531d4d42cfbb287f37ddbf7986c2c440ba7e8afa97967c38daf25595e4c`다.
+- 이 Mac에서 공증 빌드 11→12 실제 교체와 실패 후 11 원복을 표준 경로와 시험 프로세스의 IP 송신 차단 상태에서 모두 통과했다. 인접 합성 금고와 원본이 유지됐다. [업데이트 검증](updates.md#공증-빌드-11에서-12로-업데이트)
+
 ## 공개 전에 남은 일
 
 1. [설계](security-design.md)와 [기술 선택](compatibility.md)의 검증 근거를 검토하고 [배포물별 재배포 조건과 고지](release.md)를 최종 확인한다. 빌드 3의 Apache-2.0 원문과 EFF 고지, macOS 의존성 292행의 고지가 해당 소스와 일치했다. `6d9c3a4`에서 Rolldown·Vite 고지를, `51f676d`에서 Public Suffix List의 플랫폼별 출처와 Go·Rust 표준 라이브러리 고지를 추가했다. 두 브라우저 빌드의 고지와 공증 빌드 4의 고지를 생성 결과와 바이트 단위로 대조했다. [확장의 Public Suffix List 원문](https://github.com/publicsuffix/list/blob/12c041cdee5e0c1f58bbb79e9b5bb8866d556023/public_suffix_list.dat) · [macOS의 Public Suffix List 원문](https://github.com/1Password/passkey-rs/blob/d619c62515ed34a62152393e2d341023726b4433/public-suffix/public_suffix_list.dat)

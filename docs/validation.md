@@ -128,7 +128,7 @@ SSH 시험은 실제 OpenSSH·Git과 시험용 승인 백엔드를 사용한다.
 | 4 | G14 | CLI 생성·잠금·재인증 | [`interactive_terminal`][cli] 실제 가상 터미널에서 암호 표시 차단, Ctrl+C·D와 SIGINT·SIGTERM·SIGHUP 후 터미널 복구, 잠금·재인증 시 이전 요청 거부 | 앱 승인 창과 사용자 입력으로 실제 조작 확인 |
 | 4 | G15 | CLI 데이터 작업 | [`approved_workflow`][cli] 내보내기·병합·가져오기·분석·복원 결과, 실패 시 종료 코드와 빈 출력 확인 | 여러 금고의 실제 충돌·복구 후 항목과 첨부 전수 비교 |
 | 4 | G16 | 허용 필드만 전달 | [`interactive_terminal`][cli] `/bin/cat`에 파이프로 전달한 JSON·템플릿 바이트 대조. [`rejects_unauthorized_template_and_private_key_before_ipc`][args] 권한 밖 요청 거부 | 파이프 뒤 수신 프로그램의 신원은 앱이 확인할 수 없음 |
-| 4 | M09 | CLI 설정·진단 | [`flag_environment_and_config_precedence`][process] 옵션·환경·설정 우선순위. [`diagnostics_are_redacted_and_app_is_required`][process] 실패 출력 점검. [공증 빌드 4](verification-results.md)의 앱 연결 없는 `unlock` 오류 출력에 합성 값이 없었고 통합 로그에는 해당 CLI의 이벤트가 없었다. | 앱 연결 상태에서의 진단, 다른 실패 경로의 시스템 로그와 충돌 보고서 평문 검사 |
+| 4 | M09 | CLI 설정·진단 | [`flag_environment_and_config_precedence`][process] 옵션·환경·설정 우선순위. [`diagnostics_are_redacted_and_app_is_required`][process] 실패 출력 점검. [공증 빌드 4](verification-results.md)의 연결 불가, 승인 거부, 틀린 비밀번호에 대한 오류 출력과 수집된 통합 로그에 합성 비밀번호가 없었다. | 다른 실패 경로의 시스템 로그와 충돌 보고서 평문 검사 |
 
 [release]: ../tests/test_release.py
 [core]: ../crates/vault-core/tests/engine.rs

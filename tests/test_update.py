@@ -1,6 +1,8 @@
 """Disposable bundles only. Never select a signing identity or install a real app."""
+from contextlib import redirect_stderr
 import fcntl
 import importlib.util
+import io
 import os
 from pathlib import Path
 import plistlib
@@ -124,6 +126,24 @@ class UpdateTests(unittest.TestCase):
                 with self.assertRaises(subprocess.CalledProcessError):
                     self.apply()
                 self.assert_preserved()
+
+    def test_interrupted_final_verification_restores_old_app(self):
+        with mock.patch.object(update, "verify", side_effect=[None, None, KeyboardInterrupt]):
+            with self.assertRaises(KeyboardInterrupt):
+                self.apply()
+        self.assert_preserved()
+
+    def test_cleanup_failure_retains_verified_update_and_reports_previous_app(self):
+        diagnostics = io.StringIO()
+        with mock.patch.object(update, "verify") as verify, mock.patch.object(
+                update.shutil, "rmtree", side_effect=PermissionError("cleanup denied")), redirect_stderr(diagnostics):
+            self.apply()
+        self.assertEqual(3, verify.call_count)
+        backup, = self.apps.glob(".vaulta-update-*/Vaulta.app")
+        self.assertEqual(self.original, backup.stat().st_ino)
+        self.assertEqual("9", (backup / "Contents/MacOS/Vaulta").read_text())
+        self.assertEqual("10", (self.old / "Contents/MacOS/Vaulta").read_text())
+        self.assertIn(f"Manual cleanup required at {backup.parent}", diagnostics.getvalue())
 
     def test_failed_rollback_retains_recovery_directory(self):
         swap = update.swap

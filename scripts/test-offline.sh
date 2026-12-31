@@ -57,20 +57,24 @@ swiftc -I apps/macos/Sources/vault_ffiFFI -L target/debug -lvault_ffi \
 # Copy only the encrypted file into a fresh home for each process. Neither an
 # index nor a backup nor previously cached credentials follow the test vault.
 run_stage() (
-    cd "$work/$1"
-    sandbox=(/usr/bin/env -i HOME="$PWD" CFFIXED_USER_HOME="$PWD" TMPDIR="$PWD" PATH=/usr/bin:/bin
+    directory="$work/$1"
+    sandbox=(/usr/bin/env -i HOME="$directory" CFFIXED_USER_HOME="$directory" TMPDIR="$directory" PATH=/usr/bin:/bin
         /usr/bin/sandbox-exec -p '(version 1)(allow default)(deny network*)')
     if [[ "$mode" == --restore-as-nobody ]]; then
+        # The private restore directory is only traversable by the target UID.
+        cd "$work"
         exec /usr/bin/sudo -n -u nobody -- "${sandbox[@]}" /bin/sh -eu -c '
             uid=$(/usr/bin/id -u)
             if [ "$uid" = "$1" ] || [ "$uid" != "$2" ]; then
                 echo "Unexpected effective UID for offline restore." >&2
                 exit 1
             fi
+            cd "$4"
             umask 077
             exec "$3" verify
-        ' sh "$EUID" "$nobody_uid" "$work/offline"
+        ' sh "$EUID" "$nobody_uid" "$work/offline" "$directory"
     fi
+    cd "$directory"
     exec "${sandbox[@]}" "$work/offline" "$1"
 )
 

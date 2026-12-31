@@ -60,7 +60,14 @@ impl Broker {
     fn revision(&self) -> u64 {
         self.revision.load(SeqCst)
     }
-    fn ask(&self, pid: i32, detail: String, ssh: bool, revision: u64) -> u32 {
+    fn ask(
+        &self,
+        pid: i32,
+        detail: String,
+        ssh: bool,
+        session: Option<&Session>,
+        permitted: impl Fn(&Access) -> bool,
+    ) -> u32 {
         // Do not abbreviate approval details or allow line breaks / bidi controls
         // to rewrite the prompt. Only one live, non-replayable decision at a time.
         if detail.len() > 600
@@ -74,7 +81,11 @@ impl Broker {
         let (tx, rx) = mpsc::channel();
         {
             let mut access = self.access.lock().unwrap();
-            if access.pending.is_some() || self.revision() != revision {
+            if access.pending.is_some() || !permitted(&access) {
+                return 0;
+            }
+            let sessions = self.engine.sessions();
+            if session.is_some_and(|session| !sessions.contains(session)) {
                 return 0;
             }
             access.pending = Some(Pending {
@@ -82,7 +93,7 @@ impl Broker {
                 summary: format!("Process {pid}\n{detail}"),
                 ssh,
                 decision: tx,
-                sessions: self.engine.sessions(),
+                sessions,
             });
         }
         let result = rx.recv_timeout(Duration::from_secs(45)).unwrap_or(0);
@@ -90,11 +101,7 @@ impl Broker {
         if access.pending.as_ref().is_some_and(|p| p.id == id) {
             access.pending = None
         }
-        if self.revision() == revision {
-            result
-        } else {
-            0
-        }
+        if permitted(&access) { result } else { 0 }
     }
     fn cancel(&self, disconnect: bool) {
         let mut access = self.access.lock().unwrap();
@@ -132,12 +139,20 @@ impl ssh_agent::Backend for Backend {
     fn entries(&self, vault: &str, generation: u64) -> Vec<Value> {
         self.0.engine.ssh_entries(vault, generation)
     }
-    fn approve(&self, pid: i32, fingerprint: &str, title: &str) -> u32 {
+    fn approve(
+        &self,
+        pid: i32,
+        fingerprint: &str,
+        title: &str,
+        session: &Session,
+        revision: u64,
+    ) -> u32 {
         self.0.ask(
             pid,
             format!("SSH signing • {title} • {fingerprint}"),
             true,
-            self.revision(),
+            Some(session),
+            |_| self.revision() == revision,
         )
     }
     fn deliver(&self, sessions: &[Session], send: impl FnOnce()) {

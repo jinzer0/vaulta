@@ -40,7 +40,7 @@ impl Backend for Fixture {
             "fields":[{"name":"Vaulta.agent","value":"true"},{"name":"Vaulta.certificate","value":self.key["certificate"]}]}),
         ]
     }
-    fn approve(&self, pid: i32, _: &str, _: &str) -> u32 {
+    fn approve(&self, pid: i32, _: &str, _: &str, _: &(String, u64), _: u64) -> u32 {
         assert!(pid > 0);
         if self.decision == Decision::Deny {
             return 0;

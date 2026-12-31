@@ -196,7 +196,7 @@ fn request(
             let id = identities(backend).into_iter().find(|id| id.blob == blob)?;
             let reused = grant.as_ref().is_some_and(|g| g.valid(&id, revision));
             if !reused {
-                match backend.approve(pid, &id.fingerprint, &id.title) {
+                match backend.approve(pid, &id.fingerprint, &id.title, &id.session, revision) {
                     1 => (),
                     2 => *grant = Some(Grant(id.clone(), Instant::now(), revision)),
                     _ => return None,
@@ -306,7 +306,9 @@ mod tests {
                 json!({"id":"entry","kind":"ssh","title":"fixture","password":self.key["privateKey"],"fields":self.fields}),
             ]
         }
-        fn approve(&self, _: i32, _: &str, _: &str) -> u32 {
+        fn approve(&self, _: i32, _: &str, _: &str, session: &(String, u64), revision: u64) -> u32 {
+            assert_eq!(session, &self.sessions()[0]);
+            assert_eq!(revision, self.revision());
             self.approvals.fetch_add(1, SeqCst);
             2
         }

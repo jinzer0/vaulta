@@ -8,7 +8,7 @@ impl Broker {
     pub(super) fn cli(&self, pid: i32, req: &Value, out: &mut Reply) -> Decision {
         let revision = self.revision();
         let op = req["op"].as_str().ok_or("invalid")?;
-        match op {
+        let requested_session = match op {
             "status" => {
                 let _guard = self.access.lock().unwrap();
                 let revision = self.revision();
@@ -26,18 +26,17 @@ impl Broker {
                 out.send(result);
                 return Ok(());
             }
-            "create" | "unlock" => {}
+            "create" | "unlock" => None,
             "lock" | "rotate" | "groups" | "setGroup" | "moveGroup" | "search" | "get"
             | "upsert" | "trash" | "restoreEntry" | "delete" | "otp" | "generate" | "backups"
             | "restore" | "export" | "import" | "merge" | "analyze" | "attachment"
-            | "addAttachment" | "removeAttachment" => {
-                let (vault, generation) = session(req).ok_or("locked")?;
-                if !self.engine.active(&vault, generation) {
-                    return Err("locked");
-                }
-            }
+            | "addAttachment" | "removeAttachment" => Some(
+                session(req)
+                    .filter(|(v, g)| self.engine.active(v, *g))
+                    .ok_or("locked")?,
+            ),
             _ => return Err("denied"),
-        }
+        };
         // Fixed timestamps are reserved for trusted desktop tests.
         if op == "otp" && req.get("unix").is_some() {
             return Err("denied");
@@ -99,12 +98,14 @@ impl Broker {
             }
             detail.push_str(&format!(" • disclose {}", fields.join(", ")));
         }
-        if self.ask(pid, detail, false, revision) != 1 || !out.connected() {
+        let permitted = || self.revision() == revision && out.connected();
+        let decision = self.ask(pid, detail, false, requested_session.as_ref(), |_| {
+            permitted()
+        });
+        if decision != 1 {
             return Err("denied");
         }
-        let mut result = self.engine.execute_if(req.clone(), || {
-            self.revision() == revision && out.connected()
-        });
+        let mut result = self.engine.execute_if(req.clone(), permitted);
         let _guard = self.access.lock().unwrap();
         if self.revision() != revision {
             return Err("denied");
@@ -124,7 +125,7 @@ impl Broker {
             }
             entry.retain(|name, _| fields.contains(&name.as_str()));
         }
-        let bound = session(&result).or_else(|| session(req)).ok_or("locked")?;
+        let bound = session(&result).or(requested_session).ok_or("locked")?;
         self.send(&bound, result, out)
     }
 }

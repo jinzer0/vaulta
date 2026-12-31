@@ -50,8 +50,10 @@ fn expiration_cancels_pending_consent() {
     assert_eq!(handle["ok"], true);
     std::thread::scope(|scope| {
         let response = scope.spawn(|| {
-            app.broker
-                .ask(1, "fixture".into(), false, app.broker.revision())
+            let revision = app.broker.revision();
+            app.broker.ask(1, "fixture".into(), false, None, |_| {
+                app.broker.revision() == revision
+            })
         });
         let start = std::time::Instant::now();
         while app.pending_approval().is_empty() {
@@ -79,6 +81,52 @@ fn revoked_grants_do_not_survive_a_live_session() {
     assert_ne!(revision, backend.revision());
 }
 
+#[test]
+fn stale_ssh_request_cannot_open_an_approval_prompt() {
+    use ssh_agent::Backend as _;
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("fixture.kdbx");
+    let app = VaultService::new();
+    let call = |request: Value| {
+        let reply = serde_json::from_str::<Value>(&app.execute(request.to_string())).unwrap();
+        assert_eq!(reply["ok"], true);
+        reply
+    };
+    let opened = call(json!({"op":"create","path":path,"password":"synthetic"}));
+    let session = (
+        opened["vault"].as_str().unwrap().to_owned(),
+        opened["generation"].as_u64().unwrap(),
+    );
+    let backend = Backend(app.broker.clone());
+    let assert_rejected = |revision| {
+        thread::scope(|scope| {
+            let result =
+                scope.spawn(|| backend.approve(1, "fixture", "Synthetic", &session, revision));
+            let prompted = wait_for("stale approval to return", || {
+                if !app.pending_approval().is_empty() {
+                    Some(true)
+                } else {
+                    result.is_finished().then_some(false)
+                }
+            });
+            if prompted {
+                app.revoke_all();
+            }
+            assert_eq!(result.join().unwrap(), 0);
+            assert!(!prompted);
+        });
+    };
+
+    let revision = backend.revision();
+    app.revoke_all();
+    assert_rejected(revision);
+
+    call(json!({"op":"lockAll"}));
+    let reopened = call(json!({"op":"unlock","path":path,"password":"synthetic"}));
+    assert_ne!(reopened["generation"], opened["generation"]);
+    assert_rejected(backend.revision());
+}
+
 const SSH_TEST_TIMEOUT: Duration = Duration::from_secs(20);
 
 struct PauseFirstSignatureDelivery {
@@ -101,8 +149,16 @@ impl ssh_agent::Backend for PauseFirstSignatureDelivery {
         self.backend.revision()
     }
 
-    fn approve(&self, pid: i32, fingerprint: &str, title: &str) -> u32 {
-        self.backend.approve(pid, fingerprint, title)
+    fn approve(
+        &self,
+        pid: i32,
+        fingerprint: &str,
+        title: &str,
+        session: &Session,
+        revision: u64,
+    ) -> u32 {
+        self.backend
+            .approve(pid, fingerprint, title, session, revision)
     }
 
     fn deliver(&self, sessions: &[Session], send: impl FnOnce()) {

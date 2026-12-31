@@ -252,6 +252,9 @@ impl Engine {
                 return Ok(s.info(id));
             }
             if op == "lock" {
+                if !permitted() {
+                    return Err("locked");
+                }
                 r.slots.remove(id);
                 return Ok(json!({}));
             }

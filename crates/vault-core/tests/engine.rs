@@ -1,5 +1,5 @@
 use serde_json::{Value, json};
-use std::{fs, path::Path};
+use std::{cell::Cell, fs, path::Path};
 use tempfile::tempdir;
 use vault_core::Engine;
 
@@ -217,6 +217,23 @@ fn stale_client_delivery_is_revoked_across_vaults() {
         assert!(e.sessions().is_empty());
         open(&e, &tmp.path().join("b.kdbx"), "unlock");
     }
+}
+
+#[test]
+fn cancelled_lock_request_leaves_the_vault_open() {
+    let tmp = tempdir().unwrap();
+    let e = Engine::new();
+    let handle = open(&e, &tmp.path().join("demo.kdbx"), "create");
+    let request = json!({"op":"lock","vault":handle["vault"],"generation":handle["generation"]});
+    // Permit dispatch, then revoke approval before the lock can remove the session.
+    let permitted = Cell::new(true);
+    assert_eq!(
+        e.execute_if(request.clone(), || permitted.replace(false))["error"],
+        "locked"
+    );
+    ok(call(&e, &handle, json!({"op":"status"})));
+    ok(e.execute(request));
+    assert!(e.sessions().is_empty());
 }
 
 #[test]

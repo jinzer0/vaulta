@@ -76,7 +76,10 @@ impl Broker {
                 pid,
                 format!("Pair browser extension {ext} with the unlocked vault until lock"),
                 false,
-                revision,
+                Some(session),
+                |access| {
+                    self.revision() == revision && access.unpaired == unpaired && out.connected()
+                },
             ) != 1
                 || !out.connected()
             {
@@ -198,7 +201,10 @@ impl Broker {
                 detail.push_str(&format!(" • disclose {}", r["fields"]))
             }
         }
-        if !permitted() || self.ask(pid, detail, false, revision) != 1 || !permitted() {
+        if !permitted()
+            || self.ask(pid, detail, false, Some(&session), |_| permitted()) != 1
+            || !permitted()
+        {
             return Err("denied");
         }
         let result = if passkey {

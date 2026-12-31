@@ -18,8 +18,16 @@ pub trait Backend: Send + Sync + 'static {
     fn entries(&self, vault: &str, generation: u64) -> Vec<Value>;
     /// Changes whenever the app revokes temporary signing grants.
     fn revision(&self) -> u64;
+    /// Ask for approval in the request's original session and revision.
     /// 1 grants once, 2 grants this socket for five minutes. All other values deny.
-    fn approve(&self, pid: i32, fingerprint: &str, title: &str) -> u32;
+    fn approve(
+        &self,
+        pid: i32,
+        fingerprint: &str,
+        title: &str,
+        session: &(String, u64),
+        revision: u64,
+    ) -> u32;
     /// Serialize send with app revocation and session lock. The callback
     /// rechecks revision() under that guard, so revision must be lock-free.
     fn deliver(&self, sessions: &[(String, u64)], send: impl FnOnce());

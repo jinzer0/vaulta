@@ -55,4 +55,6 @@ scripts/test-signed-update.py "/path/to/build-1/Vaulta.app" "/path/to/build-2/Va
 
 공증 빌드 4를 새로 풀어 같은 프로세스 제한으로 대조했다. `stapler validate`는 티켓이 붙은 원본에서 오류 68, 티켓을 제거한 시험 사본에서 오류 65를 반환했다. Gatekeeper는 두 사본을 모두 승인했다. `syspolicy_check distribution`은 티켓을 제거한 사본을 거부했지만 티켓이 손상된 사본과 빌드 3의 티켓으로 바꾼 사본을 승인했다. 이 Mac은 이미 해당 빌드를 평가한 상태였고 시스템 신뢰 서비스는 따로 격리하지 않았다.
 
+`man codesign`에서 `--check-notarization`은 온라인 공증 조회를 요청하는 옵션이다. 명령 프로세스의 네트워크 접근을 차단한 상태에서 첨부 티켓이 정상인 빌드 4, 티켓을 제거한 사본, 손상시킨 사본, 빌드 3의 티켓으로 바꾼 사본에 엄격한 코드 서명과 이 옵션을 적용했다. 이 Mac에서는 네 사본 모두 종료 코드 0이었다. 이 결과는 각각의 첨부 티켓 자체를 검증했다는 근거가 되지 않는다.
+
 Apple은 첨부 티켓으로 Gatekeeper가 오프라인에서도 공증을 확인할 수 있다고 안내한다. [실기기 시험](device-checks.md)에서는 연결을 끈 상태에서 Finder 첫 실행과 `stapler validate`를 포함한 업데이트·원복을 각각 실행하고 판정을 따로 기록한다. 다른 팀이 실제로 서명한 후보, 물리적 디스크 부족과 전원 중단도 별도 시험으로 기록한다. [Apple 공증 안내](https://developer.apple.com/documentation/security/customizing-the-notarization-workflow)

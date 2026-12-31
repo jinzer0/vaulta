@@ -126,8 +126,17 @@ struct ServiceFixture {
             if command == "hold:save" { continue }
             if command == "hold:fill" {
                 FileHandle.standardOutput.write(Data("ready\n".utf8))
-                guard readLine() == "release",
-                      object(service.pendingApproval())["id"] as? String == approvalID else { return false }
+                guard readLine() == "cancel" else { return false }
+                let canceledBy = Date().addingTimeInterval(6)
+                approval = service.pendingApproval()
+                while object(approval)["id"] as? String == approvalID && Date() < canceledBy {
+                    Thread.sleep(forTimeInterval: 0.01)
+                    approval = service.pendingApproval()
+                }
+                guard approval.isEmpty else { return false }
+                service.resolveApproval(id: approvalID, decision: 1)
+                guard service.pendingApproval().isEmpty else { return false }
+                continue
             }
             if command == "lock" || command == "relock:fill" {
                 guard lock(), command != "relock:fill" || reopenVault() else { return false }

@@ -1,6 +1,7 @@
 import { chromium, expect, test, type CDPSession } from '@playwright/test'
 import { cpSync, readFileSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
+import { installNativeFixture, type NativeFixture } from './native-fixture'
 
 test.beforeEach(({ browserName }) => {
   test.skip(browserName !== 'chromium', 'Chromium MV3 extension action API')
@@ -50,8 +51,11 @@ test('registered shortcut action grants activeTab and popup keyboard selection f
     await page.goto('https://shop.test/login')
     const command = await worker.evaluate(async () => {
       const api = Reflect.get(globalThis, 'chrome')
+      const env = globalThis as typeof globalThis & {
+        nativeFixture: NativeFixture<Record<string, unknown> & { op: string }>
+      }
       await api.storage.session.set({ token: 'synthetic' })
-      api.runtime.sendNativeMessage = async (_: string, request: Record<string, string>) => {
+      const reply: typeof env.nativeFixture.reply = (_, request) => {
         if (request.token !== 'synthetic') return { ok: false }
         if (request.op === 'status') return { ok: true, paired: true, locked: false }
         if (request.url !== 'https://shop.test') return { ok: false }
@@ -67,12 +71,14 @@ test('registered shortcut action grants activeTab and popup keyboard selection f
         const username = request.id === '2' ? 'second' : 'first'
         return { ok: true, fields: { username, password: 'sample-' + username } }
       }
+      env.nativeFixture = { reply }
       return {
         commands: await api.commands.getAll(),
         suggested: api.runtime.getManifest().commands._execute_action.suggested_key.default,
         hosts: api.runtime.getManifest().host_permissions,
       }
     })
+    await worker.evaluate(installNativeFixture, undefined)
     expect(command.hosts).toBeUndefined()
     expect(command.suggested).toBe('Alt+Shift+L')
     expect(command.commands).toContainEqual(

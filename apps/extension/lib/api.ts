@@ -1,4 +1,6 @@
 import type { Site, Target } from './policy'
+export const requestPort = 'vaulta-popup-request'
+
 export type Entry = {
   id: string
   title: string
@@ -37,9 +39,16 @@ export type Request = {
   mapping?: Record<string, string>
   submit?: boolean
 }
+
+export function oneShotRequest(op: Request['op']) {
+  // Inline selection and Basic authentication deliberately continue in the page.
+  return ['status', 'unpair', 'inline', 'basic', 'cancelBasic'].includes(op)
+}
+
 export type View = {
   nonce?: string
   editVersion?: string
+  actionCompleted?: boolean
   target?: Target
   origin?: string
   paired: boolean

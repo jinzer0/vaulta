@@ -11,36 +11,45 @@ export function cancelBasic() {
 // Register only for a short, user-initiated window and consume the first challenge.
 export async function nextBasic(
   target: Target,
-  obtain: (url: string) => Promise<{ username: string; password: string }>,
+  obtain: (url: string, signal: AbortSignal) => Promise<{ username: string; password: string }>,
 ) {
   if (!(await browser.permissions.contains(basicPermissions))) throw Error()
   cancelBasic()
   const url = new URL(target.url!)
   const event = browser.webRequest.onAuthRequired
+  const errors = browser.webRequest.onErrorOccurred
   const until = Date.now() + 25000
-  let cancelled = false
-  let consumed = false
+  const lifetime = new AbortController()
+  let requestID: string | undefined
   const cleanup = () => {
-    cancelled = true
+    lifetime.abort()
     clearTimeout(timer)
     event.removeListener(listener)
+    errors.removeListener(onError)
     browser.tabs.onUpdated.removeListener(onUpdate)
+    browser.tabs.onRemoved.removeListener(onRemove)
     if (stop === cleanup) stop = undefined
   }
   const onUpdate = (id: number, change: { url?: string }) => {
     if (id === target.id && change.url && new URL(change.url).origin !== url.origin) cleanup()
   }
+  const onRemove = (id: number) => {
+    if (id === target.id) cleanup()
+  }
+  const onError = (details: { requestId: string }) => {
+    if (details.requestId === requestID) cleanup()
+  }
   const listener: Parameters<typeof event.addListener>[0] = (details, respond) => {
     if (!respond) return undefined
-    if (cancelled || consumed || !matchesChallenge(target, details)) {
+    if (lifetime.signal.aborted || requestID !== undefined || !matchesChallenge(target, details)) {
       respond({})
       return undefined
     }
-    consumed = true
-    void obtain(details.url)
+    requestID = details.requestId
+    void obtain(details.url, lifetime.signal)
       .then(
         (credentials) => {
-          if (cancelled || Date.now() >= until) return respond({ cancel: true })
+          if (lifetime.signal.aborted || Date.now() >= until) return respond({ cancel: true })
           respond({ authCredentials: credentials })
         },
         () => respond({ cancel: true }),
@@ -50,10 +59,11 @@ export async function nextBasic(
   }
   const timer = setTimeout(cleanup, 25000)
   stop = cleanup
-  event.addListener(
-    listener,
-    { urls: ['https://' + url.hostname + '/*'], types: ['main_frame'], tabId: target.id },
-    ['asyncBlocking'],
-  )
+  const filter = {
+    urls: ['https://' + url.hostname + '/*'], types: ['main_frame' as const], tabId: target.id,
+  }
+  event.addListener(listener, filter, ['asyncBlocking'])
+  errors.addListener(onError, filter)
   browser.tabs.onUpdated.addListener(onUpdate)
+  browser.tabs.onRemoved.addListener(onRemove)
 }

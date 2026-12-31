@@ -1,13 +1,29 @@
 import { useEffect, useState, useRef } from 'react'
 import { createRoot } from 'react-dom/client'
 import { browser } from 'wxt/browser'
-import type { Request, View, Entry } from '../../lib/api'
+import { oneShotRequest, requestPort, type Request, type View, type Entry } from '../../lib/api'
 import { basicPermissions } from '../../lib/basic'
 import { permitted, type Rule } from '../../lib/policy'
 import './popup.css'
 
 async function send(req: Request): Promise<View> {
-  return browser.runtime.sendMessage(req)
+  if (oneShotRequest(req.op)) return browser.runtime.sendMessage(req)
+  const port = browser.runtime.connect({ name: requestPort })
+  const disconnect = () => port.disconnect()
+  window.addEventListener('pagehide', disconnect, { once: true })
+  try {
+    return await new Promise<View>((resolve, reject) => {
+      port.onMessage.addListener(resolve)
+      port.onDisconnect.addListener(() => {
+        void browser.runtime.lastError
+        reject(Error('Connector disconnected'))
+      })
+      port.postMessage(req)
+    })
+  } finally {
+    window.removeEventListener('pagehide', disconnect)
+    disconnect()
+  }
 }
 function Mapping({ entry, fill }: { entry: Entry; fill: (mapping: Record<string, string>) => void }) {
   const [mapping, setMapping] = useState<Record<string, string>>({})
@@ -111,10 +127,10 @@ function Popup() {
       setConfirm({ id: req.id, username: req.username, nonce: result.nonce })
     } else setUsername(result.candidate ?? '')
     setBusy(false)
-    if (!result.error && req.op === 'basic')
+    if (result.actionCompleted && req.op === 'basic')
       setNotice('Ready for one Basic Auth challenge in this tab. Retry within 25 seconds.')
-    if (!result.error && req.op.startsWith('passkey')) setNotice('Passkey request completed.')
-    if (!result.error && ['login', 'otp', 'generate', 'custom', 'save'].includes(req.op))
+    if (result.actionCompleted && req.op.startsWith('passkey')) setNotice('Passkey request completed.')
+    if (result.actionCompleted && ['login', 'otp', 'generate', 'custom', 'save'].includes(req.op))
       setNotice(
         req.op === 'save'
           ? 'Saved in Vaulta.'

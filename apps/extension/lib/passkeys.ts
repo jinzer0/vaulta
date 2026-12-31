@@ -9,6 +9,7 @@ type Command = {
   nonce: string
   phase: 'begin' | 'check' | 'finish' | 'cancel'
   credential?: Json
+  deadline?: number
 }
 type Reply = { ok: boolean; credential?: unknown }
 
@@ -170,7 +171,8 @@ export async function passkeyFrame(cmd: Command): Promise<string | null> {
   if (cmd.phase !== 'begin') {
     if (!pending || pending.nonce !== cmd.nonce || pending.op !== cmd.op) return null
     if (cmd.phase === 'check') return valid() ? 'ready' : null
-    const send = cmd.phase === 'finish' && valid() && !!cmd.credential
+    const send = cmd.phase === 'finish' && cmd.deadline !== undefined &&
+      Date.now() < cmd.deadline && valid() && !!cmd.credential
     pending.finish(send ? cmd.credential : undefined)
     return send ? 'sent' : null
   }
@@ -212,12 +214,12 @@ export async function runPasskey(
   op: Action,
   target: Target,
   verify: () => Promise<void>,
-  native: (op: Action, data: object) => Promise<Reply>,
+  native: (op: Action, data: object, deadline: AbortSignal) => Promise<Reply>,
 ) {
   const url = approvedTab(target, target)
   const nonce = crypto.randomUUID()
-  async function inject(phase: Command['phase'], credential?: Json) {
-    const command: Command = { op, url: url.href, nonce, phase, ...(credential ? { credential } : {}) }
+  async function inject(phase: Command['phase'], credential?: Json, deadline?: number) {
+    const command: Command = { op, url: url.href, nonce, phase, credential, deadline }
     const frames = await browser.scripting.executeScript({
       target: { tabId: target.id!, frameIds: [0] },
       world: 'ISOLATED',
@@ -236,12 +238,13 @@ export async function runPasskey(
     await verify()
     requireSafe((await inject('check')) === 'ready')
     await verify()
-    requireSafe(Date.now() < deadline)
-    const reply = await native(op, { origin: url.origin, options })
+    const remaining = deadline - Date.now()
+    requireSafe(remaining > 0)
+    const reply = await native(op, { origin: url.origin, options }, AbortSignal.timeout(remaining))
     requireSafe(reply.ok === true)
     const credential = publicCredential(op, url, options, reply.credential)
     await verify()
-    requireSafe(Date.now() < deadline && (await inject('finish', credential)) === 'sent')
+    requireSafe(Date.now() < deadline && (await inject('finish', credential, deadline)) === 'sent')
   } catch {
     await inject('cancel').catch(() => null)
     throw Error('Passkey request stopped')

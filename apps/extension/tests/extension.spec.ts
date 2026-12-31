@@ -1,6 +1,11 @@
 import { test, expect, chromium } from '@playwright/test'
 import { cpSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
+import type { Request } from '../lib/api'
+import { installNativeFixture, type NativeFixture } from './native-fixture'
+
+type PopupPortTrace = { name: string; requests: Request[]; disconnected: boolean }
+type PortTestNative = Required<NativeFixture<{ op: string; token?: string; lifetime?: boolean }>>
 
 function prepareExtension(extension: string) {
   cpSync(resolve('.output/chrome-mv3'), extension, { recursive: true })
@@ -21,6 +26,171 @@ test.afterEach(({}, testInfo) => {
   rmSync(testInfo.outputPath('profile'), { recursive: true, force: true })
 })
 
+test('closing the popup cancels one pending native fill on its request port', async ({
+  browserName,
+}, testInfo) => {
+  test.skip(browserName !== 'chromium', 'Chromium MV3 service worker only')
+  const context = await prepareExtension(testInfo.outputPath('extension'))()
+  try {
+    const worker = context.serviceWorkers()[0] ?? (await context.waitForEvent('serviceworker'))
+    await worker.evaluate(() => {
+      type PopupPort = {
+        name: string
+        onMessage: { addListener: (listener: (request: Request) => void) => void }
+        onDisconnect: { addListener: (listener: () => void) => void }
+      }
+      const env = globalThis as typeof globalThis & {
+        chrome: {
+          runtime: {
+            onConnect: { addListener: (listener: (port: PopupPort) => void) => void }
+            onMessage: { addListener: (listener: (request: Request) => void) => void }
+          }
+        }
+        nativeFixture: PortTestNative
+        popupPorts: PopupPortTrace[]
+        popupOneShots: Request['op'][]
+        releaseFill: () => void
+      }
+      env.popupPorts = []
+      env.popupOneShots = []
+      env.chrome.runtime.onConnect.addListener((port) => {
+        const trace: PopupPortTrace = { name: port.name, requests: [], disconnected: false }
+        env.popupPorts.push(trace)
+        port.onMessage.addListener((request) => trace.requests.push(request))
+        port.onDisconnect.addListener(() => {
+          trace.disconnected = true
+        })
+      })
+      env.chrome.runtime.onMessage.addListener((request) => {
+        env.popupOneShots.push(request.op)
+      })
+      const fill = Promise.withResolvers<void>()
+      env.releaseFill = fill.resolve
+      env.nativeFixture = {
+        oneShots: [],
+        ports: [],
+        async reply(host, request) {
+          if (host !== 'local.vaulta.connector') throw Error('Unexpected native host')
+          if (request.op === 'pair') return { ok: true, token: 'port-fixture' }
+          if (request.token !== 'port-fixture') return { ok: false }
+          if (request.op === 'unpair') return { ok: true }
+          if (request.op === 'status') return { ok: true, paired: true, locked: false }
+          if (request.op === 'search')
+            return {
+              ok: true,
+              entries: [{ id: 'port-entry', title: 'Port account', username: 'sample' }],
+            }
+          if (request.op === 'fill') {
+            await fill.promise
+            return { ok: true, fields: { username: 'sample', password: 'sample-password' } }
+          }
+          throw Error('Unexpected native operation')
+        },
+      }
+    })
+    await worker.evaluate(installNativeFixture, undefined)
+    const popup = context.pages()[0]!
+    const page = await context.newPage()
+    await page.route('https://shop.test/**', (route) =>
+      route.fulfill({
+        contentType: 'text/html',
+        body: '<form><input name=username><input type=password></form>',
+      }),
+    )
+    await page.goto('https://shop.test/port-fixture')
+    const popupUrl = new URL('popup.html', worker.url()).href
+    await popup.goto(popupUrl)
+    const popupPorts = (): Promise<PopupPortTrace[]> =>
+      worker.evaluate(() => Reflect.get(globalThis, 'popupPorts'))
+    const popupOneShots = (): Promise<Request['op'][]> =>
+      worker.evaluate(() => Reflect.get(globalThis, 'popupOneShots'))
+    const nativePorts = (): Promise<PortTestNative['ports']> =>
+      worker.evaluate(() => Reflect.get(globalThis, 'nativeFixture').ports)
+    const click = async (name: string) => {
+      const button = popup.getByRole('button', { name, exact: true })
+      await expect(button).toBeEnabled()
+      await button.evaluate((element) => (element as HTMLButtonElement).click())
+    }
+    await expect(popup.getByRole('button', { name: 'Pair with Mac app' })).toBeEnabled()
+    await expect.poll(popupPorts).toContainEqual({
+      name: 'vaulta-popup-request',
+      requests: [expect.objectContaining({ op: 'read' })],
+      disconnected: true,
+    })
+    await click('Pair with Mac app')
+    await expect(popup.getByText('Port account', { exact: true })).toBeVisible()
+    await expect.poll(nativePorts).toContainEqual({
+      host: 'local.vaulta.connector',
+      requests: [{ op: 'pair', lifetime: true }],
+      disconnected: true,
+    })
+    await expect.poll(nativePorts).toContainEqual({
+      host: 'local.vaulta.connector',
+      requests: [{ op: 'search', token: 'port-fixture', url: 'https://shop.test', lifetime: true }],
+      disconnected: true,
+    })
+    await expect.poll(popupOneShots).toContain('status')
+    await click('Fill login')
+    const loginPort = {
+      name: 'vaulta-popup-request',
+      requests: [{
+        op: 'login', id: 'port-entry', submit: false,
+        target: {
+          id: expect.any(Number), active: true, url: 'https://shop.test/port-fixture',
+          incognito: false, windowId: expect.any(Number),
+        },
+      }],
+    }
+    await expect.poll(popupPorts).toContainEqual({ ...loginPort, disconnected: false })
+    const fill = {
+      host: 'local.vaulta.connector',
+      requests: [{
+        op: 'fill', token: 'port-fixture', url: 'https://shop.test',
+        id: 'port-entry', fields: ['username', 'password'], lifetime: true,
+      }],
+    }
+    await expect.poll(nativePorts).toContainEqual({ ...fill, disconnected: false })
+
+    await popup.close()
+    await expect.poll(popupPorts).toContainEqual({ ...loginPort, disconnected: true })
+    await expect.poll(nativePorts).toContainEqual({ ...fill, disconnected: true })
+    await worker.evaluate(() => Reflect.get(globalThis, 'releaseFill')())
+
+    const reopened = await context.newPage()
+    await page.bringToFront()
+    await reopened.goto(popupUrl)
+    await expect(reopened.getByRole('button', { name: 'Fill login' })).toBeEnabled()
+    const fillSetting = reopened.getByLabel('Fill credentials', { exact: true })
+    await fillSetting.evaluate((element) => (element as HTMLInputElement).click())
+    await expect(fillSetting).not.toBeChecked()
+    await expect(reopened.getByRole('button', { name: 'Fill login' })).toHaveCount(0)
+    await expect(page.locator('[name=username]')).toHaveValue('')
+    await expect(page.locator('[type=password]')).toHaveValue('')
+    const disconnect = reopened.getByRole('button', { name: 'Disconnect', exact: true })
+    await disconnect.evaluate((element) => (element as HTMLButtonElement).click())
+    await expect(reopened.getByRole('button', { name: 'Pair with Mac app' })).toBeEnabled()
+    const popupMessages = await popupOneShots()
+    expect(popupMessages).toEqual(expect.arrayContaining(['status', 'unpair']))
+    expect(popupMessages.every((op) => ['status', 'unpair'].includes(op))).toBe(true)
+    await expect.poll(popupPorts).toContainEqual({
+      name: 'vaulta-popup-request',
+      requests: [expect.objectContaining({ op: 'site' })],
+      disconnected: true,
+    })
+    const nativeMessages: PortTestNative['oneShots'] =
+      await worker.evaluate(() => Reflect.get(globalThis, 'nativeFixture').oneShots)
+    expect(nativeMessages).toContainEqual({
+      host: 'local.vaulta.connector',
+      request: { op: 'unpair', token: 'port-fixture' },
+    })
+    expect(nativeMessages.every(({ host, request }) =>
+      host === 'local.vaulta.connector' && ['status', 'unpair'].includes(request.op),
+    )).toBe(true)
+  } finally {
+    await context.close()
+  }
+})
+
 test('built Chromium popup → worker → isolated page with synthetic native transport', async ({
   browserName,
 }, testInfo) => {
@@ -32,14 +202,14 @@ test('built Chromium popup → worker → isolated page with synthetic native tr
     expect(new URL(worker.url()).host).toBe('nogghgfkkepcmjpkgckkhjnofnnknmpg')
     await worker.evaluate(() => {
       const env = globalThis as typeof globalThis & {
-        chrome: { runtime: { sendNativeMessage: unknown } }
+        nativeFixture: NativeFixture<Record<string, unknown> & { op: string }>
         saved?: boolean
         staleChecked?: boolean
         locked?: boolean
         interrupt?: 'disconnect' | 'lock' | 'hold'
         release?: () => void
       }
-      env.chrome.runtime.sendNativeMessage = async (host: string, message: Record<string, string>) => {
+      const reply: typeof env.nativeFixture.reply = async (host, message) => {
         if (host !== 'local.vaulta.connector') throw Error()
         if (message.op === 'pair') return { ok: true, token: 'ephemeral' }
         if (message.token !== 'ephemeral') return { ok: false }
@@ -77,7 +247,9 @@ test('built Chromium popup → worker → isolated page with synthetic native tr
         }
         throw Error()
       }
+      env.nativeFixture = { reply }
     })
+    await worker.evaluate(installNativeFixture, undefined)
     const popup = context.pages()[0]!
     const page = await context.newPage()
     await page.route('**/*', (r) =>
@@ -224,11 +396,11 @@ test('Chromium restart retains site controls but clears pairing, history and POS
       const worker = context.serviceWorkers()[0] ?? (await context.waitForEvent('serviceworker'))
       await worker.evaluate(() => {
         const env = globalThis as typeof globalThis & {
-          chrome: { runtime: { sendNativeMessage: unknown } }
+          nativeFixture: NativeFixture
           searches: number
         }
         env.searches = 0
-        env.chrome.runtime.sendNativeMessage = async (_: string, { op }: { op: string }) => {
+        const reply: typeof env.nativeFixture.reply = (_, { op }) => {
           if (op === 'pair') return { ok: true, token: 'synthetic' }
           if (op === 'status') return { ok: true, paired: true, locked: false }
           if (op === 'search') {
@@ -238,7 +410,9 @@ test('Chromium restart retains site controls but clears pairing, history and POS
           if (op === 'fill') return { ok: true, fields: { username: 'fixture', password: 'sample' } }
           return { ok: false }
         }
+        env.nativeFixture = { reply }
       })
+      await worker.evaluate(installNativeFixture, undefined)
       const popup = context.pages()[0]!
       const page = await context.newPage()
       await page.route('**/*', (route) =>

@@ -226,6 +226,11 @@ Vaulta 0.1.0 (빌드 1, arm64)의 최적화 후보 복사본을 Developer ID App
 - Swift 시험 56개가 통과했다. 첨부 회귀 시험에서는 승인 취소, 금고 잠금, 상세·편집 변경과 저장 중 상세가 바뀌었을 때 평문 파일이 생성되지 않는 동작을 확인했다. 이 Mac의 최적화 개발 후보에서 파일명이 보이는 실제 AppKit 저장창을 열고 합성 금고의 CLI 잠금 요청을 승인했다. 잠금 상태로 전환되면서 저장창이 닫혔고 내보낼 파일은 생성되지 않았다. 금고의 해시도 유지됐다. 새 공증 후보에서 재시험한다.
 - macOS에서 CLI 표준 출력을 `/dev/null`로 보내면 `poll`이 쓰기 준비 상태를 반환하지 않아 잠금 후에도 종료 코드 7이 발생했다. `select`로 출력을 기다리도록 수정했다. CLI 회귀 시험과 잠금 중 스트리밍 중단 시험이 통과했다. 앱 번들에 반영한 뒤 같은 리디렉션으로 잠금 성공, 저장창 닫힘 및 금고 파일 보존을 다시 확인했다.
 
+## 브라우저 승인 취소 회귀 시험
+
+- 합성 금고의 저장 승인을 보류한 상태에서 네이티브 호스트 프로세스의 표준 입력을 닫았다. 호스트가 응답 없이 종료됐고 대기 승인이 해제됐다. 기존 승인 ID를 다시 누른 뒤에도 금고 파일이 그대로였으며 이어진 새 요청은 정상 승인됐다. Rust 워크스페이스 시험 123개가 통과했다. [네이티브 호스트 시험](../crates/native-host/tests/browser.rs)
+- 확장 단위 시험 21개에서 같은 탭 새로고침과 Basic Auth 요청 중단을 시험했다. Firefox의 패스키 프레임 시험 4개가 통과했고 Chromium 전용 기능 정책 시험 1개를 건너뛰었다. 시험용 Chromium 시작 오류로 이 Mac의 전체 Playwright 재실행은 남아 있다. [확장 시험](../apps/extension/tests)
+
 ## 공개 전에 남은 일
 
 1. [설계](security-design.md)와 [기술 선택](compatibility.md)의 검증 근거를 검토하고 [배포물별 재배포 조건과 고지](release.md)를 최종 확인한다. 빌드 3의 Apache-2.0 원문과 EFF 고지, macOS 의존성 292행의 고지가 해당 소스와 일치했다. `6d9c3a4`에서 Rolldown·Vite 고지를, `51f676d`에서 Public Suffix List의 플랫폼별 출처와 Go·Rust 표준 라이브러리 고지를 추가했다. 두 브라우저 빌드의 고지와 공증 빌드 4의 고지를 생성 결과와 바이트 단위로 대조했다. [확장의 Public Suffix List 원문](https://github.com/publicsuffix/list/blob/12c041cdee5e0c1f58bbb79e9b5bb8866d556023/public_suffix_list.dat) · [macOS의 Public Suffix List 원문](https://github.com/1Password/passkey-rs/blob/d619c62515ed34a62152393e2d341023726b4433/public-suffix/public_suffix_list.dat)

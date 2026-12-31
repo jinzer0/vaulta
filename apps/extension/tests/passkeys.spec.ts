@@ -3,7 +3,7 @@ import { resolve } from 'node:path'
 import { passkeyFrame } from '../lib/passkeys'
 const url = 'https://shop.test/login'
 const begin = { phase: 'begin', nonce: 'synthetic', op: 'passkeyCreate', url } as const
-const finish = { ...begin, phase: 'finish', credential: { type: 'public-key' } } as const
+const finish = { ...begin, phase: 'finish', credential: { type: 'public-key' }, deadline: Number.MAX_SAFE_INTEGER } as const
 test.beforeEach(async ({ page }) => {
   await page.route('**/*', (route) => route.fulfill({ path: resolve('tests/passkeys-rp.html') }))
   await page.goto(url)
@@ -31,6 +31,12 @@ test('passkeys reject subframes and same-URL replacement', async ({ page }) => {
   await page.reload()
   expect(await page.evaluate(passkeyFrame, finish)).toBeNull()
   await expect(page.locator('output')).toHaveText('Waiting')
+})
+test('passkeys reject a finish delivered after the ceremony deadline', async ({ page }) => {
+  expect(await page.evaluate(passkeyFrame, begin)).toBeTruthy()
+  expect(await page.evaluate(passkeyFrame, { ...finish, deadline: 1 })).toBeNull()
+  await expect(page.locator('output')).toHaveText('Denied')
+  expect(await page.evaluate(passkeyFrame, finish)).toBeNull()
 })
 test('passkeys deny cancellation, route changes and insecure contexts', async ({ page }) => {
   expect(await page.evaluate(passkeyFrame, begin)).toBeTruthy()

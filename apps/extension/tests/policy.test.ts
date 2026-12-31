@@ -1,9 +1,10 @@
 import test, { before, beforeEach, describe } from 'node:test'
 import assert from 'node:assert/strict'
 import { defineBackground } from 'wxt/utils/define-background'
-import type { Request, View } from '../lib/api'
+import { oneShotRequest, requestPort, type Request, type View } from '../lib/api'
 import type { FormRequest } from '../lib/forms'
 import { permitted, otpDeadline, approvedTab } from '../lib/policy'
+import { installNativeFixture, type NativeFixture } from './native-fixture'
 
 const tab = { id: 7, url: 'https://shop.test/login', incognito: false, active: true }
 test('approval is for one active HTTPS tab and route', () => {
@@ -99,6 +100,18 @@ test('regular site preferences persist across windows and private opt-ins stay i
   assert.throws(() => approvedTab(b, a))
 })
 
+function browserEvent<Args extends unknown[]>() {
+  const listeners = new Set<(...args: Args) => void>()
+  return {
+    addListener: (listener: (...args: Args) => void) => listeners.add(listener),
+    removeListener: (listener: (...args: Args) => void) => listeners.delete(listener),
+    dispatch(...args: Args) {
+      for (const listener of listeners) listener(...args)
+      return listeners.size
+    },
+  }
+}
+
 describe('M1 D05, D11 and D16 background regressions', () => {
   const loginTab = { ...tab, windowId: 1 }
   const privateTab = { ...loginTab, id: 8, windowId: 2, incognito: true }
@@ -110,6 +123,7 @@ describe('M1 D05, D11 and D16 background regressions', () => {
   ]
   const session = new Map<string, unknown>()
   const nativeOps: string[] = []
+  let searchGate: { started: () => void; reply: Promise<unknown> } | undefined
   const formModes: FormRequest['mode'][] = []
   const extensionId = 'synthetic-extension'
   const getURL = (path: string) => `chrome-extension://${extensionId}${path}`
@@ -119,8 +133,40 @@ describe('M1 D05, D11 and D16 background regressions', () => {
     respond: (view: View) => void,
   ) => boolean
   let onMessage: Listener | undefined
+  const popupSender = { id: extensionId, url: getURL('/popup.html') }
+  type PopupPort = {
+    name: string
+    sender: typeof popupSender
+    onMessage: ReturnType<typeof browserEvent<[Request]>>
+    onDisconnect: ReturnType<typeof browserEvent<[]>>
+    postMessage: (view: View) => void
+    disconnect: () => void
+  }
+  const nativeFixture: Required<NativeFixture<{ op: string; id?: string }>> = {
+    ports: [],
+    oneShots: [],
+    reply: (_host, req) => {
+      nativeOps.push(req.op)
+      if (req.op === 'status') return { ok: true, paired: true, locked: false }
+      if (req.op === 'search') {
+        searchGate?.started()
+        return searchGate?.reply ?? { ok: true, entries }
+      }
+      if (req.op === 'fill') return { ok: true, fields: { username: req.id } }
+      if (req.op === 'save') return { ok: true, id: 'saved', editVersion: 'fixture-version' }
+      if (req.op === 'passkeyCreate') return { ok: false }
+      throw Error(`Unexpected native operation: ${req.op}`)
+    },
+  }
+  const nativeRuntime = { sendNativeMessage: undefined, connectNative: undefined }
+  installNativeFixture({ chrome: { runtime: nativeRuntime }, nativeFixture })
   const browser = {
-    tabs: { query: async () => [activeTab] },
+    tabs: {
+      query: async () => [activeTab],
+      onUpdated: browserEvent<[number, { status?: string; url?: string }]>(),
+      onRemoved: browserEvent<[number]>(),
+      onActivated: browserEvent<[{ tabId: number; windowId: number }]>(),
+    },
     storage: {
       local: { get: async () => ({}) },
       session: {
@@ -137,21 +183,14 @@ describe('M1 D05, D11 and D16 background regressions', () => {
     runtime: {
       id: extensionId,
       getURL,
+      ...nativeRuntime,
+      onConnect: browserEvent<[PopupPort]>(),
       onMessage: {
         addListener: (listener: Listener) => {
           onMessage = listener
         },
       },
       onInstalled: { addListener: () => {} },
-      sendNativeMessage: async (_host: string, req: { op: string; id?: string }) => {
-        nativeOps.push(req.op)
-        if (req.op === 'status') return { ok: true, paired: true, locked: false }
-        if (req.op === 'search') return { ok: true, entries }
-        if (req.op === 'fill') return { ok: true, fields: { username: req.id } }
-        if (req.op === 'save') return { ok: true, id: 'saved', editVersion: 'fixture-version' }
-        if (req.op === 'passkeyCreate') return { ok: false }
-        throw Error(`Unexpected native operation: ${req.op}`)
-      },
     },
     scripting: {
       executeScript: async ({ args: [req] }: {
@@ -179,7 +218,10 @@ describe('M1 D05, D11 and D16 background regressions', () => {
         return [{ frameId: 0, result: plan }]
       },
     },
-    windows: { onRemoved: { addListener: () => {} } },
+    windows: {
+      onRemoved: { addListener: () => {} },
+      onFocusChanged: browserEvent<[number]>(),
+    },
     contextMenus: { onClicked: { addListener: () => {} } },
   }
 
@@ -196,12 +238,31 @@ describe('M1 D05, D11 and D16 background regressions', () => {
   })
 
   function send(request: Request) {
+    if (!oneShotRequest(request.op)) {
+      const { response, port } = openPopup(request)
+      return response.finally(port.disconnect)
+    }
     const receive = onMessage
     assert.ok(receive)
     return new Promise<View>((resolve) => {
-      const sender = { id: extensionId, url: getURL('/popup.html') }
-      assert.equal(receive(request, sender, resolve), true)
+      assert.equal(receive(request, popupSender, resolve), true)
     })
+  }
+
+  function openPopup(request: Request) {
+    const response = Promise.withResolvers<View>()
+    const onDisconnect = browserEvent<[]>()
+    const port: PopupPort = {
+      name: requestPort,
+      sender: popupSender,
+      onMessage: browserEvent<[Request]>(),
+      onDisconnect,
+      postMessage: response.resolve,
+      disconnect: () => onDisconnect.dispatch(),
+    }
+    assert.equal(browser.runtime.onConnect.dispatch(port), 1)
+    assert.equal(port.onMessage.dispatch(request), 1)
+    return { response: response.promise, port }
   }
 
   async function optInPrivateWindow(site: Request['site'] = {}) {
@@ -216,7 +277,48 @@ describe('M1 D05, D11 and D16 background regressions', () => {
     session.clear()
     session.set('token', 'synthetic')
     nativeOps.length = 0
+    nativeFixture.ports.length = 0
+    nativeFixture.oneShots.length = 0
     formModes.length = 0
+  })
+
+  test('returns a View on the popup port and uses a native port for its search', async () => {
+    const view = await send({ op: 'read' })
+
+    assert.equal(view.paired, true)
+    assert.equal(view.ready, true)
+    assert.deepEqual(view.entries, entries)
+    assert.deepEqual(nativeFixture.ports, [{
+      host: 'local.vaulta.connector',
+      requests: [{ op: 'search', token: 'synthetic', url: 'https://shop.test', lifetime: true }],
+      disconnected: true,
+    }])
+    assert.ok(nativeFixture.oneShots.length > 0)
+    for (const message of nativeFixture.oneShots) {
+      assert.deepEqual(message, {
+        host: 'local.vaulta.connector',
+        request: { op: 'status', token: 'synthetic' },
+      })
+    }
+  })
+
+  test('reloading the same tab cancels its pending native search', { timeout: 4000 }, async () => {
+    const requested = Promise.withResolvers<void>()
+    const reply = Promise.withResolvers<unknown>()
+    searchGate = { started: requested.resolve, reply: reply.promise }
+    try {
+      const view = send({ op: 'read', target: loginTab })
+      await requested.promise
+      assert.equal(nativeFixture.ports[0]?.disconnected, false)
+      browser.tabs.onUpdated.dispatch(loginTab.id, { status: 'loading' })
+      assert.deepEqual(await view, {
+        paired: false, ready: false, error: 'Request stopped. Check the app, visible fields and active tab.',
+      })
+      assert.equal(nativeFixture.ports[0]?.disconnected, true)
+    } finally {
+      reply.resolve({ ok: true, entries })
+      searchGate = undefined
+    }
   })
 
   test('D05 keeps the same-tab same-origin selection at 119999 ms and clears it at 120000 ms', async ({ mock }) => {

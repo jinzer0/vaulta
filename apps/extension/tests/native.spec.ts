@@ -26,17 +26,22 @@ test('native messaging handshake', async ({ browserName }, testInfo) => {
     host,
     `#!${process.execPath}
 const chunks=[]
+let received=false
 process.stdin.on('data',chunk=>{
+  if(received)return
   chunks.push(chunk)
   const b=Buffer.concat(chunks)
-  if(b.length<4||b.length<4+b.readUInt32LE(0))return
-  const r=JSON.parse(b.subarray(4))
+  if(b.length<4)return
+  const end=4+b.readUInt32LE(0)
+  if(b.length<end)return
+  received=true
+  const r=JSON.parse(b.subarray(4,end))
   const reply=r.op==='pair'?{ok:true,token:'test'}:r.token!=='test'?{ok:false}:
     r.op==='fill'?{ok:true,fields:{username:'fixture',password:'sample'}}:r.op==='status'?{ok:true,paired:true,locked:false}:r.op==='search'?{ok:true,entries:[{title:'Native',username:'fixture',id:'1'}]}:{ok:true}
   const data=Buffer.from(JSON.stringify(reply))
   const n=Buffer.alloc(4)
   n.writeUInt32LE(data.length)
-  process.stdout.write(Buffer.concat([n,data]),()=>process.exit())
+  process.stdout.write(Buffer.concat([n,data]),()=>{if(r.lifetime!==true)process.exit()})
 })
 `,
     { mode: 0o700 },

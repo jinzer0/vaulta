@@ -1,6 +1,7 @@
 import { test, expect, chromium } from '@playwright/test'
 import { cpSync, readFileSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
+import { installNativeFixture, type NativeFixture } from './native-fixture'
 
 test('passkeys popup and isolated Chromium frame use one origin-bound approval per ceremony', async ({
   browserName,
@@ -22,14 +23,16 @@ test('passkeys popup and isolated Chromium frame use one origin-bound approval p
     const worker = context.serviceWorkers()[0] ?? (await context.waitForEvent('serviceworker'))
     await worker.evaluate(() => {
       const env = globalThis as typeof globalThis & {
-        chrome: { runtime: { sendNativeMessage: unknown } }
+        nativeFixture: NativeFixture<{
+          op: string
+          token: string
+          origin: string
+          options: { challenge: string }
+        }>
         approvals: number
       }
       env.approvals = 0
-      env.chrome.runtime.sendNativeMessage = async (
-        host: string,
-        msg: { op: string; token: string; origin: string; options: { challenge: string } },
-      ) => {
+      const reply: typeof env.nativeFixture.reply = (host, msg) => {
         if (host !== 'local.vaulta.connector') return { ok: false }
         if (msg.op === 'pair') return { ok: true, token: 'synthetic' }
         if (msg.token !== 'synthetic') return { ok: false }
@@ -63,7 +66,9 @@ test('passkeys popup and isolated Chromium frame use one origin-bound approval p
           },
         }
       }
+      env.nativeFixture = { reply }
     })
+    await worker.evaluate(installNativeFixture, undefined)
     const popup = context.pages()[0]!
     const page = await context.newPage()
     await page.route('**/*', (route) => route.fulfill({ path: resolve('tests/passkeys-rp.html') }))

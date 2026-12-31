@@ -321,8 +321,7 @@ if (process.env.VAULTA_TEST_SERVICE === '1') {
         await next('idle')
         await expect(password).toHaveValue('')
       }
-      // A genuine approval received after losing the original active tab or
-      // navigating to a different origin must not reach either document.
+      // Losing the original active tab or navigating removes the pending approval.
       await click('Fill login')
       await next('hold:fill')
       const otherTab = await page.context().newPage()
@@ -333,8 +332,9 @@ if (process.env.VAULTA_TEST_SERVICE === '1') {
         }),
       )
       await otherTab.goto(origin + '/login')
-      await next('release')
-      await expect(popup.getByText('Unavailable')).toBeVisible()
+      await next('cancel')
+      await expect(popup.locator('fieldset')).toBeEnabled()
+      await expect(popup.getByRole('button', { name: 'Fill login' })).toHaveCount(0)
       await expect(otherTab.locator('input')).toHaveValue('')
       await expect(password).toHaveValue('')
       await otherTab.close()
@@ -344,8 +344,9 @@ if (process.env.VAULTA_TEST_SERVICE === '1') {
       await click('Fill login')
       await next('hold:fill')
       await page.goto('https://other.example.org/login')
-      await next('release')
-      await expect(popup.getByText('Unavailable')).toBeVisible()
+      await next('cancel')
+      await expect(popup.locator('fieldset')).toBeEnabled()
+      await expect(popup.getByRole('button', { name: 'Fill login' })).toHaveCount(0)
       await expect(password).toHaveValue('')
       await page.goto(origin + '/login')
       await popup.reload()
@@ -391,29 +392,49 @@ if (process.env.VAULTA_TEST_SERVICE === '1') {
       const worker = context.serviceWorkers()[0] ?? (await context.waitForEvent('serviceworker'))
       // Hold one real reply before the worker's fill handler can consume it.
       const held = await worker.evaluateHandle(() => {
-        type Send = (host: string, request: { op: string }) => Promise<unknown>
+        type Port = {
+          onMessage: { addListener: (listener: (reply: unknown) => void) => void }
+          onDisconnect: { addListener: (listener: () => void) => void }
+          postMessage: (request: { op: string }) => void
+          disconnect: () => void
+        }
         const { chrome } = globalThis as typeof globalThis & {
-          chrome: { runtime: { sendNativeMessage: Send } }
+          chrome: { runtime: { connectNative: (host: string) => Port } }
         }
         const runtime = chrome.runtime
-        const send = runtime.sendNativeMessage
+        const connect = runtime.connectNative
         const gate = Promise.withResolvers<void>()
         const received = Promise.withResolvers<unknown>()
-        runtime.sendNativeMessage = (host, request) => {
-          const reply = send.call(runtime, host, request)
-          if (host !== 'local.vaulta.connector' || request.op !== 'fill') return reply
-          runtime.sendNativeMessage = send
-          return reply.then(
-            async (genuine) => {
-              received.resolve(genuine)
-              await gate.promise
-              return genuine
+        runtime.connectNative = (host) => {
+          const port = connect.call(runtime, host)
+          if (host !== 'local.vaulta.connector') return port
+          let hold = false
+          return {
+            postMessage(request) {
+              hold = request.op === 'fill'
+              if (hold) runtime.connectNative = connect
+              port.postMessage(request)
             },
-            (error) => {
-              received.resolve(null)
-              throw error
+            onMessage: {
+              addListener(listener) {
+                port.onMessage.addListener((reply) => {
+                  if (!hold) return listener(reply)
+                  received.resolve(reply)
+                  void gate.promise.then(() => listener(reply))
+                })
+              },
             },
-          )
+            onDisconnect: {
+              addListener(listener) {
+                port.onDisconnect.addListener(() => {
+                  if (!hold) return listener()
+                  received.resolve(null)
+                  void gate.promise.then(listener)
+                })
+              },
+            },
+            disconnect: () => port.disconnect(),
+          }
         }
         return { received: received.promise, release: gate.resolve }
       })

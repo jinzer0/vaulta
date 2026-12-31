@@ -478,6 +478,25 @@ fi
         other = self.run_ui("", report((recovery, core[0])), status=0, hosted=True, suite="recovery-material")
         self.assertEqual(other.returncode, 1)
 
+    def test_recovery_material_reports_only_fixed_control_failures(self):
+        name = self.recovery_material_case
+        suite = "VaultaRecoveryMaterialUITests"
+        report = json.dumps({"testNodes": [
+            {"nodeType": "Test Case", "name": name + "()", "result": "Failed"}]})
+        labels = ("recovery-section-id-missing", "recovery-section-button-missing",
+                  "recovery-section-not-hittable", "recovery-section-disabled")
+        cases = (*labels, labels[0] + " unlisted-private-ui-value")
+        payload = "\n".join(
+            f"/tmp/private/{suite}.swift:{line}: error: -[VaultaUITests.{suite} {name}] : failed - {label}"
+            for line, label in enumerate(cases, 66)
+        )
+        result = self.run_ui(payload, report, status=65, suite="recovery-material")
+        self.assertEqual(result.returncode, 65)
+        self.assertEqual(result.stderr.splitlines(), [
+            *(f"{name}() {suite}.swift:{line} [{label}]" for line, label in enumerate(labels, 66)),
+            f"{name}() {suite}.swift:70",
+        ])
+
     def test_ui_runner_reports_an_exact_automation_startup_timeout(self):
         message = ("The test runner failed to initialize for UI testing. "
                    "(Underlying Error: Timed out while enabling automation mode.)")

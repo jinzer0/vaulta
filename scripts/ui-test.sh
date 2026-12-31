@@ -181,10 +181,18 @@ if status or hosted_unverified or case_count != len(expected) or any(tests.get(n
         "XCTAssertTrue failed - confirmation-axpress-rejected": " [confirmation-axpress-rejected]",
     }
 
-    def diagnostic(message, confirmation):
+    def diagnostic(message, name):
         message = message.strip()
+        confirmation = name in (recovery_case, "testTrashRestoreAndPermanentDeletion()")
         if confirmation and message in confirmation_failures:
             return confirmation_failures[message]
+        if name in recovery_material_cases and message in (
+            "failed - recovery-section-id-missing",
+            "failed - recovery-section-button-missing",
+            "failed - recovery-section-not-hittable",
+            "failed - recovery-section-disabled",
+        ):
+            return " [" + message.removeprefix("failed - ") + "]"
         if message in ("failed - note-value-unavailable", "failed - note-value-mismatch",
                        "failed - note-line-break-missing"):
             return " [" + message.removeprefix("failed - ") + "]"
@@ -241,12 +249,13 @@ if status or hosted_unverified or case_count != len(expected) or any(tests.get(n
                 name = method + "()"
                 if expected.get(name) != suite or tests.get(name) != "Failed":
                     continue
-                if filename != suite and not (filename == "WorkspaceTestSession" and name in detailed_cases):
+                workspace_helper = (filename == "WorkspaceTestSession"
+                                    and (name in detailed_cases or name in recovery_material_cases))
+                if filename != suite and not workspace_helper:
                     continue
                 location = f"{name} {filename}.swift:{int(number)}"
                 if location not in seen:
-                    confirmation = name in (recovery_case, "testTrashRestoreAndPermanentDeletion()")
-                    print(location + diagnostic(line[match.end():], confirmation), file=sys.stderr)
+                    print(location + diagnostic(line[match.end():], name), file=sys.stderr)
                     seen.add(location)
     except OSError:
         pass

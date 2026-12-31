@@ -13,12 +13,29 @@ final class VaultaRecoveryMaterialUITests: XCTestCase {
         let replacementCode = "SYNTH-NEXT-6284"
         let secrets = [key, originalCode, replacementCode] + words
 
-        let save = session.element("entry.save")
+        func identified(_ id: String) -> NSPredicate {
+            NSPredicate(format: "identifier == %@", id)
+        }
+
         let editor = app.sheets.containing(.button, identifier: "entry.save").firstMatch
-        let editorForm = editor.scrollViews.firstMatch
-        let window = app.windows.firstMatch
-        let edit = window.buttons["entry.edit"].firstMatch
+        let save = editor.buttons.matching(identified("entry.save")).firstMatch
+        let window = app.windows.containing(.button, identifier: "entry.edit").firstMatch
+        let edit = window.buttons.matching(identified("entry.edit")).firstMatch
         let recoverySectionID = "entry.recovery.section"
+        let backupWarningID = "entry.recovery.backup-warning"
+
+        session.launch()
+        app.typeKey("n", modifierFlags: .command)
+        let titleMatch = identified("entry.title")
+        let titleField = editor.textFields.matching(titleMatch).firstMatch
+        session.wait("Expected the editor title field", timeout: 30) { titleField.isHittable }
+        // Keep the scroll view resolved by index after the title scrolls out of accessibility.
+        let editorForms = editor.scrollViews.allElementsBoundByIndex.filter {
+            $0.textFields.matching(titleMatch).firstMatch.exists
+        }
+        XCTAssertEqual(editorForms.count, 1, "Expected one editor scroll view containing the title field")
+        let editorForm = try XCTUnwrap(editorForms.first)
+        session.type(title, into: titleField)
 
         func detailForm(line: UInt = #line) throws -> XCUIElement {
             var form: XCUIElement?
@@ -32,10 +49,6 @@ final class VaultaRecoveryMaterialUITests: XCTestCase {
                 return form != nil
             }
             return try XCTUnwrap(form, line: line)
-        }
-
-        func identified(_ id: String) -> NSPredicate {
-            NSPredicate(format: "identifier == %@", id)
         }
 
         func named(_ name: String) -> NSPredicate {
@@ -59,25 +72,58 @@ final class VaultaRecoveryMaterialUITests: XCTestCase {
             }
         }
 
-        func openSection(_ id: String, in form: XCUIElement) {
-            session.wait("Expected the form containing \(id)") { form.exists }
-            let buttons = form.buttons.matching(identified(id))
+        func openSection(_ id: String, childID: String, in root: XCUIElement, scrolling form: XCUIElement,
+                         line: UInt = #line) {
+            let match = identified(id)
+            let matchingElement = root.descendants(matching: .any).matching(match).firstMatch
+            let buttons = root.buttons.matching(match)
             let button = buttons.firstMatch
-            scrollTo("Expected a clickable expansion button for \(id)", in: form) {
-                button.isHittable && button.isEnabled
+            let child = root.descendants(matching: .any).matching(identified(childID)).firstMatch
+
+            func requireClickableButton() -> Bool {
+                // A row can leave the accessibility tree as the form scrolls past it.
+                var foundID = false
+                var foundButton = false
+                var foundEnabledButton = false
+                let clickable = findInForm(form) {
+                    guard button.exists else {
+                        foundID = foundID || matchingElement.exists
+                        return false
+                    }
+                    foundButton = true
+                    guard button.isEnabled else { return false }
+                    foundEnabledButton = true
+                    return button.isHittable
+                }
+                guard clickable else {
+                    if foundEnabledButton {
+                        XCTFail("recovery-section-not-hittable", line: line)
+                    } else if foundButton {
+                        XCTFail("recovery-section-disabled", line: line)
+                    } else if foundID {
+                        XCTFail("recovery-section-button-missing", line: line)
+                    } else {
+                        XCTFail("recovery-section-id-missing", line: line)
+                    }
+                    return false
+                }
+                guard buttons.count == 1 else {
+                    XCTFail("Expected exactly one recovery section button", line: line)
+                    return false
+                }
+                return true
             }
-            XCTAssertEqual(buttons.count, 1, "Expected exactly one expansion button for \(id) in the form")
-            XCTAssertEqual(button.value as? String, "Collapsed", "Expected \(id) to start collapsed")
+
+            guard requireClickableButton() else { return }
+            XCTAssertEqual(button.value as? String, "Collapsed", "Expected the recovery section to start collapsed", line: line)
+            XCTAssertFalse(child.exists, "Expected the recovery section child to start hidden", line: line)
             button.click()
-            session.wait("Expected \(id) to report Expanded after one click") {
+            guard requireClickableButton() else { return }
+            session.wait("Expected the recovery section to report Expanded after one click", line: line) {
                 button.exists && (button.value as? String) == "Expanded"
             }
-        }
-
-        func expectBackupWarning(in form: XCUIElement, line: UInt = #line) {
-            let warning = form.descendants(matching: .any).matching(identified("entry.recovery.backup-warning")).firstMatch
-            scrollTo("Expected the backup warning in the expanded recovery section", in: form, line: line) {
-                warning.exists
+            scrollTo("Expected the recovery section child after expansion", in: form, line: line) {
+                child.exists
             }
         }
 
@@ -108,9 +154,12 @@ final class VaultaRecoveryMaterialUITests: XCTestCase {
             button.click()
         }
 
-        func expectUnused(_ count: Int, in form: XCUIElement, line: UInt = #line) {
-            let summary = form.descendants(matching: .any).matching(named("Recovery · \(count) unused")).firstMatch
-            scrollTo("Expected \(count) unused recovery codes", in: form, line: line) { summary.exists }
+        func expectUnused(_ count: Int, in root: XCUIElement, scrolling form: XCUIElement, line: UInt = #line) {
+            let summary = root.buttons.matching(identified(recoverySectionID)).firstMatch
+            let expected = "Recovery · \(count) unused"
+            scrollTo("Expected \(count) unused recovery codes", in: form, line: line) {
+                summary.exists && [summary.label, summary.title].contains(expected)
+            }
         }
 
         func checkSnapshot(id: String, revealed: String? = nil, line: UInt = #line) throws {
@@ -159,22 +208,18 @@ final class VaultaRecoveryMaterialUITests: XCTestCase {
             try checkSnapshot(id: valueID, line: line)
         }
 
-        session.launch()
-        app.typeKey("n", modifierFlags: .command)
-        session.type(title, into: session.visible("entry.title"))
         let picker = editor.popUpButtons["entry.kind"].firstMatch
         session.wait("Expected the entry Type picker") { picker.isHittable }
         picker.click()
         let kind = app.menuItems["Recovery"].firstMatch
         session.wait("Expected Recovery in the Type menu") { kind.exists }
         kind.click()
-        openSection(recoverySectionID, in: editorForm)
-        expectBackupWarning(in: editorForm)
-        expectUnused(0, in: editorForm)
+        openSection(recoverySectionID, childID: backupWarningID, in: editor, scrolling: editorForm)
+        expectUnused(0, in: editor, scrolling: editorForm)
         enter(key, field: "key")
         enter(words.joined(separator: " "), field: "phrase")
         issue(originalCode, action: "Add codes")
-        expectUnused(1, in: editorForm)
+        expectUnused(1, in: editor, scrolling: editorForm)
 
         let checkbox = editor.checkBoxes.matching(named("Used")).firstMatch
         let toggle = editor.switches.matching(named("Used")).firstMatch
@@ -182,17 +227,16 @@ final class VaultaRecoveryMaterialUITests: XCTestCase {
             checkbox.isHittable || toggle.isHittable
         }
         (checkbox.isHittable ? checkbox : toggle).click()
-        expectUnused(0, in: editorForm)
+        expectUnused(0, in: editor, scrolling: editorForm)
         issue(replacementCode, action: "Archive and replace codes")
-        expectUnused(1, in: editorForm)
+        expectUnused(1, in: editor, scrolling: editorForm)
         save.click()
         session.wait("Recovery entry save did not finish") {
-            !save.exists && !app.sheets.firstMatch.exists && session.element("entry.edit").isHittable
+            !save.exists && !app.sheets.firstMatch.exists && edit.isHittable
         }
         let savedForm = try detailForm()
-        openSection(recoverySectionID, in: savedForm)
-        expectBackupWarning(in: savedForm)
-        expectUnused(1, in: savedForm)
+        openSection(recoverySectionID, childID: backupWarningID, in: window, scrolling: savedForm)
+        expectUnused(1, in: window, scrolling: savedForm)
         try checkRevealCycle(id: "word.1", name: "Word 1", value: words[0], in: savedForm)
 
         session.reopen()
@@ -205,14 +249,14 @@ final class VaultaRecoveryMaterialUITests: XCTestCase {
         }
         app.typeKey(.return, modifierFlags: [])
         session.wait("Quick Search did not close") {
-            !search.exists && !app.sheets.firstMatch.exists && session.element("entry.edit").isHittable
+            !search.exists && !app.sheets.firstMatch.exists && edit.isHittable
         }
         let reopenedForm = try detailForm()
-        openSection(recoverySectionID, in: reopenedForm)
-        expectBackupWarning(in: reopenedForm)
-        expectUnused(1, in: reopenedForm)
-        openSection("entry.recovery.retired.1.section", in: reopenedForm)
-        let retiredReveal = reopenedForm.buttons.matching(identified("entry.recovery.retired.1.1.reveal")).firstMatch
+        openSection(recoverySectionID, childID: backupWarningID, in: window, scrolling: reopenedForm)
+        expectUnused(1, in: window, scrolling: reopenedForm)
+        let retiredRevealID = "entry.recovery.retired.1.1.reveal"
+        openSection("entry.recovery.retired.1.section", childID: retiredRevealID, in: window, scrolling: reopenedForm)
+        let retiredReveal = window.buttons.matching(identified(retiredRevealID)).firstMatch
         scrollTo("Expected the retired code's Reveal button in the expanded batch", in: reopenedForm) {
             retiredReveal.isHittable
         }

@@ -183,21 +183,24 @@ private struct Masked: View {
     }
 }
 
-private struct RecoveryDisclosureStyle: DisclosureGroupStyle {
+private struct RecoverySection<Content: View, Header: View>: View {
     let identifier: String
+    @ViewBuilder let content: () -> Content
+    @ViewBuilder let label: () -> Header
+    @FeatureState private var expanded = false
 
-    func makeBody(configuration: Configuration) -> some View {
+    var body: some View {
         VStack(alignment: .leading) {
             Button {
-                configuration.isExpanded.toggle()
+                expanded.toggle()
             } label: {
                 HStack(spacing: 6) {
-                    Image(systemName: configuration.isExpanded ? "chevron.down" : "chevron.forward")
+                    Image(systemName: expanded ? "chevron.down" : "chevron.forward")
                         .font(.caption.weight(.semibold))
                         .foregroundStyle(.secondary)
                         .frame(width: 12)
                         .accessibilityHidden(true)
-                    configuration.label
+                    label()
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.vertical, 4)
@@ -205,10 +208,10 @@ private struct RecoveryDisclosureStyle: DisclosureGroupStyle {
             }
             .buttonStyle(.plain)
             .accessibilityIdentifier(identifier)
-            .accessibilityValue(configuration.isExpanded ? Text("Expanded") : Text("Collapsed"))
+            .accessibilityValue(expanded ? Text("Expanded") : Text("Collapsed"))
 
-            if configuration.isExpanded {
-                configuration.content
+            if expanded {
+                content()
                     .padding(.leading, 18)
             }
         }
@@ -220,7 +223,6 @@ private struct RecoveryEditor: View {
     let editing: Bool
     @ObservedObject var model: VaultModel
     @FeatureState private var batch = ""
-    @FeatureState private var expanded = false
     private var decoded: Recovery? {
         raw.isEmpty ? Recovery() : try? JSONDecoder().decode(Recovery.self, from: Data(raw.utf8))
     }
@@ -233,7 +235,7 @@ private struct RecoveryEditor: View {
     var body: some View {
         if editing || !raw.isEmpty {
             Section {
-                DisclosureGroup(isExpanded: $expanded) {
+                RecoverySection(identifier: "entry.recovery.section") {
                     if let record = decoded {
                         Text("Keep a separate backup. If this vault locks, recovery material here may also be unavailable.")
                             .font(.callout).foregroundStyle(.secondary)
@@ -290,15 +292,16 @@ private struct RecoveryEditor: View {
                             }
                         }
                         ForEach(Array(record.history.enumerated()), id: \.offset) { batchIndex, batch in
-                            DisclosureGroup("Retired \(batch.retired.formatted())") {
+                            RecoverySection(identifier: "entry.recovery.retired.\(batchIndex + 1).section") {
                                 ForEach(Array(batch.codes.enumerated()), id: \.offset) { codeIndex, code in
                                     let status = code.used ? "Used" : "Unused"
                                     let name = "Retired batch \(batchIndex + 1) code \(codeIndex + 1), \(status.lowercased())"
                                     Masked(id: "retired.\(batchIndex + 1).\(codeIndex + 1)", label: status,
                                            name: name, value: code.value, model: model)
                                 }
+                            } label: {
+                                Text("Retired \(batch.retired.formatted())")
                             }
-                            .disclosureGroupStyle(RecoveryDisclosureStyle(identifier: "entry.recovery.retired.\(batchIndex + 1).section"))
                         }
                     } else {
                         Text("Cannot read recovery data. Original preserved.").foregroundStyle(.red)
@@ -306,7 +309,6 @@ private struct RecoveryEditor: View {
                 } label: {
                     Label("Recovery · \(decoded?.unused ?? 0) unused", systemImage: "lifepreserver")
                 }
-                .disclosureGroupStyle(RecoveryDisclosureStyle(identifier: "entry.recovery.section"))
             }
         }
     }

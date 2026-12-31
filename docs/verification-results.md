@@ -503,8 +503,12 @@ Vaulta 0.1.0 (빌드 1, arm64)의 최적화 후보 복사본을 Developer ID App
 ## 복구 자료 섹션 조작 재시험
 
 - `4d5bbd4`의 독립 복구 자료 UI 작업은 클릭 뒤 섹션 안의 내용이 접근성 트리에 나타나기를 기다리는 위치에서 실패했다. 보안 입력을 시도하기 전에 멈췄으므로 공개·숨기기와 재열기까지 진행되지 않았다. [복구 자료 UI 작업](https://github.com/jinzer0/vaulta/actions/runs/53055240868/job/164286892083)
+- 같은 커밋의 일반 macOS는 Swift 58개, 배포 제어 117개, Playwright 49개와 제품 서비스 연동 7개를 통과했다. 기본 UI 3개와 상세 UI 6개가 모두 통과했고 Finder 단축키와 OTP 클립보드도 재확인했다. Playwright 9개는 환경에 따라 건너뛰었다. [일반 macOS](https://github.com/jinzer0/vaulta/actions/runs/53055240868/job/164286891783) · [기본 UI](https://github.com/jinzer0/vaulta/actions/runs/53055240868/job/164286892237) · [상세 UI](https://github.com/jinzer0/vaulta/actions/runs/53055240868/job/164286892123)
 
 - 후속 수정에서 복구 섹션과 이전 코드 묶음의 헤더에 전용 버튼과 접근성 펼침 상태를 지정했다. UI 시험은 정확한 버튼을 한 번 클릭하고 펼침 상태와 내부 콘텐츠를 각기 확인한다. Swift 시험 58개와 XCUITest 빌드는 통과했다. 호스팅 재시험은 별도다.
+- `9f2bc9a`의 재시험은 조작하기 전에 펼침 버튼의 클릭 가능 여부를 검사하는 위치에서 실패했다. 당시 결과로는 식별자가 없었는지, 버튼 역할로 나타나지 않았는지, 또는 클릭할 수 없었는지 구분할 수 없었다. [복구 자료 UI 작업](https://github.com/jinzer0/vaulta/actions/runs/53056053802/job/164289520925)
+
+- `9f2bc9a`의 상세 UI는 6개 모두 통과했고 OTP 시스템 클립보드 판정도 통과했다. 복구 자료의 후속 수정은 독립 버튼으로 섹션을 제어하고, UI 시험에서 식별자·버튼 역할·클릭 가능 상태를 구분해 확인한다. 고정 진단만 기록하는 시험 22개와 Swift 시험 58개, XCUITest 빌드가 통과했다. [상세 UI](https://github.com/jinzer0/vaulta/actions/runs/53056053802/job/164289520636)
 
 ## 공개 전에 남은 일
 

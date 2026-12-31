@@ -118,6 +118,17 @@ impl Engine {
         let r = self.registry().ok()?;
         r.valid(vault, generation).then(f)
     }
+    /// Keep the single-vault selection valid until the pairing token is delivered.
+    pub fn deliver_only<T>(
+        &self,
+        vault: &str,
+        generation: u64,
+        f: impl FnOnce() -> T,
+    ) -> Option<T> {
+        let r = self.registry().ok()?;
+        (r.slots.len() == 1 && r.valid(vault, generation)).then(f)
+    }
+
     pub fn deliver_many<T>(&self, sessions: &[(String, u64)], f: impl FnOnce() -> T) -> Option<T> {
         let r = self.registry().ok()?;
         sessions.iter().all(|(v, g)| r.valid(v, *g)).then(f)

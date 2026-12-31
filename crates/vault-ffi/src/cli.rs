@@ -99,9 +99,10 @@ impl Broker {
             detail.push_str(&format!(" • disclose {}", fields.join(", ")));
         }
         let permitted = || self.revision() == revision && out.connected();
-        let decision = self.ask(pid, detail, false, requested_session.as_ref(), |_| {
-            permitted()
-        });
+        let scope = requested_session
+            .as_ref()
+            .map_or(ApprovalScope::Any, ApprovalScope::Session);
+        let decision = self.ask(pid, detail, false, scope, |_| permitted());
         if decision != 1 {
             return Err("denied");
         }

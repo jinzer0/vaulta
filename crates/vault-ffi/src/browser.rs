@@ -76,7 +76,7 @@ impl Broker {
                 pid,
                 format!("Pair browser extension {ext} with the unlocked vault until lock"),
                 false,
-                Some(session),
+                ApprovalScope::OnlySession(session),
                 |access| {
                     self.revision() == revision && access.unpaired == unpaired && out.connected()
                 },
@@ -92,7 +92,7 @@ impl Broker {
             let token = Uuid::new_v4().to_string();
             return self
                 .engine
-                .deliver(&session.0, session.1, || {
+                .deliver_only(&session.0, session.1, || {
                     access.pairs.insert(
                         ext.into(),
                         Pairing {
@@ -103,7 +103,7 @@ impl Broker {
                     );
                     out.send(json!({"ok":true,"token":token}));
                 })
-                .ok_or("locked");
+                .ok_or("denied");
         }
         let token = r["token"].as_str().ok_or("unpaired")?;
         let (session, valid) = {
@@ -202,7 +202,9 @@ impl Broker {
             }
         }
         if !permitted()
-            || self.ask(pid, detail, false, Some(&session), |_| permitted()) != 1
+            || self.ask(pid, detail, false, ApprovalScope::Session(&session), |_| {
+                permitted()
+            }) != 1
             || !permitted()
         {
             return Err("denied");

@@ -22,6 +22,13 @@ uniffi::setup_scaffolding!();
 
 type Session = (String, u64);
 type Decision = Result<(), &'static str>;
+
+enum ApprovalScope<'a> {
+    Any,
+    Session(&'a Session),
+    OnlySession(&'a Session),
+}
+
 fn denied(error: &str) -> Value {
     json!({"ok":false,"error":error})
 }
@@ -65,7 +72,7 @@ impl Broker {
         pid: i32,
         detail: String,
         ssh: bool,
-        session: Option<&Session>,
+        scope: ApprovalScope<'_>,
         permitted: impl Fn(&Access) -> bool,
     ) -> u32 {
         // Do not abbreviate approval details or allow line breaks / bidi controls
@@ -85,7 +92,14 @@ impl Broker {
                 return 0;
             }
             let sessions = self.engine.sessions();
-            if session.is_some_and(|session| !sessions.contains(session)) {
+            let session_allowed = match scope {
+                ApprovalScope::Any => true,
+                ApprovalScope::Session(session) => sessions.contains(session),
+                ApprovalScope::OnlySession(session) => {
+                    sessions.as_slice() == std::slice::from_ref(session)
+                }
+            };
+            if !session_allowed {
                 return 0;
             }
             access.pending = Some(Pending {
@@ -151,7 +165,7 @@ impl ssh_agent::Backend for Backend {
             pid,
             format!("SSH signing • {title} • {fingerprint}"),
             true,
-            Some(session),
+            ApprovalScope::Session(session),
             |_| self.revision() == revision,
         )
     }

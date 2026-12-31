@@ -51,9 +51,10 @@ fn expiration_cancels_pending_consent() {
     std::thread::scope(|scope| {
         let response = scope.spawn(|| {
             let revision = app.broker.revision();
-            app.broker.ask(1, "fixture".into(), false, None, |_| {
-                app.broker.revision() == revision
-            })
+            app.broker
+                .ask(1, "fixture".into(), false, ApprovalScope::Any, |_| {
+                    app.broker.revision() == revision
+                })
         });
         let start = std::time::Instant::now();
         while app.pending_approval().is_empty() {
@@ -65,6 +66,54 @@ fn expiration_cancels_pending_consent() {
         app.revoke_all();
         assert_eq!(response.join().unwrap(), 0);
         assert!(cancelled);
+    });
+}
+
+#[test]
+fn pairing_consent_requires_the_original_vault_to_be_the_only_session() {
+    let temp = tempfile::tempdir().unwrap();
+    let app = VaultService::new();
+    let open = |name| {
+        let result = app
+            .broker
+            .engine
+            .execute(json!({"op":"create","path":temp.path().join(name),"password":"synthetic"}));
+        assert_eq!(result["ok"], true);
+    };
+
+    open("first.kdbx");
+    let original = app.broker.engine.sessions().pop().unwrap();
+    let deliver = || {
+        app.broker
+            .engine
+            .deliver_only(&original.0, original.1, || ())
+    };
+    assert_eq!(deliver(), Some(()));
+    open("second.kdbx");
+    assert_eq!(deliver(), None);
+
+    thread::scope(|scope| {
+        let decision = scope.spawn(|| {
+            app.broker.ask(
+                1,
+                "Pair fixture".into(),
+                false,
+                ApprovalScope::OnlySession(&original),
+                |_| true,
+            )
+        });
+        let prompted = wait_for("pairing consent to return", || {
+            if app.pending_approval().is_empty() {
+                decision.is_finished().then_some(false)
+            } else {
+                Some(true)
+            }
+        });
+        if prompted {
+            app.revoke_all();
+        }
+        assert_eq!(decision.join().unwrap(), 0);
+        assert!(!prompted);
     });
 }
 

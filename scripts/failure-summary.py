@@ -49,17 +49,41 @@ def rust_failures(lines):
     yield from libtest_failures(lines, names)
 
 
-def libtest_failures(lines, names):
+def ignored_test_names(path):
+    return re.findall(r'(?m)^#\[test\]\s+#\[ignore(?: = "[^"\n]*")?\]\s+fn (\w+)\(',
+                      path.read_text(), re.ASCII)
+
+
+def loopback_git_failures(lines):
+    targets = (
+        ("crates/ssh-agent/tests/interop.rs", ("git_remote",)),
+        ("crates/vault-cli/tests/ssh.rs", ("vault_git_remote", "vault_certificate_after_reopen")),
+    )
+    names = {}
+    for source, allowed in targets:
+        for name in ignored_test_names(Path(source)):
+            if name in allowed:
+                names[f"test {name} ... FAILED"] = name
+
+    result = (r"test result: FAILED\. [0-9]+ passed; [1-9][0-9]* failed; "
+              r"[0-9]+ ignored; [0-9]+ measured; [0-9]+ filtered out"
+              r"(?:; finished in [0-9]+\.[0-9]{2}s)?\Z")
+    yield from libtest_failures(lines, names, result)
+
+
+def libtest_failures(lines, names, failed_result=r"test result: FAILED\."):
+    result = re.compile(failed_result)
     failed = {}
     summary = None
     for line in lines:
         if line in names:
             name = names[line]
             failed["    " + name] = name
+            summary = None
         elif line == "failures:":
             summary = []
         elif line.startswith("test result: "):
-            if summary and line.startswith("test result: FAILED."):
+            if summary and result.match(line):
                 for name in summary:
                     yield f"FAIL {name}"
             failed.clear()
@@ -82,15 +106,13 @@ def writer_failures(lines):
         return
     yield f"FAIL KDBX {stage}"
     if stage == "external tests":
-        source = Path("crates/vault-core/tests/external.rs").read_text()
-        ignored = re.findall(r'(?m)^#\[test\]\s+#\[ignore(?: = "[^"\n]*")?\]\s+fn (\w+)\(',
-                             source, re.ASCII)
+        ignored = ignored_test_names(Path("crates/vault-core/tests/external.rs"))
         yield from libtest_failures(lines, {f"test {name} ... FAILED": name for name in ignored})
 
 
 if __name__ == "__main__":
     parser = {"Rust": rust_failures, "release controls": release_failures,
-              "KDBX writers": writer_failures}[sys.argv[1]]
+              "KDBX writers": writer_failures, "loopback Git": loopback_git_failures}[sys.argv[1]]
     lines = Path(sys.argv[2]).read_bytes().decode("utf-8", "replace").split("\n")
     for record in dict.fromkeys(parser(lines)):
         print(record)

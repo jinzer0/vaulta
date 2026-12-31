@@ -42,6 +42,7 @@ class RedactionTests(unittest.TestCase):
             driver = (root / "scripts/verify.sh").read_text()
             preamble = driver.split('check "format"')[0]
             command = driver.split(f'check "{check}"', 1)[1].split('\ncheck "', 1)[0]
+            command = command.split("\nelse\n", 1)[0]
             (scripts / "verify.sh").write_text(preamble + f'check "{check}"' + command + "\n")
             helper = scripts / "failure-summary.py"
             if broken_helper:
@@ -50,20 +51,24 @@ class RedactionTests(unittest.TestCase):
                 shutil.copy(root / "scripts" / helper.name, helper)
             (runner / "tests").mkdir()
             shutil.copy(root / "tests/test_release.py", runner / "tests")
-            source = pathlib.Path("crates/native-host/src/main.rs")
-            (runner / source).parent.mkdir(parents=True)
-            shutil.copy(root / source, runner / source)
-            stub = scripts / ("cargo" if check == "Rust" else "python3")
+            for source in ("crates/native-host/src/main.rs", "crates/ssh-agent/tests/interop.rs",
+                           "crates/vault-cli/tests/ssh.rs"):
+                (runner / source).parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy(root / source, runner / source)
+            if check == "loopback Git":
+                with (runner / "crates/vault-cli/tests/ssh.rs").open("a") as fixture:
+                    fixture.write('\n#[test]\n#[ignore]\nfn extra_ignored() {}\n')
+            stub = scripts / ("python3" if check == "release controls" else "cargo")
             stub.write_text("""#!/bin/bash
 if [[ "$1" == -I ]]; then
     exec "$REAL_PYTHON" "$@"
 fi
-if [[ "$CHECK" == Rust ]]; then
-    [[ "$*" == 'test --locked --workspace' ]] || exit 80
-else
-    [[ "$*" == '-m unittest discover -s tests' && "$VAULTA_CHECK_BUNDLES" == 1 &&
-       "$VAULTA_CHECK_MATRIX" == */matrix.log ]] || exit 81
-fi
+case "$CHECK" in
+    Rust) [[ "$*" == 'test --locked --workspace' ]] || exit 80 ;;
+    'loopback Git') [[ "$*" == 'test --locked -p ssh-agent -p vault-cli -- --ignored' ]] || exit 80 ;;
+    *) [[ "$*" == '-m unittest discover -s tests' && "$VAULTA_CHECK_BUNDLES" == 1 &&
+         "$VAULTA_CHECK_MATRIX" == */matrix.log ]] || exit 81 ;;
+esac
 echo 'fixture-secret /tmp/private'
 echo "$PAYLOAD" >&2
 exit "$STATUS"
@@ -123,8 +128,55 @@ failures:
 test result: FAILED. 0 passed; 1 failed"""
         self.assertEqual(self.run_general_failure("Rust", payload, 101), [])
 
+    def test_loopback_git_discloses_only_ignored_test_ids(self):
+        payload = """running 1 test
+test git_remote ... FAILED
+failures:
+
+---- git_remote stdout ----
+private path /tmp/private
+
+failures:
+    git_remote
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 8 filtered out; finished in 0.03s
+
+running 2 tests
+test vault_git_remote ... FAILED
+test vault_certificate_after_reopen ... FAILED
+test vault_git_remote_private ... FAILED
+test vault_signing_and_lock ... FAILED
+test extra_ignored ... FAILED
+failures:
+    vault_certificate_after_reopen
+    vault_git_remote
+    vault_git_remote_private
+    vault_signing_and_lock
+    extra_ignored
+
+test result: FAILED. 0 passed; 2 failed; 0 ignored; 0 measured; 3 filtered out; finished in 0.05s"""
+        self.assertEqual(self.run_general_failure("loopback Git", payload, 101), [
+            "FAIL git_remote", "FAIL vault_certificate_after_reopen", "FAIL vault_git_remote"])
+
+    def test_loopback_git_rejects_spoofed_failure_summaries(self):
+        marker = "test git_remote ... FAILED"
+        entry = "    git_remote"
+        footer = ("test result: FAILED. 0 passed; 1 failed; 0 ignored; "
+                  "0 measured; 8 filtered out; finished in 0.03s")
+        for lines in [(marker + " /tmp/private", "failures:", entry, footer),
+                      (marker, "failures: private", entry, footer),
+                      (marker, "failures:", entry + " /tmp/private", footer),
+                      (marker, "failures:", entry, footer + " /tmp/private"),
+                      (marker, "failures:", entry, "test result: FAILED. private"),
+                      (marker, "failures:", entry, footer.replace("FAILED", "ok")),
+                      ("failures:", marker, entry, footer),
+                      (marker, entry, footer, "failures:", entry, footer)]:
+            with self.subTest(lines=lines):
+                self.assertEqual(self.run_general_failure("loopback Git", "\n".join(lines), 101),
+                                 [])
+
     def test_general_diagnostics_fail_closed(self):
-        for check in ("Rust", "release controls"):
+        for check in ("Rust", "release controls", "loopback Git"):
             for broken in (False, True):
                 with self.subTest(check=check, broken=broken):
                     self.assertEqual(self.run_general_failure(

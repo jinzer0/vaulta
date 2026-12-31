@@ -189,7 +189,16 @@ fn isolated(name: &str, ignored: bool) -> bool {
         assert!(std::path::Path::new(&python).is_absolute());
         child.arg("--ignored").env("VAULTA_TEST_PYTHON", python);
     }
-    assert!(child.status().unwrap().success());
+    // Keep the child runner's report inside the parent test's failure output.
+    // Writing it directly would interleave two libtest reports.
+    let output = child.output().unwrap();
+    assert!(
+        output.status.success(),
+        "isolated SSH test failed ({}):\n    stdout:\n        {}\n    stderr:\n        {}",
+        output.status,
+        String::from_utf8_lossy(&output.stdout).replace('\n', "\n        "),
+        String::from_utf8_lossy(&output.stderr).replace('\n', "\n        ")
+    );
     true
 }
 

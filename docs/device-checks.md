@@ -5,6 +5,7 @@
 ## 서명 ZIP 두 개로 실기기 확인
 
 - [ ] Apple Silicon Mac(macOS 14 이상)에 신뢰할 수 있는 휴대용 키트를 복사한다. 기본 쌍은 `Vaulta-0.1.0-build1-arm64.zip`과 `Vaulta-0.1.0-build2-arm64.zip`이다. 빌드 10 후보는 모든 실행에 `--pair 9-10`을 붙인다. 이전 시험 키트에는 해당 옵션 `--pair 3-4`, `--pair 4-5`, `--pair 5-6`, `--pair 6-7`, `--pair 8-9`를 붙인다.
+- [ ] 키트 압축을 풀기 전에 `shasum -a 256 <키트 ZIP 경로>`의 결과를 제공자가 별도 신뢰 경로에 기록한 키트 해시와 대조한다. 해시가 일치한 ZIP에서 시험 스크립트를 꺼낸다.
 - [ ] 키트 루트에 선택한 ZIP 두 개와 `SHA256SUMS.txt`를 두고 `scripts/`에 실행 가능한 `test-device-offline.sh`, `check-release.sh`, `test-signed-update.py`, `install-update.py`를 둔다. `SHA256SUMS.txt`에는 선택한 ZIP 두 개와 키트에 담긴 스크립트 네 개의 해시만 기록한다.
 - [ ] 키트 루트에서 `scripts/test-device-offline.sh --check-kit`을 실행해 `VAULTA_KIT_CHECK=PASS`를 확인한다. 연결을 끊기 전에도 가능한 파일·해시·환경 점검이다.
 - [ ] Wi-Fi·유선·VPN 등 모든 연결을 끊고 시험 내내 유지한다. 기본 경로 기록은 보조 증거로 사용한다. 첫 실행은 `scripts/test-device-offline.sh --stage`에서 `VAULTA_DEVICE_STAGE=PASS`를 확인한 뒤 출력된 두 앱을 Finder에서 각각 평소처럼 열어 기록한다. 이 모드는 먼저 Gatekeeper 평가를 실행하지 않는다. Auto-Type은 선택한 쌍의 상위 빌드에서 진행한다.

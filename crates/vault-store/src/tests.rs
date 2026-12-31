@@ -171,6 +171,56 @@ fn post_commit_sync_failure_is_distinct_and_keeps_recovery_copy() {
 }
 
 #[test]
+fn backup_directory_sync_is_retried_before_replacing_the_live_vault() {
+    assert_backup_sync_retried(Point::BackupDirectorySync);
+}
+
+#[test]
+fn backup_snapshot_sync_is_retried_before_replacing_the_live_vault() {
+    assert_backup_sync_retried(Point::BackupSync);
+}
+
+fn assert_backup_sync_retried(point: Point) {
+    let (_dir, path, mut store) = fixture();
+    for _ in 0..2 {
+        FAILURE.set(Some((point, Error::Io)));
+        assert_eq!(store.save(b"next", valid), Err(Error::Io), "{point:?}");
+        assert_eq!(fs::read(&path).unwrap(), b"original");
+    }
+    store.save(b"next", valid).unwrap();
+    let snapshots = store.backups().unwrap();
+    assert_eq!(snapshots.len(), 1);
+    assert_eq!(fs::read(&snapshots[0]).unwrap(), b"original");
+    assert_eq!(fs::read(&path).unwrap(), b"next");
+}
+
+#[test]
+fn managed_snapshot_cannot_be_saved_in_place() {
+    let (_dir, _path, mut store) = fixture();
+    store.save(b"next", valid).unwrap();
+    let path = store.backups().unwrap().remove(0);
+    let (mut backup, _) = Store::open(&path).unwrap();
+    assert!(backup.is_managed_snapshot());
+    assert_eq!(backup.save(b"edit", valid), Err(Error::ReadOnly));
+    assert_eq!(fs::read(&path).unwrap(), b"original");
+}
+
+#[test]
+fn vault_made_read_only_during_verification_is_not_replaced() {
+    let (_dir, path, mut store) = fixture();
+    let result = store.save(b"next", |_| {
+        fs::set_permissions(&path, fs::Permissions::from_mode(0o400)).unwrap();
+        true
+    });
+    assert_eq!(result, Err(Error::ReadOnly));
+    assert_eq!(fs::read(&path).unwrap(), b"original");
+    assert_eq!(
+        fs::metadata(&path).unwrap().permissions().mode() & 0o777,
+        0o400
+    );
+}
+
+#[test]
 fn failed_restore_of_oldest_snapshot_does_not_delete_it() {
     let (_dir, path, mut store) = fixture();
     for i in 1..=10 {

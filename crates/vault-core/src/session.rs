@@ -91,7 +91,7 @@ impl Session {
         active: impl Fn() -> Option<G>,
     ) -> Result<Self> {
         let credentials = Credentials::read(req)?;
-        let read_only = req
+        let explicitly_read_only = req
             .get("readOnly")
             .map_or(Ok(false), |v| v.as_bool().ok_or("invalid"))?;
         let (store, db) = if create {
@@ -111,11 +111,12 @@ impl Session {
             let (store, bytes) = Store::open(path).map_err(StoreError::code)?;
             (store, credentials.open(&bytes)?)
         };
+        let read_only = explicitly_read_only || store.is_managed_snapshot() || !db.writable();
         Ok(Self {
             store,
-            read_only: read_only || !db.writable(),
+            read_only,
             // An explicit read-only session also forbids deriving a writable copy.
-            can_create_editable_copy: !read_only
+            can_create_editable_copy: !explicitly_read_only
                 && db.can_create_editable_copy()
                 && !credentials
                     .key

@@ -112,17 +112,19 @@ fn backup_dir(path: &Path) -> PathBuf {
     path.with_file_name(name)
 }
 
-fn check_new_vault_destination(path: &Path) -> Result<()> {
-    // Independent vaults must not share a retention queue or be pruned as a snapshot.
-    if path
-        .file_name()
+fn is_managed_snapshot(path: &Path) -> bool {
+    path.file_name()
         .is_some_and(|name| version(Path::new(&name.to_ascii_lowercase())).is_some())
         && path.parent().and_then(Path::file_name).is_some_and(|n| {
             let lower = n.to_ascii_lowercase();
             let name = lower.as_encoded_bytes();
             name.starts_with(b".") && name.ends_with(BACKUP_SUFFIX.as_bytes())
         })
-    {
+}
+
+fn check_new_vault_destination(path: &Path) -> Result<()> {
+    // Independent vaults must not share a retention queue or be pruned as a snapshot.
+    if is_managed_snapshot(path) {
         return Err(Error::InvalidPath);
     }
     match backup_dir(path).symlink_metadata() {
@@ -190,6 +192,13 @@ fn read(file: &mut File) -> Result<Vec<u8>> {
     Ok(bytes)
 }
 
+fn read_revision(path: &Path, writable: bool) -> Result<(Revision, Vec<u8>)> {
+    let mut file = regular(path, writable)?;
+    let bytes = read(&mut file)?;
+    let revision = Revision::of(&file, &bytes)?;
+    Ok((revision, bytes))
+}
+
 fn sync_parent(path: &Path) -> Result<()> {
     File::open(path.parent().ok_or(Error::InvalidPath)?)?.sync_all()?;
     Ok(())
@@ -197,7 +206,9 @@ fn sync_parent(path: &Path) -> Result<()> {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Point {
+    BackupDirectorySync,
     BackupWrite,
+    BackupSync,
     StageWrite,
     StageSync,
     Replace,
@@ -283,7 +294,9 @@ fn publish_staged<G>(
     }
     let file = temp.persist_noclobber(path).map_err(|e| e.error)?;
     drop(permit);
-    sync_parent(path).map_err(|_| Error::Durability)?;
+    if point != Point::BackupWrite {
+        sync_parent(path).map_err(|_| Error::Durability)?;
+    }
     Ok(file)
 }
 
@@ -308,15 +321,23 @@ impl Store {
 
     pub fn open(path: &Path) -> Result<(Self, Vec<u8>)> {
         let path = absolute(path)?;
-        let mut file = regular(&path, false)?;
-        let bytes = read(&mut file)?;
-        let revision = Revision::of(&file, &bytes)?;
+        let (revision, bytes) = read_revision(&path, false)?;
         Ok((Self { path, revision }, bytes))
     }
 
-    fn current(&self) -> Result<Vec<u8>> {
-        let (on_disk, bytes) = Self::open(&self.path).map_err(|_| Error::Conflict)?;
-        if on_disk.revision != self.revision {
+    pub fn is_managed_snapshot(&self) -> bool {
+        is_managed_snapshot(&self.path)
+    }
+
+    fn current(&self, writable: bool) -> Result<Vec<u8>> {
+        let (revision, bytes) = read_revision(&self.path, writable).map_err(|error| {
+            if writable && error == Error::ReadOnly {
+                Error::ReadOnly
+            } else {
+                Error::Conflict
+            }
+        })?;
+        if revision != self.revision {
             return Err(Error::Conflict);
         }
         Ok(bytes)
@@ -332,7 +353,7 @@ impl Store {
         destination: &Path,
         guard: impl FnOnce() -> Option<G>,
     ) -> Result<()> {
-        let bytes = self.current()?;
+        let bytes = self.current(false)?;
         let destination = absolute(destination)?;
         check_new_vault_destination(&destination)?;
         publish_new(&destination, &bytes, Point::ExportWrite, guard)?;
@@ -355,7 +376,7 @@ impl Store {
         let temp = stage(&destination, bytes, Point::StageWrite)?;
         let source = regular(&self.path, false).map_err(|_| Error::Conflict)?;
         let _source = AdvisoryLock::shared(source)?;
-        drop(self.current()?);
+        drop(self.current(false)?);
         check_new_vault_destination(&destination)?;
         publish_staged(&destination, bytes, temp, Point::StageWrite, guard)?;
         Ok(())
@@ -371,10 +392,13 @@ impl Store {
         verify: impl FnOnce(&[u8]) -> bool,
         guard: impl FnOnce() -> Option<G>,
     ) -> Result<()> {
+        if self.is_managed_snapshot() {
+            return Err(Error::ReadOnly);
+        }
         // Fail fast on competing writers so that a busy vault cannot delay
         // session lock. Hold the old and new inode locks across publication.
         let _current = AdvisoryLock::exclusive(regular(&self.path, true)?)?;
-        let previous = self.current()?;
+        let previous = self.current(false)?;
         let snapshots = self.backup(&previous)?;
         drop(previous);
 
@@ -389,7 +413,7 @@ impl Store {
             return Err(Error::Conflict);
         }
         let (_, backup) = Self::open(&snapshots[0]).map_err(|_| Error::Conflict)?;
-        if self.current()? != backup {
+        if self.current(true)? != backup {
             return Err(Error::Conflict);
         }
         checkpoint(Point::Replace)?;
@@ -438,11 +462,15 @@ impl Store {
     fn backup(&self, bytes: &[u8]) -> Result<Vec<PathBuf>> {
         let dir = backup_dir(&self.path);
         match DirBuilder::new().mode(0o700).create(&dir) {
-            Ok(()) => sync_parent(&dir)?,
+            Ok(()) => {}
             Err(e) if e.kind() == io::ErrorKind::AlreadyExists => {}
             Err(e) => return Err(e.into()),
         }
         let mut paths = self.backups()?;
+        // A previous sync failure can leave the directory or snapshot visible.
+        // Confirm both entries are durable before replacing the live vault.
+        checkpoint(Point::BackupDirectorySync)?;
+        sync_parent(&dir)?;
         let latest = paths
             .first()
             .map(|p| read(&mut regular(p, false)?))
@@ -455,15 +483,12 @@ impl Store {
                 .checked_add(1)
                 .ok_or(Error::Io)?;
             let path = dir.join(format!("snapshot-{sequence:020}.kdbx"));
-            publish_new(&path, bytes, Point::BackupWrite, || Some(())).map_err(|err| {
-                if err == Error::Durability {
-                    Error::Io
-                } else {
-                    err
-                }
-            })?;
+            publish_new(&path, bytes, Point::BackupWrite, || Some(()))?;
             paths.insert(0, path);
         }
+        checkpoint(Point::BackupSync)
+            .and_then(|_| sync_parent(&paths[0]))
+            .map_err(|_| Error::Io)?;
         Ok(paths)
     }
 

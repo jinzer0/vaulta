@@ -133,6 +133,54 @@ fn group_inheritance_trash_and_failed_save() {
 }
 
 #[test]
+fn managed_backup_unlock_is_read_only() {
+    let tmp = tempdir().unwrap();
+    let path = tmp.path().join("demo.kdbx");
+    let e = Engine::new();
+    let live = open(&e, &path, "create");
+    let id = ok(call(
+        &e,
+        &live,
+        json!({"op":"upsert","entry":{"title":"Before edit"}}),
+    ))["id"]
+        .clone();
+    let before_edit = fs::read(&path).unwrap();
+    ok(call(
+        &e,
+        &live,
+        json!({"op":"upsert","entry":{"id":id,"title":"After edit"}}),
+    ));
+
+    let backups = ok(call(&e, &live, json!({"op":"backups"})));
+    let snapshot = Path::new(backups["paths"][0].as_str().unwrap());
+    assert_eq!(fs::read(snapshot).unwrap(), before_edit);
+    let backup = open(&e, snapshot, "unlock");
+    assert_eq!(
+        ok(call(&e, &backup, json!({"op":"get","id":id})))["entry"]["title"],
+        "Before edit"
+    );
+    assert_eq!(backup["readOnly"], true);
+    assert_eq!(
+        ok(call(&e, &backup, json!({"op":"status"})))["readOnly"],
+        true
+    );
+    assert_eq!(
+        call(
+            &e,
+            &backup,
+            json!({"op":"upsert","entry":{"id":id,"title":"Snapshot edit"}}),
+        )["error"],
+        "readOnly"
+    );
+
+    let copy = tmp.path().join("copy.kdbx");
+    ok(call(&e, &backup, json!({"op":"export","path":copy})));
+    assert_eq!(fs::read(&copy).unwrap(), before_edit);
+    assert_eq!(open(&e, &copy, "unlock")["readOnly"], false);
+    assert_eq!(fs::read(snapshot).unwrap(), before_edit);
+}
+
+#[test]
 fn rotate_restore_and_composite_factor() {
     let tmp = tempdir().unwrap();
     let p = tmp.path().join("demo.kdbx");

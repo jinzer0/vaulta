@@ -33,6 +33,7 @@ fi
 # Xcode diagnostics can contain test input values and screenshots.
 python3 - "$status" <<'PY'
 import json
+import re
 import sys
 
 expected = ("testDarkWorkspace()", "testLightWorkspace()", "testFailedSaveAndBackupRecovery()")
@@ -56,5 +57,27 @@ for name in expected:
     result = tests.get(name)
     print(f"{name} {'PASS' if result == 'Passed' else 'FAIL' if result == 'Failed' else 'NOT VERIFIED'}")
 if status or case_count != len(expected) or any(tests.get(name) != "Passed" for name in expected):
+    # Match only XCTest's location and method header. Never print log lines.
+    site = re.compile(
+        r"(?:/[^\r\n]*/)?(Vaulta(?:Recovery)?UITests)\.swift:([1-9][0-9]{0,5}): "
+        r"error: -\[VaultaUITests\.\1 ([A-Za-z0-9_]+)\] :"
+    )
+    seen = set()
+    try:
+        with open("build.log", encoding="utf-8", errors="replace") as log:
+            for line in log:
+                match = site.match(line)
+                if not match:
+                    continue
+                suite, number, method = match.groups()
+                name = method + "()"
+                if name not in expected or tests.get(name) != "Failed":
+                    continue
+                location = f"{name} {suite}.swift:{int(number)}"
+                if location not in seen:
+                    print(location, file=sys.stderr)
+                    seen.add(location)
+    except OSError:
+        pass
     raise SystemExit(status or 1)
 PY

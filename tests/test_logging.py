@@ -1,3 +1,4 @@
+import json
 import os
 import pathlib
 import shutil
@@ -31,7 +32,7 @@ class RedactionTests(unittest.TestCase):
                     self.assertFalse(payload in output)
                     self.assertEqual(result.returncode, status or 1)
 
-    def test_failed_ui_runner_withholds_unspecified_values(self):
+    def run_ui(self, payload, report="", status=17):
         root = pathlib.Path(__file__).resolve().parents[1]
         with tempfile.TemporaryDirectory() as folder:
             runner = pathlib.Path(folder)
@@ -46,14 +47,48 @@ class RedactionTests(unittest.TestCase):
             # No actual UI, Xcode or test launch. Fail only the simulated run.
             for command in ("xcrun", "xcodegen", "codesign", "xcodebuild"):
                 stub = scripts / command
-                stub.write_text('#!/bin/bash\nif [[ "$1" == test ]]; then echo "$PAYLOAD"; exit 17; fi\n')
+                stub.write_text("""#!/bin/bash
+if [[ "$1" == test ]]; then
+    echo "$PAYLOAD"
+    exit "$STATUS"
+elif [[ "$1" == xcresulttool ]]; then
+    echo "$REPORT"
+fi
+""")
                 stub.chmod(0o700)
             shutil.copy(scripts / "xcodebuild", bundle / "MacOS/Vaulta")
             env = dict(os.environ, PATH=f"{scripts}:{os.environ['PATH']}",
-                       PAYLOAD="unlisted-private-ui-value")
-            result = subprocess.run([scripts / "ui-test.sh"], env=env, text=True, capture_output=True)
-            self.assertEqual(result.returncode, 17)
-            self.assertFalse(env["PAYLOAD"] in result.stdout + result.stderr)
+                       PAYLOAD=payload, REPORT=report, STATUS=str(status))
+            return subprocess.run([scripts / "ui-test.sh"], env=env, text=True, capture_output=True)
+
+    def test_failed_ui_runner_withholds_unspecified_values(self):
+        result = self.run_ui("unlisted-private-ui-value")
+        self.assertEqual(result.returncode, 17)
+        self.assertNotIn("unlisted-private-ui-value", result.stdout + result.stderr)
+
+    def test_ui_failure_sites_only_for_verified_failures(self):
+        cases = [("testDarkWorkspace()", "Failed"), ("testLightWorkspace()", "Passed"),
+                 ("testFailedSaveAndBackupRecovery()", "Failed")]
+        report = json.dumps({"testNodes": [
+            {"nodeType": "Test Case", "name": name, "result": result}
+            for name, result in cases]})
+        payload = """private stdout
+/tmp/private/VaultaUITests.swift:42: error: -[VaultaUITests.VaultaUITests testDarkWorkspace] : private input
+/tmp/private/VaultaRecoveryUITests.swift:79: error: -[VaultaUITests.VaultaRecoveryUITests testFailedSaveAndBackupRecovery] : private value
+/tmp/private/VaultaUITests.swift:43: error: -[VaultaUITests.VaultaUITests testLightWorkspace] : passed
+/tmp/private/OtherVaultaUITests.swift:44: error: -[VaultaUITests.VaultaUITests testDarkWorkspace] : wrong file
+/tmp/private/VaultaUITests.swift:45: error: -[VaultaUITests.VaultaUITests testDarkWorkspacePrivate] : unknown
+/tmp/private/VaultaUITests.swift:46secret: error: -[VaultaUITests.VaultaUITests testDarkWorkspace] : invalid"""
+        for status in (17, 0):
+            with self.subTest(status=status):
+                result = self.run_ui(payload, report, status)
+                self.assertEqual(result.returncode, status or 1)
+                self.assertEqual(result.stdout.splitlines(), [
+                    "testDarkWorkspace() FAIL", "testLightWorkspace() PASS",
+                    "testFailedSaveAndBackupRecovery() FAIL"])
+                self.assertEqual(result.stderr.splitlines(), [
+                    "testDarkWorkspace() VaultaUITests.swift:42",
+                    "testFailedSaveAndBackupRecovery() VaultaRecoveryUITests.swift:79"])
 
     def test_ui_and_core_canaries_never_reach_ci(self):
         for marker in ["SyntheticSecret91", "SyntheticMaster43", "secret-fixture",

@@ -34,7 +34,7 @@ macOS 27.0 arm64에서 시험했다. 공증 빌드 10은 실제 화면 잠금 �
 | 1 | B07 | 사용자 필드 보존 | [`native_round_trip_and_rekey`][codec] 텍스트·숨김·불리언·링크의 이름·값·보호 속성 일치. [제품 왕복][external]에서 외부 저장본과 사본 전체 모델 대조 | 상대 앱에서 이미 제거한 데이터는 복원되지 않음 |
 | 1 | C01 | 비밀번호와 파일 암호화 | [`offline_session_reopen_and_secret_boundaries`][core] 오입력 거부, 파일에 합성 비밀값 없음 | 검사는 지정한 표식에 한정 |
 | 1 | C02 | KDF·암호 조합 | [`compatibility_gates_and_parameter_matrix`][kdbx] 4.0·4.1 설정 유지. [`unsupported_cipher_and_kdf_leave_source_untouched`][core]에서 KeepassXCR 0.3.1로 쓰고 재열기한 [Twofish KDBX 4.1](../crates/vault-core/tests/fixtures/twofish-4.1.kdbx.bin)과 변경한 헤더 3종을 검사했다. 미지원 판정 뒤 세션·백업이 생기지 않고 파일·inode·수정 시각이 유지됐다. | Twofish 본문은 Vaulta의 지원 범위 밖이며 다른 미지원 KDF는 헤더로 검사 |
-| 1 | C03 | 복합 키 | [`rotate_restore_and_composite_factor`][core] 키 파일 누락·오류 시 잠금 유지, 정상 조합만 허용 | 외부 앱 교차 시험은 32바이트 합성 키 파일 사용 |
+| 1 | C03 | 복합 키 | [`rotate_restore_and_composite_factor`][core] 키 파일 누락·오류 시 잠금 유지, 정상 조합만 허용. [공증 빌드 12와 KeePassXC](verification-results.md#공증-빌드-12의-복합-키-파일-교차-검증)에서 32바이트, 64자 16진수, XML 1·2로 양쪽에서 같은 금고를 열고 KeePassXC가 직접 생성한 키 파일로 공증 CLI 조회 | 공증 CLI와 KeePassXC CLI를 사용했다. GUI 파일 선택 경로는 C14 참조 |
 | 1 | C07 | 자동·시스템 잠금 | [`systemEventRevokesPendingAction`][events] 실제 금고 서비스에서 잠자기·비활성 세션·화면 잠금·종료 알림 주입, 창 닫기·유휴 만료로 이전 세션과 승인 취소 및 클립보드 정리 | 시스템이 발생시킨 실제 알림과 메뉴 막대 조작 확인 |
 | 1 | C08 | 기본 마스킹·클립보드 | [`clipboardExpiresOnlyOwnedValue`][prefs] 격리 보드 두 개에서 10초 뒤 자체 값만 제거. [`clipboardOwnership`][swift] 잠금 시 제거. [`offlineVault`][swift] 검색 요약에서 비밀번호 제외 | 일반 클립보드에서 종료 경합 확인 |
 | 1 | C11 | 읽기 전용·권한 회수 | [`offline_session_reopen_and_secret_boundaries`][core] 읽기 전용 수정·이전 세대 거부. [확장][service]·[SSH][vaultssh] 승인 대기와 [CLI 첨부 전송][process] 중 잠금 확인 | 실제 Mac에서 Auto-Type과 교차 잠금 시험 |

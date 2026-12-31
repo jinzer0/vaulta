@@ -64,7 +64,7 @@ macOS 27.0 arm64에서 시험했다. 공증 빌드 3의 Auto-Type은 지정한 �
 | 2 | B26 | 빠른 검색 | [`pendingQueryCannotOpenPreviousMatch`][swift] 이전 결과 차단. [AppKit 접근성 동작][appkit]으로 상세 선택과 포커스 요청 확인. [공증 빌드 2](verification-results.md)에서 ⌘K, Enter와 상세 포커스 이동 확인 | 다른 앱에서 실제 전역 ⌃⌥Space 호출 확인 |
 | 2 | E01 | 비밀번호 규칙 | [`generator_constraints_and_entropy`][codes] 길이·문자군·제외 검증. [`invalid_generator_settings_fail_closed`][codes] 불가능한 조합 거부 | 잘못된 설정의 화면 안내 |
 | 2 | E02 | Diceware 문구 | [`generator_constraints_and_entropy`][codes] 단어 수·구분자·대소문자 반복 대조 | 선택값과 실제 편집기에 적용한 값 비교 |
-| 2 | E04 | 사용자명·PIN | [`generator_constraints_and_entropy`][codes] 접두·접미·대문자와 숫자 전용 길이 반복 대조. [`generatorPasswordAndUsernameKeepSeparateDigitOptions`][feature] 종류 전환 후 비밀번호와 사용자명의 숫자 설정을 각각 확인 | 실제 생성기 화면에서 종류 전환과 토글 확인 |
+| 2 | E04 | 사용자명·PIN | [`generator_constraints_and_entropy`][codes] 접두·접미·대문자와 숫자 전용 길이 반복 대조. [`generatorOptionsAreIndependentAcrossKinds`][feature] 종류 전환 뒤 비밀번호·사용자명·PIN의 길이, 비밀번호·사용자명의 숫자 설정, 문구·사용자명의 대소문자 설정 확인 | 실제 생성기 화면에서 종류 전환과 토글 확인 |
 | 2 | E05 | 생성 강도 표시 | [`entropy_follows_choice_space`][codes] 선택지에 따라 추정 엔트로피 변화 | 화면 표시 및 실제 생성값의 시스템 로그 노출 검사 |
 | 2 | E06 | TOTP 등록 | [`desktopOTPLabels`][otpui] 제목에 비밀키가 들어가지 않음. [`desktopOTPDamagedQR`][otpui] 손상된 QR을 읽으면 이전 URI 제거 | 실제 창에서 손상된 QR·수동 입력 오류 안내 확인 |
 | 2 | E07 | 오프라인 OTP·복사 | [`desktopOTPMigrationAndReopen`][otpui] 59초에서 60초로 넘어간 뒤 새 코드로 재시도하고 선택이 바뀌면 복사 거부. 전용 클립보드 사용 | 시스템 클립보드·실제 화면 카운트다운 확인 |

@@ -64,19 +64,40 @@ import VaultBridge
     #expect(Set(options.payload.keys) == ["kind","words","separator","case"])
 }
 
-@Test func generatorPasswordAndUsernameKeepSeparateDigitOptions() {
+@Test func generatorOptionsAreIndependentAcrossKinds() {
     var options = GeneratorOptions()
+    #expect(options.length == 20)
+    options.length = 30
     options.passwordDigits = false
     #expect(options.payload["digits"] as? Bool == false)
+
     options.kind = "username"
+    #expect(options.length == 12)
+    options.length = 18
+    options.casing = "upper"
     #expect(options.payload["digits"] as? Bool == true)
     options.usernameDigits = false
-    #expect(options.payload["digits"] as? Bool == false)
+
+    options.kind = "passphrase"
+    #expect(options.casing == "lower")
+    options.casing = "title"
+    options.kind = "pin"
+    #expect(options.length == 6)
+    options.length = 8
+
     options.kind = "password"
+    #expect(options.payload["length"] as? Int == 30)
     options.passwordDigits = true
     #expect(options.payload["digits"] as? Bool == true)
+
     options.kind = "username"
+    #expect(options.payload["length"] as? Int == 18)
+    #expect(options.payload["case"] as? String == "upper")
     #expect(options.payload["digits"] as? Bool == false)
+    options.kind = "pin"
+    #expect(options.payload["length"] as? Int == 8)
+    options.kind = "passphrase"
+    #expect(options.payload["case"] as? String == "title")
 }
 
 @Test func featureChecksActions() throws {

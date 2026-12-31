@@ -84,9 +84,6 @@ private struct Generator: View {
                     Text($0 == "pin" ? "PIN" : $0.capitalized).tag($0)
                 }
             }.pickerStyle(.segmented).labelsHidden()
-                .onChange(of: options.kind) { _, kind in
-                    options.length = kind == "pin" ? 6 : kind == "username" ? 12 : 20
-                }
             Grid(alignment: .leading, verticalSpacing: 10) {
                 if options.kind == "passphrase" {
                     Stepper("Words   \(options.words)", value: $options.words, in: 1...32)

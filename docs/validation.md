@@ -71,7 +71,7 @@ macOS 27.0 arm64에서 시험했다. 공증 빌드 3의 Auto-Type은 지정한 �
 | 2 | E09 | OTP 설정과 변형 | [`legacy_formats`][codes] Steam·mOTP 기준값. [`desktopOTPMigrationAndReopen`][otpui] SHA 계열과 변형을 QR로 등록해 금고 재열기 | 실제 표시에 설정값이 반영되는지 확인 |
 | 2 | E10 | OTP QR 내보내기·이전 | [`desktopOTPMigrationAndReopen`][otpui] Core Image와 Vision으로 합성 다중 계정 이전 QR의 PNG·JPEG 왕복. [`migration_is_all_or_nothing`][codes] 일부 오류 시 전체 거부 | Google Authenticator 실기기에서 발급한 이전 QR 대조 |
 | 2 | E11 | 단독·로그인 연결 OTP | [`desktopOTPMigrationAndReopen`][otpui] 금고 재열기 후 단독 OTP와 로그인 연결 항목 대조. [`featureChecksKDBX`][feature] OTP와 복구 자료 동시 보존 | 실제 로그인 화면에서 복구 자료 접근 확인 |
-| 2 | F03 | TXT·PDF 미리보기 | [앱의 미리보기 코드](../scripts/test-preview.sh)를 파일 쓰기·통신 차단 상태에서 실행해 TXT 원문과 PDF 두 페이지의 렌더링 결과 대조 | GUI·섬네일·Spotlight·충돌 보고서의 평문 잔류 검사 |
+| 2 | F03 | TXT·PDF 미리보기 | [앱의 미리보기 코드](../scripts/test-preview.sh)를 파일 쓰기·통신 차단 상태에서 실행해 TXT 원문과 PDF 두 페이지의 렌더링 결과 대조. [공증 빌드 11 앱](verification-results.md#공증-빌드-11과-확장-제출-zip)에서 TXT·두 페이지 PDF, 잠금 시 미리보기 닫힘, 시험 홈·임시 폴더·앱 로그에서 합성 표식 부재 확인 | 시스템 섬네일·Spotlight·충돌 보고서의 평문 잔류 검사 |
 | 2 | F04 | 오프라인 첨부와 한도 | [`attachmentTransferPreflight`][transfers] 로컬 파일별 10 MiB, 일괄 20 MiB 한도와 원격 입력 거부. 암호화 금고에서 오프라인 열기 | 원격 다운로드 차단. 실제 네트워크 볼륨·클라우드 자리표시자 시험 |
 | 2 | F05 | 끌어놓기·내보내기 | [`attachmentTransferCancellationAndSession`][transfers] 로컬 전송 중 취소와 세션 변경 시 반영 차단. [`offlineAttachmentRoundTripAndApproval`][feature] 승인 후 권한 0600 내보내기 | 로컬 전송 대기열만 지원. 실제 드롭·취소·재시도와 평문 경고 확인 |
 | 2 | F06 | 코드 사용·재발급 | [`loginRecoveryHistoryAndCopy`][workspace] TXT 코드 목록, 개별 사용 상태와 재발급 이력 대조 | 서비스별 입력과 붙여넣기 조작 확인 |

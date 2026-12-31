@@ -1,6 +1,6 @@
 # M1 출시 조건 점검
 
-**공개 출시 보류.** 현재 macOS 후보는 소스 `bec6329`에서 만든 공증 빌드 11이다. 티켓이 붙은 ZIP, 10→11 교체·원복, 실제 APFS 공간 부족 후 저장·재열기, 정식 Chrome 툴바의 실제 앱 승인과 거부, Firefox 팝업 탭의 승인 취소, 공증 CLI 잠금 중 첨부 저장창 닫힘을 이 Mac에서 확인했다. 확장 제출 ZIP은 소스 `7698610`에서 재현했다. [검증 대장](validation.md) · [빌드 11 검증](verification-results.md#공증-빌드-11과-확장-제출-zip) · [출시 조건](release.md)
+**공개 출시 보류.** 현재 macOS 후보는 소스 `bec6329`에서 만든 공증 빌드 11이다. 티켓이 붙은 ZIP, 10→11 교체·원복, 실제 APFS 공간 부족 후 저장·재열기, 두 금고 중 하나만 백업에서 복원, 실제 TXT·PDF 미리보기, 정식 Chrome 툴바의 실제 앱 승인과 거부, Firefox 팝업 탭의 승인 취소, 공증 CLI 잠금 중 첨부 저장창 닫힘을 이 Mac에서 확인했다. 확장 제출 ZIP은 소스 `7698610`에서 재현했다. [검증 대장](validation.md) · [빌드 11 검증](verification-results.md#공증-빌드-11과-확장-제출-zip) · [출시 조건](release.md)
 
 완료 전에는 첫 평가 환경의 완전 오프라인 Finder 실행, 스토어 서명본으로 브라우저 설치·업데이트·원복, 합성 데이터 사용자 베타와 독립 검토가 필요하다. 현재 확장은 Chrome·Firefox 제출용 ZIP과 Firefox 소스 ZIP까지 준비됐다. 소유자가 스토어 서명 설치본이 아직 없음을 확인했다. 배포물별 재배포 검토와 전용 비공개 신고 채널의 접근 권한 및 접수·회신 확인도 남아 있다.
 
@@ -45,7 +45,7 @@
 | --- | --- |
 | A11 · 배포물 재배포 조건 | 최종 배포 파일과 SHA-256, 포함된 코드·생성물과 데이터의 목록을 확정한다. MPL 적용 소스에 대해 해당 버전에 맞는 소스와 수신자 안내를 확인하고, RE2JS 상위 포트의 정확한 개정 미확인 부분을 포함해 고지 검토 결과에 소유자 승인을 남긴다. [배포물별 검토](release.md#무료-기능과-고지) · [Mozilla MPL 안내](https://www.mozilla.org/en-US/MPL/2.0/FAQ/) |
 | M10 · 스토어 서명과 설치, #5 · 브라우저 연결 | 소유자가 승인한 Chrome Web Store 항목 ID와 배포 채널, AMO 채널과 소스 제출용 재현 절차, 스토어 제공 설치본 및 업데이트·원복에 쓸 버전이 필요하다. Chrome 스토어 ID가 로컬 ID와 다르면 배포 전에 매니페스트 키, 호스트 등록 및 IPC 허용 목록을 맞춘 뒤 해당 앱·확장을 재검증한다. Mozilla 서명 XPI는 AMO 공개 배포와 자체 배포 여부도 기록한다. 깨끗한 일반 브라우저 프로필에서 정상 설치와 서명, 변조 거부, 업데이트·원복, 실제 앱 승인창을 거친 페어링·채우기·저장·잠금·연결 해제를 버전 및 해시와 함께 확인한다. [Chrome ID](https://developer.chrome.com/docs/extensions/reference/manifest/key) · [Chrome 원복](https://developer.chrome.com/docs/webstore/rollback) · [Firefox 서명](https://extensionworkshop.com/documentation/publish/signing-and-distribution-overview/) · [AMO 소스 제출](https://extensionworkshop.com/documentation/publish/source-code-submission/) |
-| M10 · 실제 오프라인 macOS, A07·H06·D17 · 기기 흐름 | 빌드 6·7을 평가한 적 없는 Apple Silicon Mac이나 새 VM과 네트워크 차단이 필요하다. 고정 ZIP 키트로 Finder 첫 실행과 교체·원복을 별도 복제본에 기록한다. 실제 화면과 독립된 사용자 환경에서 금고 재실행·복원, 시스템 잠금 중 Auto-Type 및 연결 동작을 확인한다. 이전 프로세스 제한 시험에서 일반 업데이트는 `stapler` 오류 68로 교체 전에 중단됐고 고정 ZIP 경로의 교체·원복은 통과했다. [기기 검사](device-checks.md) · [검증 범위](updates.md) |
+| M10 · 실제 오프라인 macOS, A07·H06·D17 · 기기 흐름 | 빌드 10·11을 평가한 적 없는 Apple Silicon 환경에서 네트워크를 차단한 뒤 Finder 첫 실행과 교체·원복을 기록한다. 이 Mac에서 10→11 교체·원복은 표준 경로와 프로세스 IP 송신 차단에서 통과했다. 두 금고 재열기·복원은 빌드 11, 실기기 화면 잠금 중 Auto-Type 중단은 빌드 10에서 확인했다. 독립된 기기나 OS 계정에서 백업을 가져와 복원하는 시험은 남아 있다. [기기 검사](device-checks.md) · [검증 범위](updates.md) |
 | M10 · 비공개 신고 | 소유자가 전용 채널과 담당자를 확정해야 한다. GitHub 조회에서 비공개 취약점 신고가 비활성화된 것을 확인했다. 전용 채널에서 합성 신고로 신고자·담당자만 접근할 수 있는지, 접수와 회신이 되는지 확인한다. [신고 정책](../SECURITY.md) |
 | 합성 데이터 사용자 베타 | 소유자가 승인한 시험 참여자, 후보 버전과 합성 금고·사이트·작업 시나리오가 필요하다. 참여자가 직접 실행한 환경·결과, 실패와 재시험을 가려 기록한다. 이 점검의 모의 승인 및 자동 브라우저 시험과 별도의 출시 증거다. [베타 출시 조건](release.md#공개를-막는-조건) |
 | 독립 보안 검토 및 재시험 | 구현과 독립된 검토자, 검토 범위, 정확한 커밋·배포물 및 비공개 결과 전달 경로가 필요하다. 발견 사항, 수정 커밋과 독립 재시험 결과를 기록한다. [보안 설계](security-design.md) · [로드맵의 M1 출시 조건](https://github.com/jinzer0/vaulta/issues/1) |

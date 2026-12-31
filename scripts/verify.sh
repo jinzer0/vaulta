@@ -61,6 +61,7 @@ check "KDBX writers" scripts/compatibility.sh
 cp "$work/check.log" "$work/matrix.log"
 check "UniFFI and app bundle" scripts/build-app.sh
 check "Offline Swift sessions" scripts/test-offline.sh
+check "Connector approval revocation" python3 -I tests/offline/connector-locks.py dist/Vaulta.app
 check "Private attachment previews" scripts/test-preview.sh
 check "Swift" swift test --package-path apps/macos
 check "extension types" npm --prefix apps/extension run typecheck

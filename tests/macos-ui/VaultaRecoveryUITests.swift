@@ -52,6 +52,11 @@ final class VaultaRecoveryUITests: XCTestCase {
             control.click()
         }
 
+        func fileCommand(_ english: String, _ korean: String, line: UInt = #line) {
+            click("File", "파일", in: app.menuBars.menuBarItems, line: line)
+            click(english, korean, in: app.menuBars.menuItems, line: line)
+        }
+
         func lock(all: Bool = false) {
             click("Vault", "금고", in: app.menuBars.menuBarItems)
             let items = app.menuBars.menuItems
@@ -81,16 +86,16 @@ final class VaultaRecoveryUITests: XCTestCase {
         }
 
         func unlock(_ file: URL, master: String, creating: Bool = false) {
-            // With a vault open the welcome buttons move into the toolbar menu.
-            let inWorkspace = element("vault.search").exists
-            if inWorkspace {
-                click("Vault actions", "금고 관리", in: app.toolbars.descendants(matching: .any))
-            }
-            let actions = inWorkspace ? app.menuItems : app.buttons
-            if creating {
-                click("Create vault…", "새 금고…", in: actions)
+            if element("vault.search").exists {
+                if creating {
+                    fileCommand("Create Vault…", "금고 생성…")
+                } else {
+                    fileCommand("Open Vault…", "금고 열기…")
+                }
+            } else if creating {
+                click("Create vault…", "새 금고…")
             } else {
-                click("Open vault…", "금고 열기…", in: actions)
+                click("Open vault…", "금고 열기…")
             }
             enter("vault.path", file.path, replacing: true)
             XCTAssertEqual(visible("vault.path").value as? String, file.path)

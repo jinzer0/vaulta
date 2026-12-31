@@ -11,12 +11,18 @@ if [[ -z "${PLAYWRIGHT_BROWSERS_PATH:-}" && -d apps/extension/node_modules/.brow
 fi
 check() {
     printf '\nChecking %s\n' "$1"
+    local label=$1 result
     shift
-    local result
     "$@" > "$work/check.log" 2>&1 || {
         result=$?
         # Diagnostics can contain arbitrary inputs, beyond known test markers.
         printf 'Check failed (exit %d). Output withheld.\n' "$result" >&2
+        case "$label" in
+            Rust|"release controls")
+                # Never expose parser errors or replace the original status.
+                python3 -I -S scripts/failure-summary.py "$label" "$work/check.log" >&2 2>/dev/null || :
+                ;;
+        esac
         return "$result"
     }
     python3 scripts/check-logs.py --emit "$work/check.log"

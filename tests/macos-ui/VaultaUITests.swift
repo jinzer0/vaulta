@@ -69,13 +69,32 @@ final class VaultaUITests: XCTestCase {
             XCTFail(message, line: line)
         }
 
-        func assertMasked(line: UInt = #line) {
+        func waitForEditorDismissal(line: UInt = #line) {
+            // The detail can appear while the previous sheet is still dismissing.
+            eventually("Editor did not dismiss", line: line) {
+                !app.sheets.firstMatch.exists && !element("entry.save").exists && !element("entry.password").exists
+            }
+        }
+
+        func assertAbsent(_ strings: [String], line: UInt = #line) throws {
+            var pending = try app.snapshot().children
+            while let node = pending.popLast() {
+                for text in strings {
+                    if node.label.contains(text) || node.title.contains(text)
+                        || (node.value as? String)?.contains(text) == true {
+                        XCTFail(text == secret ? "Exposed synthetic password" : "Locked workspace retained entry title",
+                                line: line)
+                        return
+                    }
+                }
+                pending.append(contentsOf: node.children)
+            }
+        }
+
+        func assertMasked(line: UInt = #line) throws {
             visible("entry.reveal", line: line)
             XCTAssertTrue(app.staticTexts["Hidden"].waitForExistence(timeout: 5), line: line)
-            XCTAssertFalse(app.descendants(matching: .any).matching(
-                NSPredicate(format: "label CONTAINS %@ OR title CONTAINS %@ OR value CONTAINS %@",
-                            secret, secret, secret)
-            ).firstMatch.exists, "Exposed synthetic password", line: line)
+            try assertAbsent([secret], line: line)
         }
 
         func launch() {
@@ -102,7 +121,7 @@ final class VaultaUITests: XCTestCase {
             visible("vault.search")
         }
 
-        func lock() {
+        func lock() throws {
             app.activate()
             XCTAssertTrue(app.wait(for: .runningForeground, timeout: 5), "Vaulta must be foreground before locking")
             let vault = app.menuBars.menuBarItems["Vault"]
@@ -119,9 +138,7 @@ final class VaultaUITests: XCTestCase {
                 XCTAssertFalse(element(id).exists, "Locked workspace retained \(id)")
             }
             XCTAssertFalse(app.staticTexts[secret].exists)
-            XCTAssertFalse(app.descendants(matching: .any).matching(
-                NSPredicate(format: "label CONTAINS %@ OR value CONTAINS %@", title, title)
-            ).firstMatch.exists)
+            try assertAbsent([secret, title])
         }
 
         launch()
@@ -135,10 +152,11 @@ final class VaultaUITests: XCTestCase {
         XCTAssertEqual(visible("entry.password").elementType, .secureTextField)
         enter("entry.password", secret)
         app.typeKey("s", modifierFlags: .command)
+        waitForEditorDismissal()
         visible("entry.edit")
-        assertMasked()
+        try assertMasked()
         XCTAssertFalse(try Data(contentsOf: URL(fileURLWithPath: path)).contains(Data(secret.utf8)))
-        lock()
+        try lock()
         app.terminate()
         XCTAssertTrue(app.wait(for: .notRunning, timeout: 15))
 
@@ -149,13 +167,14 @@ final class VaultaUITests: XCTestCase {
         enter("entry.title", "AnotherLogin")
         enter("entry.username", "OtherUser")
         app.typeKey("s", modifierFlags: .command)
+        waitForEditorDismissal()
         visible("entry.edit")
         XCTAssertTrue(app.staticTexts["OtherUser"].waitForExistence(timeout: 5))
 
-        func assertDetail(line: UInt = #line) {
+        func assertDetail(line: UInt = #line) throws {
             visible("entry.edit", line: line)
             XCTAssertTrue(app.staticTexts[username].waitForExistence(timeout: 5), line: line)
-            assertMasked(line: line)
+            try assertMasked(line: line)
         }
 
         app.typeKey("k", modifierFlags: .command)
@@ -171,26 +190,26 @@ final class VaultaUITests: XCTestCase {
         }
         app.typeKey(.return, modifierFlags: [])
         eventually("Quick Search remained open") { !search.exists }
-        assertDetail()
+        try assertDetail()
 
         // The next focused control in the selected detail must be Edit.
         app.typeKey(.tab, modifierFlags: [])
         app.typeKey(.space, modifierFlags: [])
-        let save = visible("entry.save")
+        visible("entry.save")
         XCTAssertEqual(visible("entry.title").value as? String, title)
         let password = visible("entry.password")
         XCTAssertEqual(password.elementType, .secureTextField)
         XCTAssertFalse((password.value as? String ?? "").contains(secret))
         app.typeKey(.escape, modifierFlags: [])
-        eventually("Escape did not dismiss the editor") { !save.exists && !password.exists }
-        assertDetail()
+        waitForEditorDismissal()
+        try assertDetail()
         app.typeKey(.space, modifierFlags: [])
         XCTAssertEqual(visible("entry.title").value as? String, title)
         app.typeKey(.escape, modifierFlags: [])
-        eventually("Escape did not dismiss the reopened editor") { !save.exists }
+        waitForEditorDismissal()
         visible("entry.reveal").click()
         XCTAssertTrue(app.staticTexts[secret].waitForExistence(timeout: 5))
-        lock()
+        try lock()
     }
 
     // Sample the blank workspace, before entering any synthetic credentials.

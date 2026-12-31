@@ -32,6 +32,105 @@ class RedactionTests(unittest.TestCase):
                     self.assertFalse(payload in output)
                     self.assertEqual(result.returncode, status or 1)
 
+    def run_general_failure(self, check, payload, status, broken_helper=False):
+        root = pathlib.Path(__file__).resolve().parents[1]
+        with tempfile.TemporaryDirectory() as folder:
+            runner = pathlib.Path(folder)
+            scripts = runner / "scripts"
+            scripts.mkdir()
+            # Exercise the driver and the two actual invocations in isolation.
+            driver = (root / "scripts/verify.sh").read_text()
+            preamble = driver.split('check "format"')[0]
+            command = driver.split(f'check "{check}"', 1)[1].split('\ncheck "', 1)[0]
+            (scripts / "verify.sh").write_text(preamble + f'check "{check}"' + command + "\n")
+            helper = scripts / "failure-summary.py"
+            if broken_helper:
+                helper.write_text("raise RuntimeError('private diagnostic')\n")
+            else:
+                shutil.copy(root / "scripts" / helper.name, helper)
+            (runner / "tests").mkdir()
+            shutil.copy(root / "tests/test_release.py", runner / "tests")
+            source = pathlib.Path("crates/native-host/src/main.rs")
+            (runner / source).parent.mkdir(parents=True)
+            shutil.copy(root / source, runner / source)
+            stub = scripts / ("cargo" if check == "Rust" else "python3")
+            stub.write_text("""#!/bin/bash
+if [[ "$1" == -I ]]; then
+    exec "$REAL_PYTHON" "$@"
+fi
+if [[ "$CHECK" == Rust ]]; then
+    [[ "$*" == 'test --locked --workspace' ]] || exit 80
+else
+    [[ "$*" == '-m unittest discover -s tests' && "$VAULTA_CHECK_BUNDLES" == 1 &&
+       "$VAULTA_CHECK_MATRIX" == */matrix.log ]] || exit 81
+fi
+echo 'fixture-secret /tmp/private'
+echo "$PAYLOAD" >&2
+exit "$STATUS"
+""")
+            stub.chmod(0o700)
+            env = dict(os.environ, PATH=f"{scripts}:{os.environ['PATH']}",
+                       REAL_PYTHON=shutil.which("python3"), CHECK=check,
+                       PAYLOAD=payload, STATUS=str(status))
+            result = subprocess.run(["bash", scripts / "verify.sh"], env=env,
+                                    text=True, capture_output=True)
+            self.assertEqual(result.returncode, status)
+            self.assertEqual(result.stdout, f"\nChecking {check}\n")
+            self.assertEqual(result.stderr.splitlines()[0],
+                             f"Check failed (exit {status}). Output withheld.")
+            return result.stderr.splitlines()[1:]
+
+    def test_release_failure_discloses_only_declared_tests(self):
+        payload = """FAIL: test_local_app_identity (test_release.ReleaseTests.test_local_app_identity)
+ERROR: test_bundled_notices (test_release.BundleTests) (value='/tmp/private')
+FAIL: test_private_value (test_release.ReleaseTests.test_private_value)
+ERROR: test_bundled_notices (test_release.ReleaseTests)
+FAIL: test_local_app_identity (private.ReleaseTests)
+FAIL: test_matrix_covers_all_ids_once (test_release.ReleaseTests.test_private)
+AssertionError: private"""
+        self.assertEqual(self.run_general_failure("release controls", payload, 1), [
+            "FAIL test_release.ReleaseTests.test_local_app_identity",
+            "ERROR test_release.BundleTests.test_bundled_notices"])
+
+    def test_rust_failure_discloses_only_declared_summary_entries(self):
+        payload = """test tests::launch_identity ... ok
+test tests::malformed_frames ... FAILED
+test tests::private_value ... FAILED
+failures:
+
+---- tests::malformed_frames stdout ----
+thread panicked at /private/path
+
+failures:
+    tests::malformed_frames
+    tests::private_value
+    tests::launch_identity
+    /tmp/private
+
+test result: FAILED. 1 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out"""
+        self.assertEqual(self.run_general_failure("Rust", payload, 101),
+                         ["FAIL tests::malformed_frames"])
+
+    def test_rust_requires_a_failure_list_in_the_same_test_run(self):
+        payload = """test tests::malformed_frames ... FAILED
+    tests::malformed_frames
+
+test result: FAILED. 0 passed; 1 failed
+test tests::launch_identity ... ok
+failures:
+    tests::malformed_frames
+
+test result: FAILED. 0 passed; 1 failed"""
+        self.assertEqual(self.run_general_failure("Rust", payload, 101), [])
+
+    def test_general_diagnostics_fail_closed(self):
+        for check in ("Rust", "release controls"):
+            for broken in (False, True):
+                with self.subTest(check=check, broken=broken):
+                    self.assertEqual(self.run_general_failure(
+                        check, "private\ntest tests::malformed_frames ... FAILED\n"
+                        "FAIL: test_private (private.Class)", 37, broken), [])
+
     def run_ui(self, payload, report="", status=17):
         root = pathlib.Path(__file__).resolve().parents[1]
         with tempfile.TemporaryDirectory() as folder:

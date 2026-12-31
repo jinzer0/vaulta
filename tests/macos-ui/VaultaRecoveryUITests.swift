@@ -2,15 +2,61 @@ import AppKit
 import ApplicationServices
 import XCTest
 
+struct ConfirmationControls: Equatable {
+    let action: CGRect
+    let cancel: CGRect
+
+    var hasUsableFrames: Bool {
+        action != cancel && [action, cancel].allSatisfy { frame in
+            !frame.isEmpty && frame.minX.isFinite && frame.minY.isFinite
+                && frame.maxX.isFinite && frame.maxY.isFinite
+        }
+    }
+}
+
+enum ConfirmationSelection: Equatable {
+    case notFound, controlsNotReady, ambiguous, target(Int)
+
+    // Candidates are ordered from native modals to outer containers.
+    static func resolve(_ candidates: [ConfirmationControls?], actionFrames: () -> [CGRect],
+                        cancelFrames: () -> [CGRect]) -> Self {
+        guard !candidates.isEmpty else { return .notFound }
+        let complete = candidates.compactMap { $0 }
+        guard let preferred = candidates.firstIndex(where: { $0 != nil }),
+              let controls = candidates[preferred],
+              complete.allSatisfy(\.hasUsableFrames) else { return .controlsNotReady }
+        if candidates.count > 1 {
+            // Coincident frames alone could hide distinct buttons. Require each exact
+            // scoped control to have a unique match at its frame in the app-wide query.
+            guard complete.allSatisfy({ $0 == controls }),
+                  actionFrames().filter({ $0 == controls.action }).count == 1,
+                  cancelFrames().filter({ $0 == controls.cancel }).count == 1 else { return .ambiguous }
+        }
+        return .target(preferred)
+    }
+}
+
 final class VaultaRecoveryUITests: XCTestCase {
+    private typealias ScopedConfirmation = (action: XCUIElement, cancel: XCUIElement, controls: ConfirmationControls)
+
     // Attribute helper failures to the lookup and leave click attribution to XCTest.
     @MainActor
     private func confirmationButton(in app: XCUIApplication, title: String, action: String, cancel: String,
                                     line: UInt = #line) -> XCUIElement? {
-        let modalScopes = [app.alerts, app.dialogs, app.sheets].flatMap { scope in
-            [scope.matching(identifier: title), scope.containing(.staticText, identifier: title)]
+        func exactName(_ name: String) -> NSPredicate {
+            NSPredicate(format: "identifier == %@ OR label == %@ OR title == %@", name, name, name)
         }
-        let candidates = modalScopes + [app.windows.matching(identifier: title)]
+        let exactTitle = exactName(title)
+        let titleText = NSPredicate(
+            format: "elementType == %@ AND (identifier == %@ OR label == %@ OR title == %@ OR value == %@)",
+            NSNumber(value: XCUIElement.ElementType.staticText.rawValue), title, title, title, title
+        )
+        let actionName = exactName(action)
+        let cancelName = exactName(cancel)
+        let modalScopes = [app.alerts, app.dialogs, app.sheets].flatMap { query in
+            [query.matching(exactTitle), query.containing(titleText)]
+        }
+        let scopes = modalScopes + [app.windows.matching(exactTitle)]
         let trusted = AXIsProcessTrusted() // Checks trust without prompting.
         let clock = ProcessInfo.processInfo
         let deadline = clock.systemUptime + 15
@@ -19,18 +65,36 @@ final class VaultaRecoveryUITests: XCTestCase {
             let expired = clock.systemUptime >= deadline
             if app.state != .runningForeground {
                 failure = "confirmation-not-frontmost"
-            } else if let scope = candidates.first(where: { $0.count > 0 }) {
-                guard scope.count == 1 else {
+            } else {
+                let candidates = scopes.flatMap { query in
+                    query.allElementsBoundByAccessibilityElement.map { scope -> ScopedConfirmation? in
+                        let actions = scope.buttons.matching(actionName).allElementsBoundByAccessibilityElement
+                        let cancels = scope.buttons.matching(cancelName).allElementsBoundByAccessibilityElement
+                        guard actions.count == 1, let button = actions.first,
+                              cancels.count == 1, let cancelButton = cancels.first else { return nil }
+                        let controls = ConfirmationControls(action: button.frame, cancel: cancelButton.frame)
+                        return (button, cancelButton, controls)
+                    }
+                }
+                switch ConfirmationSelection.resolve(
+                    candidates.map { $0?.controls },
+                    actionFrames: { app.buttons.matching(actionName).allElementsBoundByAccessibilityElement.map(\.frame) },
+                    cancelFrames: { app.buttons.matching(cancelName).allElementsBoundByAccessibilityElement.map(\.frame) }
+                ) {
+                case .notFound:
+                    failure = "confirmation-modal-not-found"
+                case .controlsNotReady:
+                    failure = "confirmation-controls-not-ready"
+                case .ambiguous:
                     XCTFail("confirmation-modal-ambiguous", line: line)
                     return nil
-                }
-                let actions = scope.element.buttons.matching(identifier: action)
-                let cancels = scope.element.buttons.matching(identifier: cancel)
-                let button = actions.firstMatch
-                failure = "confirmation-controls-not-ready"
-                if actions.count == 1, cancels.count == 1, button.isEnabled {
+                case .target(let index):
+                    failure = "confirmation-controls-not-ready"
+                    guard let (button, cancelButton, controls) = candidates[index],
+                          button.exists, button.isEnabled, button.frame == controls.action,
+                          cancelButton.exists, cancelButton.frame == controls.cancel else { break }
                     // Native alerts can reject XCTest clicks even when the button is hittable.
-                    if trusted, !expired, let result = pressNativeConfirmation(action, at: button.frame) {
+                    if trusted, !expired, let result = pressNativeConfirmation(action, at: controls.action) {
                         // An error can follow delivery of AXPress.
                         XCTAssertTrue(result == .success, "confirmation-axpress-rejected", line: line)
                         return nil
@@ -41,8 +105,6 @@ final class VaultaRecoveryUITests: XCTestCase {
                         failure = "confirmation-not-frontmost"
                     }
                 }
-            } else {
-                failure = "confirmation-modal-not-found"
             }
             if expired { break }
             RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.1))
@@ -69,10 +131,16 @@ final class VaultaRecoveryUITests: XCTestCase {
         // Cross-check the Accessibility hit against the same exact XCTest button.
         var hit: AXUIElement?
         var buttonPID: pid_t = 0
+        var position = CGPoint.zero
+        var size = CGSize.zero
         guard AXUIElementCopyElementAtPosition(app, Float(frame.midX), Float(frame.midY), &hit) == .success,
               let button = hit, attribute(button, kAXRoleAttribute) as String? == kAXButtonRole,
               attribute(button, kAXTitleAttribute) as String? == action,
               attribute(button, kAXEnabledAttribute) as Bool? == true,
+              let positionValue: AXValue = attribute(button, kAXPositionAttribute),
+              let sizeValue: AXValue = attribute(button, kAXSizeAttribute),
+              AXValueGetValue(positionValue, .cgPoint, &position), AXValueGetValue(sizeValue, .cgSize, &size),
+              CGRect(origin: position, size: size) == frame,
               AXUIElementGetPid(button, &buttonPID) == .success, buttonPID == pid,
               !target.isTerminated, NSWorkspace.shared.frontmostApplication?.processIdentifier == pid else { return nil }
         return AXUIElementPerformAction(button, kAXPressAction as CFString)

@@ -14,3 +14,9 @@ scripts/ui-test.sh
 The script verifies the signature of `dist/Vaulta.app`, copies the packaged executable, helpers and resources into a temporary Xcode test host, and compares the executable before ad-hoc signing. The host uses its own bundle identifier. Each test creates a private temporary home and a separate IPC directory. XCTest teardown terminates the test app and then removes those directories. The script prints the named test results and discards the project, raw diagnostics, derived data and result bundle when it exits. The test profile contains only synthetic credentials. XCTest can record typed values and screenshots in diagnostic logs.
 
 The two theme cases sample the empty window background, create a vault, save a login, check masking, lock, restart and reopen. They test keyboard focus from quick search to the matched detail and editor, secure text entry, and locking after revealing a test value. The recovery case tests a write-permission failure, preservation of the unsaved edit, restoration of an earlier encrypted snapshot and reopening both vaults. Actual VoiceOver speech, cross-app keyboard shortcuts, the system clipboard and production signing require separate checks.
+
+Run the confirmation selection regression checks from the repository root with full Xcode selected. They use synthetic control frames and require no app launch.
+
+```sh
+bash tests/macos-ui/check-confirmation.sh
+```

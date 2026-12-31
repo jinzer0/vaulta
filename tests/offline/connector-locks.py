@@ -1,8 +1,10 @@
 """Verify approval revocation across the browser host, CLI and stock OpenSSH."""
 import argparse
+import errno
 import json
 from pathlib import Path
 import selectors
+import socket
 import struct
 import subprocess
 import tempfile
@@ -10,6 +12,23 @@ import tempfile
 ROOT = Path(__file__).resolve().parents[2]
 BROWSER_ORIGIN = "chrome-extension://nogghgfkkepcmjpkgckkhjnofnnknmpg/"
 USERNAME = "synthetic-user"
+
+
+def require_ip_denial():
+    # Both TCP listeners are disposable and reachable only through loopback.
+    for family, loopback in ((socket.AF_INET, "127.0.0.1"), (socket.AF_INET6, "::1")):
+        with socket.socket(family) as listener, socket.socket(family) as client:
+            listener.bind((loopback, 0))
+            listener.listen(1)
+            client.settimeout(2)
+            try:
+                client.connect(listener.getsockname())
+            except OSError as error:
+                if error.errno not in (errno.EACCES, errno.EPERM):
+                    raise RuntimeError(f"{family.name} probe did not verify sandbox denial") from error
+            else:
+                raise RuntimeError(f"{family.name} connectivity is available during the offline test")
+    print("PASS IPv4 and IPv6 TCP connects denied; testing private Unix IPC", flush=True)
 
 
 def exercise(app, root, fixture):
@@ -127,7 +146,11 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("app", type=Path, help="Vaulta bundle built from the local FFI source")
     parser.add_argument("--profile", choices=("debug", "release"), default="debug")
+    parser.add_argument("--require-ip-denial", action="store_true",
+                        help="Require denied IPv4 and IPv6 socket connects before testing IPC")
     args = parser.parse_args()
+    if args.require_ip_denial:
+        require_ip_denial()
     app = args.app.resolve(strict=True)
     subprocess.run(["/usr/bin/codesign", "--verify", "--deep", "--strict", app], check=True)
     with tempfile.TemporaryDirectory(prefix="v-lock.", dir="/private/tmp") as temporary:

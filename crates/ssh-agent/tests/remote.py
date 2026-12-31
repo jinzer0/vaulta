@@ -3,7 +3,10 @@ import asyncio
 import os
 from pathlib import Path
 import subprocess
+import sys
 import asyncssh
+
+AUTH_DENIED = 10
 
 
 async def serve(process):
@@ -39,9 +42,18 @@ async def main():
     try:
         git = await asyncio.create_subprocess_exec(
             "git", "-c", "protocol.version=0", "ls-remote", "--exit-code",
-            f"ssh://fixture@127.0.0.1:{port}/fixture.git", "HEAD"
+            f"ssh://fixture@127.0.0.1:{port}/fixture.git", "HEAD",
+            stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE,
+            env=dict(os.environ, LC_ALL="C"),
         )
-        raise SystemExit(await asyncio.wait_for(git.wait(), 15))
+        stdout, stderr = await asyncio.wait_for(git.communicate(), 15)
+        sys.stdout.buffer.write(stdout)
+        sys.stderr.buffer.write(stderr)
+        if (git.returncode == 128 and not stdout
+                and b"fixture@127.0.0.1: Permission denied (publickey)." in stderr.splitlines()):
+            raise SystemExit(AUTH_DENIED)
+        # Only the confirmed OpenSSH response can produce the fixture's status.
+        raise SystemExit(1 if git.returncode == AUTH_DENIED else git.returncode)
     finally:
         listener.close()
         await listener.wait_closed()

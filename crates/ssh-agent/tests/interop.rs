@@ -65,8 +65,8 @@ fn temp() -> tempfile::TempDir {
     fs::set_permissions(dir.path(), fs::Permissions::from_mode(0o700)).unwrap();
     dir
 }
-fn run(dir: &Path, program: &str, args: &[&str], success: bool) -> String {
-    let result = Command::new(program)
+fn run_output(dir: &Path, program: &str, args: &[&str]) -> std::process::Output {
+    Command::new(program)
         .current_dir(dir)
         .env_clear()
         .env("PATH", "/usr/bin:/bin")
@@ -75,7 +75,11 @@ fn run(dir: &Path, program: &str, args: &[&str], success: bool) -> String {
         .env("SSH_AUTH_SOCK", dir.join("socket"))
         .args(args)
         .output()
-        .unwrap();
+        .unwrap()
+}
+
+fn run(dir: &Path, program: &str, args: &[&str], success: bool) -> String {
+    let result = run_output(dir, program, args);
     assert_eq!(
         result.status.success(),
         success,
@@ -270,12 +274,15 @@ fn git_remote() {
             },
         )
         .unwrap();
-        let refs = run(dir, &python, &["remote.py"], active);
         if active {
+            let refs = run(dir, &python, &["remote.py"], true);
             assert!(refs.contains("HEAD"));
             locked.store(true, SeqCst);
-            run(dir, &python, &["remote.py"], false);
         }
+        // remote.py reserves 10 for a completed OpenSSH authentication denial.
+        let refusal = run_output(dir, &python, &["remote.py"]);
+        assert_eq!(refusal.status.code(), Some(10));
+        assert!(refusal.stdout.is_empty());
     }
 }
 

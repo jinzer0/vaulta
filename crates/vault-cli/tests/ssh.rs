@@ -11,6 +11,8 @@ use std::{
 use vault_ffi::VaultService;
 
 const CLI: &str = env!("CARGO_BIN_EXE_vaulta");
+// The loopback fixture reserves this status for confirmed authentication denial.
+const REMOTE_AUTH_DENIED: i32 = 10;
 const COMMIT: &[&str] = &[
     "-c",
     "user.name=fixture",
@@ -86,9 +88,9 @@ fn vault_git_remote() {
         head.stdout.split(|c| *c == b'\n').next()
     );
     eprintln!("Vaulta Git fixture phase: lock during approval");
-    assert!(remote(Approval::Lock, false).stdout.is_empty());
+    assert_remote_denied(remote(Approval::Lock, false));
     eprintln!("Vaulta Git fixture phase: locked remote");
-    assert!(remote(Approval::None, false).stdout.is_empty());
+    assert_remote_denied(remote(Approval::None, false));
     eprintln!("Vaulta Git fixture phase: reopen vault");
     host.reopen();
     eprintln!("Vaulta Git fixture phase: reopened remote");
@@ -152,11 +154,9 @@ fn vault_certificate_after_reopen() {
                     .starts_with(b"ssh-ed25519-cert-v01@openssh.com ")
             );
         } else {
-            assert!(
-                !String::from_utf8(listed.stdout)
-                    .unwrap()
-                    .contains("ssh-ed25519")
-            );
+            let empty = b"The agent has no identities.\n";
+            assert_eq!(listed.status.code(), Some(1));
+            assert!(listed.stdout == empty || listed.stderr == empty);
         }
         let decision = if active {
             Approval::Sign
@@ -168,9 +168,14 @@ fn vault_certificate_after_reopen() {
         if active {
             assert!(refs.stdout.ends_with(b"\tHEAD\n"));
         } else {
-            assert!(refs.stdout.is_empty());
+            assert_remote_denied(refs);
         }
     }
+}
+
+fn assert_remote_denied(output: Output) {
+    assert_eq!(output.status.code(), Some(REMOTE_AUTH_DENIED));
+    assert!(output.stdout.is_empty());
 }
 
 // Re-exec rather than changing the test runner's environment. Never inherit

@@ -264,6 +264,21 @@ Vaulta 0.1.0 (빌드 1, arm64)의 최적화 후보 복사본을 Developer ID App
 - 재추출한 공증 빌드 12의 CLI를 격리된 가상 터미널에서 실행했다. 실제 AppKit 창에서 합성 금고 생성을 승인했고 암호 미표시와 터미널 상태 복구를 확인했다. 조회 승인 대기 중 앱 메뉴에서 전체 잠금을 선택하자 요청이 취소됐고 표준 출력은 비어 있었다. 앱에서 재인증한 뒤 이전 핸들은 거부됐으며 새 승인에서는 선택한 필드만 반환됐다.
 - 공증 빌드 11·12 고정 ZIP 시험 키트는 두 번 생성한 결과가 일치했다. 재추출 후 파일 6개의 해시와 키트 점검이 통과했다. 빌드 12 ZIP을 바꾸고 목록의 해시까지 갱신하자 내장 해시 대조에서 거부됐다. 키트에서 꺼낸 ZIP과 스크립트로 시험 프로세스의 IP 송신을 막고 교체와 원복을 다시 확인했다. 기기 전체의 첫 오프라인 실행은 아직 남아 있다. [시험 키트와 해시](device-checks.md#빌드-1112-시험-키트)
 
+## 공증 빌드 12와 확장 제출본의 재배포 고지
+
+네 ZIP의 내부 무결성과 보관한 해시를 대조했다. 같은 소스와 의존성으로 다시 만든 고지가 앱과 두 확장 제출본에 들어 있는 고지와 바이트 단위로 일치했다. 앱에 포함된 Rust 1.101.0 표준 라이브러리 고지와 EFF 단어 목록 고지도 확인했다. Firefox 소스 ZIP의 저장소 파일 49개는 모두 해당 커밋과 일치했고, 추가 파일은 전체 커밋을 기록한 `source.sha` 한 개다. [ZIP 고지 검사](release.md#무료-기능과-고지)
+
+| ZIP | 소스 | SHA-256 |
+| --- | --- | --- |
+| macOS 공증 빌드 12 | `372f063` | `df9cd531d4d42cfbb287f37ddbf7986c2c440ba7e8afa97967c38daf25595e4c` |
+| Chrome 제출용 | `7698610` | `e0cbe503e88955369f8c47075eef76306b49ed6896a5fb1cba41551f5a3a4948` |
+| Firefox 제출용 | `7698610` | `61f30d4b1587022a04a1d580dc6a4396a28077aaad0238fb13e4c83c485f345c` |
+| Firefox 소스 | `7698610` | `2394b6edf034c4a59736072e3916638fc9ae7867dfaf39883a8e9f6a3b0440ab` |
+
+- 앱의 MPL 대상 UniFFI 0.31.2와 Public Suffix List를 고지의 소스 커밋에 연결했다. UniFFI 크레이트 8개와 `public-suffix` 0.2.0 크레이트의 체크섬은 앱의 `Cargo.lock`과 일치했다. 로그인 없이 받은 UniFFI 라이선스 원문과 Rust용 목록·생성 테이블은 로컬 사본과 일치했다. 앱 실행 파일에서 생성 테이블과 UniFFI 런타임·브리지 심볼을 확인했다. [UniFFI 소스](https://github.com/mozilla/uniffi-rs/tree/05b45b110f652d58d94c653992aeb3adc3a094f4) · [Rust용 목록](https://github.com/1Password/passkey-rs/blob/d619c62515ed34a62152393e2d341023726b4433/public-suffix/public_suffix_list.dat)
+- 확장 번들에는 `tldts`의 Public Suffix List 트라이와 RE2JS의 Unicode 17.0.0 표가 들어 있다. 로그인 없이 소스 링크와 생성기를 확인했다. npm에서 다시 받은 `tldts` 7.6.10과 RE2JS 2.13.1의 무결성 값은 Firefox 소스 ZIP의 잠금 파일과 일치했다. `tldts` 트라이는 고정한 소스 블롭과 같았다. RE2JS 원본 포트의 세부 리비전은 미확정이다. [확장용 목록](https://github.com/publicsuffix/list/blob/12c041cdee5e0c1f58bbb79e9b5bb8866d556023/public_suffix_list.dat) · [RE2JS 생성기](https://github.com/le0pard/re2js/blob/f373c49b5f13bc93a786b0f1b2290a18848cf762/tools/scripts/genUnicodeTable.js) · [소스 근거](../packaging/licenses/README.md)
+- 빌드 12에 대응하는 로컬 소스 ZIP `Vaulta-0.1.0-build12-source.zip`에 저장소 파일 236개와 UniFFI 생성 파일 3개를 담았다. 저장소 파일의 바이트와 권한을 커밋과 대조했다. 빌드 12에 사용한 로컬 라이브러리로 바인딩을 다시 생성해 Swift 파일·C 헤더·모듈 맵의 바이트를 대조했고, 소스 ZIP을 다시 풀어 생성 파일 해시를 검증했다. 소스 ZIP의 SHA-256은 `fa2e2422561b3bd4c2a240b39b0f4ccd993f8b966ee8e811e5886138f8de579f`다. 배포 채널에서 수신자가 소스를 받을 수 있는지 확인하는 일과 최종 재배포 검토는 남아 있다.
+
 ## 공개 전에 남은 일
 
 1. [설계](security-design.md)와 [기술 선택](compatibility.md)의 검증 근거를 검토하고 [배포물별 재배포 조건과 고지](release.md)를 최종 확인한다. 빌드 3의 Apache-2.0 원문과 EFF 고지, macOS 의존성 292행의 고지가 해당 소스와 일치했다. `6d9c3a4`에서 Rolldown·Vite 고지를, `51f676d`에서 Public Suffix List의 플랫폼별 출처와 Go·Rust 표준 라이브러리 고지를 추가했다. 두 브라우저 빌드의 고지와 공증 빌드 4의 고지를 생성 결과와 바이트 단위로 대조했다. [확장의 Public Suffix List 원문](https://github.com/publicsuffix/list/blob/12c041cdee5e0c1f58bbb79e9b5bb8866d556023/public_suffix_list.dat) · [macOS의 Public Suffix List 원문](https://github.com/1Password/passkey-rs/blob/d619c62515ed34a62152393e2d341023726b4433/public-suffix/public_suffix_list.dat)

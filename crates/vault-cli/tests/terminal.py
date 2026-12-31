@@ -34,7 +34,13 @@ def terminal(*args, keys=None, code=0, interrupt=None):
                 if interrupt is not None:
                     child.send_signal(interrupt)
 
-            out, err = child.communicate(timeout=10)
+            try:
+                out, err = child.communicate(timeout=10)
+            except subprocess.TimeoutExpired as exc:
+                echo = bool(termios.tcgetattr(slave)[3] & termios.ECHO)
+                raise AssertionError(
+                    f"{args[0]} timed out (signal={interrupt}, echo={echo})"
+                ) from exc
             while select.select([master], [], [], 0)[0]:
                 transcript += os.read(master, 256)
             assert termios.tcgetattr(slave) == original
@@ -93,8 +99,9 @@ for keys, code in [(b"\n", 2), (b"wrong-pass\n", 6), (b"\x04", 7), (PASSWORD + b
     terminal("reauth", path, keys=keys, code=code)
     assert terminal("status", "--all") == {"locked": True, "vaults": []}
 for sig in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP):
-    terminal("reauth", path, keys=PASSWORD, interrupt=sig, code=-sig)
-    assert terminal("status", "--all") == {"locked": True, "vaults": []}
+    for keys in (b"", PASSWORD[:1], PASSWORD):
+        terminal("reauth", path, keys=keys, interrupt=sig, code=-sig)
+        assert terminal("status", "--all") == {"locked": True, "vaults": []}
 fresh = terminal("reauth", path, keys=PASSWORD + b"\n")
 assert fresh["vault"] != session["vault"]
 receive(get, b"", 3)

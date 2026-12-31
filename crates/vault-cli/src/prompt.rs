@@ -66,17 +66,21 @@ impl Read for PromptInput {
             tv_sec: 0,
             tv_nsec: 100_000_000,
         };
-        let mut fds = [PollFd::new(&self.0, PollFlags::IN)];
-        loop {
+        let n = loop {
             if SignalMask::interrupted()? {
                 return Err(io::Error::other("password entry cancelled"));
             }
-            if poll(&mut fds, Some(&timeout))? > 0 {
-                break;
+            match self.0.read(buf) {
+                Err(err) if err.kind() == io::ErrorKind::WouldBlock => {
+                    // Readiness can disappear before the next read. Keep the
+                    // read nonblocking so a pending signal can cancel it.
+                    let mut fds = [PollFd::new(&self.0, PollFlags::IN)];
+                    poll(&mut fds, Some(&timeout))?;
+                }
+                result => break result?,
             }
-        }
-        let n = self.0.read(buf)?;
-        if n == 0 || buf[..n].iter().any(|b| matches!(b, 3 | 4)) {
+        };
+        if n == 0 || buf[..n].iter().any(|b| matches!(b, 3 | 4)) || SignalMask::interrupted()? {
             return Err(io::Error::other("password entry cancelled"));
         }
         Ok(n)
@@ -86,13 +90,19 @@ impl Read for PromptInput {
 pub fn read() -> io::Result<Zeroizing<String>> {
     use rustix::termios::{LocalModes, OptionalActions, SpecialCodeIndex, tcgetattr, tcsetattr};
     use std::io::Write;
+    use std::os::unix::fs::OpenOptionsExt;
 
     let mut tty = std::fs::OpenOptions::new()
         .read(true)
         .write(true)
         .open("/dev/tty")?;
+    // Keep nonblocking mode local to the input descriptor.
+    let input = std::fs::OpenOptions::new()
+        .read(true)
+        .custom_flags(libc::O_NONBLOCK)
+        .open("/dev/tty")?;
     let config = rpassword::ConfigBuilder::new()
-        .input_reader(PromptInput(tty.try_clone()?))
+        .input_reader(PromptInput(input))
         .output_discard()
         .build();
     let original = tcgetattr(&tty)?;

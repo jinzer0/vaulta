@@ -60,6 +60,16 @@ M1의 로컬 금고, OTP, 생성기, 문서·첨부, 개발자 도구 및 확장
 
 제품별 최종 검토에서는 실제 번들과 빌드용 의존성의 차이, 생성 코드, 패키지별 저작권·고지문, [MPL 대상 소스의 제공 방법](https://www.mozilla.org/en-US/MPL/2.0/FAQ/), Unicode 및 도메인 데이터 조건을 확인한다. 목록 생성만으로 재배포 검토를 완료할 수 없다.
 
+후보를 만든 커밋과 같은 의존성·Rust 도구 체인으로 최종 ZIP의 고지를 대조한다. 확장 ZIP은 Chrome과 Firefox에 각각 실행한다.
+
+```sh
+python3 scripts/notices.py macos --check-zip /path/to/Vaulta-arm64.zip
+python3 scripts/notices.py extension --check-zip /path/to/Vaulta-chrome.zip
+python3 scripts/notices.py extension --check-zip /path/to/Vaulta-firefox.zip
+```
+
+검사는 ZIP을 풀지 않고 Apache 원문과 생성한 제3자 고지의 바이트를 확인한다. macOS ZIP의 EFF 및 Rust 표준 라이브러리 고지도 확인한다. 배포 서명 검사는 아래 절차를 따른다.
+
 ## 공개를 막는 조건
 
 [Phase 0–5 소유자 승인](milestone-1.md)과 별도로 다음 조건을 모두 충족하고 출시 승인을 받아야 한다.

@@ -1,10 +1,16 @@
 """Collect the license and attribution files shipped with normal dependencies."""
+import argparse
 from collections import defaultdict
+from contextlib import redirect_stdout
+from io import StringIO
 from pathlib import Path
 import json
+import os
 import re
+import stat
 import subprocess
 import sys
+from zipfile import BadZipFile, ZipFile
 
 from licenses import ROOT, REVIEWED, inventory
 
@@ -126,7 +132,55 @@ def notices(platform):
         print("\n" + "=" * 72 + "\n" + "\n".join(sorted(components)) + "\n\n" + text)
 
 
+def notice_bytes(platform):
+    with redirect_stdout(StringIO()) as output:
+        notices(platform)
+    return output.getvalue().encode("utf-8")
+
+
+def check_zip(platform, archive_path):
+    expected = {
+        "LICENSE": (ROOT / "LICENSE").read_bytes(),
+        "Third-Party-Notices.txt": notice_bytes(platform),
+    }
+    if platform == "macos":
+        compiler = os.environ.get("RUSTC", os.environ.get("CARGO_BUILD_RUSTC", "rustc"))
+        sysroot = Path(subprocess.check_output([compiler, "--print", "sysroot"], cwd=ROOT, text=True).strip())
+        expected["Rust-Standard-Library-Copyright.html"] = (
+            sysroot / "share/doc/rust/COPYRIGHT-library.html").read_bytes()
+        expected["Wordlist-Notice.md"] = (ROOT / "crates/vault-codes/NOTICE.md").read_bytes()
+        expected = {f"Vaulta.app/Contents/Resources/{name}": data for name, data in expected.items()}
+
+    with ZipFile(archive_path) as archive:
+        members = defaultdict(list)
+        for member in archive.infolist():
+            if "\0" in member.orig_filename:
+                raise ValueError("ZIP member name contains NUL")
+            members[member.orig_filename].append(member)
+        for name, data in expected.items():
+            matches = members[name]
+            if len(matches) != 1:
+                raise ValueError(f"Expected one notice ZIP member: {name}")
+            member = matches[0]
+            file_type = stat.S_IFMT(member.external_attr >> 16)
+            if member.external_attr & 0x10 or file_type not in (0, stat.S_IFREG):
+                raise ValueError(f"Notice ZIP member is not a regular file: {name}")
+            if member.file_size != len(data) or archive.read(member) != data:
+                raise ValueError(f"Notice ZIP member differs from build inputs: {name}")
+
+
 if __name__ == "__main__":
-    if len(sys.argv) != 2 or sys.argv[1] not in ("macos", "extension"):
-        sys.exit("Usage: notices.py macos|extension")
-    notices(sys.argv[1])
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("platform", choices=("macos", "extension"))
+    parser.add_argument("--check-zip", type=Path, metavar="RELEASE_ZIP",
+                        help="Compare packaged notices with the local build inputs")
+    args = parser.parse_args()
+    if args.check_zip is None:
+        sys.stdout.buffer.write(notice_bytes(args.platform))
+    else:
+        os.environ["CARGO_NET_OFFLINE"] = "true"
+        try:
+            check_zip(args.platform, args.check_zip)
+        except (BadZipFile, OSError, ValueError) as error:
+            sys.exit(f"Notice ZIP check failed: {error}")
+        print(f"Notice check passed for {args.platform} ZIP.")

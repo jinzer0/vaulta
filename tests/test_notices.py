@@ -7,10 +7,13 @@ from unittest.mock import patch
 import io
 import json
 import os
+import stat
 import subprocess
 from contextlib import redirect_stdout
+from zipfile import ZipFile, ZipInfo
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
+import notices as notices_module
 from notices import notices, texts
 from licenses import ROOT, inventory
 
@@ -20,6 +23,129 @@ PSL_DEPENDENCIES = (
     ("macos", "vault-ffi", "public-suffix", "v0.2.0", "MIT OR Apache-2.0",
      "https://github.com/1Password/passkey-rs/blob/d619c62515ed34a62152393e2d341023726b4433/public-suffix/public_suffix_list.dat"),
 )
+
+
+class CheckZipTests(unittest.TestCase):
+    def setUp(self):
+        directory = TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        self.root = Path(directory.name)
+        sysroot = self.root / "rust-sysroot"
+        license_text = b"Fixture project license\n"
+        wordlist_notice = b"Fixture wordlist notice\n"
+        rust_copyright = b"<p>Fixture Rust copyright</p>\n"
+        notice_text = {
+            platform: f"Vaulta {platform} — fixture dependency notices"
+            for platform in ("extension", "macos")
+        }
+
+        for path, content in (
+            (self.root / "LICENSE", license_text),
+            (self.root / "crates/vault-codes/NOTICE.md", wordlist_notice),
+            (sysroot / "share/doc/rust/COPYRIGHT-library.html", rust_copyright),
+        ):
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(content)
+
+        self.members = {
+            "extension": {
+                "LICENSE": license_text,
+                "Third-Party-Notices.txt": (notice_text["extension"] + "\n").encode("utf-8"),
+            },
+            "macos": {
+                "Vaulta.app/Contents/Resources/" + name: content
+                for name, content in (
+                    ("LICENSE", license_text),
+                    ("Third-Party-Notices.txt", (notice_text["macos"] + "\n").encode("utf-8")),
+                    ("Wordlist-Notice.md", wordlist_notice),
+                    ("Rust-Standard-Library-Copyright.html", rust_copyright),
+                )
+            },
+        }
+
+        def rustc(args, **kwargs):
+            self.assertEqual(list(args), ["rustc", "--print", "sysroot"])
+            output = f"{sysroot}\n"
+            if kwargs.get("text") or kwargs.get("encoding") or kwargs.get("universal_newlines"):
+                return output
+            return os.fsencode(output)
+
+        for mock in (
+            patch.object(notices_module, "ROOT", self.root),
+            patch.object(notices_module, "notices", side_effect=lambda platform: print(notice_text[platform])),
+            patch.object(notices_module.subprocess, "check_output", side_effect=rustc),
+            patch.dict(os.environ, {"RUSTC": "rustc", "CARGO_BUILD_RUSTC": "rustc"}),
+        ):
+            mock.start()
+            self.addCleanup(mock.stop)
+
+    def write_zip(self, entries, *, symlink=None, directory=None):
+        path = self.root / "fixture.zip"
+        with ZipFile(path, "w") as archive:
+            for name, content in entries:
+                member = ZipInfo(name)
+                member.create_system = 3  # Unix file mode in the upper bits.
+                kind = stat.S_IFLNK if name == symlink else stat.S_IFREG
+                member.external_attr = (kind | 0o644) << 16
+                if name == directory:
+                    member.external_attr |= 0x10
+                archive.writestr(member, content)
+        return path
+
+    def test_accepts_valid_extension_and_macos_zips(self):
+        for platform, members in self.members.items():
+            with self.subTest(platform=platform):
+                path = self.write_zip(members.items())
+                notices_module.check_zip(platform, path)
+
+    def test_rejects_missing_member_even_if_present_at_another_path(self):
+        for platform, members in self.members.items():
+            for name in members:
+                with self.subTest(platform=platform, member=name):
+                    misplaced = dict(members)
+                    misplaced[f"other/{name}"] = misplaced.pop(name)
+                    path = self.write_zip(misplaced.items())
+                    with self.assertRaises(ValueError):
+                        notices_module.check_zip(platform, path)
+
+    def test_rejects_duplicate_member_even_if_both_copies_match(self):
+        for platform, members in self.members.items():
+            for name, content in members.items():
+                with self.subTest(platform=platform, member=name):
+                    with self.assertWarnsRegex(UserWarning, "Duplicate name"):
+                        path = self.write_zip([*members.items(), (name, content)])
+                    with self.assertRaises(ValueError):
+                        notices_module.check_zip(platform, path)
+
+    def test_rejects_symlink_member_even_if_its_bytes_match(self):
+        for platform, members in self.members.items():
+            for name in members:
+                with self.subTest(platform=platform, member=name):
+                    path = self.write_zip(members.items(), symlink=name)
+                    with self.assertRaises(ValueError):
+                        notices_module.check_zip(platform, path)
+
+    def test_rejects_member_with_mismatching_bytes(self):
+        for platform, members in self.members.items():
+            for name, content in members.items():
+                with self.subTest(platform=platform, member=name):
+                    changed = {**members, name: bytes([content[0] ^ 1]) + content[1:]}
+                    path = self.write_zip(changed.items())
+                    with self.assertRaises(ValueError):
+                        notices_module.check_zip(platform, path)
+
+    def test_rejects_a_notice_marked_as_a_dos_directory(self):
+        path = self.write_zip(self.members["extension"].items(), directory="LICENSE")
+        with self.assertRaises(ValueError):
+            notices_module.check_zip("extension", path)
+
+    def test_rejects_a_notice_name_truncated_at_a_nul(self):
+        members = self.members["extension"].copy()
+        members["LICENSEx"] = members.pop("LICENSE")
+        path = self.write_zip(members.items())
+        path.write_bytes(path.read_bytes().replace(b"LICENSEx", b"LICENSE\0"))
+        with self.assertRaises(ValueError):
+            notices_module.check_zip("extension", path)
 
 
 class NoticeTests(unittest.TestCase):

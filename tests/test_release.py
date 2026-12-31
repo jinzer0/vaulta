@@ -54,6 +54,7 @@ class ReleaseTests(unittest.TestCase):
             (["--build", "1"], "--build requires --stage or --gatekeeper-only"),
             (["--gatekeeper-only", "--build", "4"], "--build must belong to the selected pair"),
             (["--stage", "--pair", "8-9", "--build", "7"], "--build must belong to the selected pair"),
+            (["--stage", "--pair", "9-10", "--build", "8"], "--build must belong to the selected pair"),
         ):
             with self.subTest(args=args):
                 result = subprocess.run(["scripts/test-device-offline.sh", *args],

@@ -67,3 +67,8 @@
 
 - macOS 27.0에서 공증 빌드 9의 복구 XCUITest가 실제 백업 복원과 두 금고 재열기까지 통과했다. 같은 소스 `e1d9db7`의 GitHub Actions UI 작업도 통과했다. [복구 기록](verification-results.md) · [원격 UI 작업](https://github.com/jinzer0/vaulta/actions/runs/53006219261/job/164124467592)
 - 공증 빌드 10은 실제 APFS 공간 부족, 기존 파일과 초안 보존, 공간 확보 후 저장과 재열기를 통과했다. 9→10 고정 ZIP 교체와 실패 뒤 9 원복은 시험 프로세스의 IP 송신을 제한해 확인했다. 깨끗한 환경 전체의 오프라인 Finder 첫 실행과 실제 화면 잠금 동안 Auto-Type은 남아 있다. [배포 검증](verification-results.md) · [빌드 10 소스 CI](https://github.com/jinzer0/vaulta/actions/runs/53007040057)
+
+## 공증 빌드 10의 최종 CI와 배포 ZIP 점검
+
+- 빌드 10 소스 `79485d8`의 일반 macOS·UI 작업이 모두 성공했다. 그 뒤 배포 ZIP의 고지 검사와 9→10 실기기 키트를 추가했다. 고지 검사는 공증 앱과 두 확장 제출 ZIP에서 통과했다. [빌드 10 CI](https://github.com/jinzer0/vaulta/actions/runs/53007040057) · [고지 대조](release.md#무료-기능과-고지)
+- 실제 화면 잠금 중 Auto-Type 입력이 7자에서 중단되고 해제 후 금고 잠금이 확인됐다. 화면 전환 구간의 입력 간섭과 관찰 시간 제한은 검증 대장에 남겼다. 처음 평가하는 환경의 완전 오프라인 Finder 첫 실행과 교체·원복도 남아 있다. [검증 대장](validation.md)

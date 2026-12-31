@@ -92,14 +92,67 @@ import VaultBridge
     model.beginEditing(Entry(title: "First", attachments: [file]))
     let pending = AttachmentDestination(model)
     let exporting = AttachmentExport(file: file, model: model)
+    #expect(exporting.accepts(.OK, in: model))
     model.panel = nil
     model.draft = nil
     // New drafts both have empty entry IDs and the sidebar selection is unchanged.
     model.beginEditing(Entry(title: "Second", attachments: [file]))
+    #expect(!exporting.accepts(.OK, in: model))
     #expect(throws: Failure.self) { try pending.append([Attachment(name: "other.txt")], to: model) }
     #expect(model.draft?.attachments == [file])
     let target = dir.appendingPathComponent("stale.txt")
     await #expect(throws: Failure.self) { try await exporting.save(to: target, approved: true, model: model) }
+    #expect(!FileManager.default.fileExists(atPath: target.path))
+}
+
+@Test @MainActor func attachmentSavePanelRejectsCanceledOrStaleResponses() async throws {
+    let model = VaultModel(client: Client { _ in
+        ["ok": true, "vault": "fixture", "generation": 1, "entries": [Object](), "groups": [Object]()]
+    })
+    try await model.open(path: "synthetic", password: "fixture")
+    let file = Attachment(name: "synthetic.txt", mime: "text/plain", data: "YQ==")
+    let entry = Entry(id: "original", attachments: [file])
+    model.detail = entry
+    let request = AttachmentExport(file: file, model: model)
+    #expect(request.accepts(.OK, in: model))
+    #expect(!request.accepts(.cancel, in: model))
+
+    model.detail?.attachments = []
+    #expect(!request.isCurrent(in: model))
+    #expect(!request.accepts(.OK, in: model))
+    model.detail = Entry(id: "replacement", attachments: [file])
+    #expect(!request.accepts(.OK, in: model))
+
+    model.clearSelection()
+    model.detail = entry
+    #expect(!request.accepts(.OK, in: model))
+    let beforeLock = AttachmentExport(file: file, model: model)
+    #expect(beforeLock.accepts(.OK, in: model))
+    model.lock()
+    #expect(!beforeLock.isCurrent(in: model))
+    #expect(!beforeLock.accepts(.OK, in: model))
+}
+
+@Test @MainActor func attachmentExportRechecksDetailAfterAsyncRequest() async throws {
+    let file = Attachment(name: "synthetic.txt", mime: "text/plain", data: "YQ==")
+    weak var selectedModel: VaultModel?
+    let model = VaultModel(client: Client { request in
+        if request["op"] as? String == "attachment" {
+            DispatchQueue.main.sync {
+                selectedModel?.detail = Entry(id: "replacement", attachments: [file])
+            }
+            return ["ok": true, "data": file.data, "mime": file.mime]
+        }
+        return ["ok": true, "vault": "fixture", "generation": 1, "entries": [Object](), "groups": [Object]()]
+    })
+    selectedModel = model
+    try await model.open(path: "synthetic", password: "fixture")
+    model.detail = Entry(id: "original", attachments: [file])
+    let request = AttachmentExport(file: file, model: model)
+    let target = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: target) }
+    await #expect(throws: Failure.self) { try await request.save(to: target, approved: true, model: model) }
+    #expect(model.detail?.id == "replacement")
     #expect(!FileManager.default.fileExists(atPath: target.path))
 }
 

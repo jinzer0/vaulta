@@ -34,36 +34,45 @@ extension LocalFile {
     private let session: UUID
     private let selection: UUID
     private let draft: UUID?
+    private let entryID: String?
     private var used = false
 
     init(file: Attachment, model: VaultModel) {
         self.file = file
         session = model.sessionID
         selection = model.selectionToken
-        draft = model.panel == .edit ? model.draftToken : nil
+        let editing = model.panel == .edit
+        draft = editing ? model.draftToken : nil
+        entryID = (editing ? model.draft : model.detail)?.id
+    }
+
+    func isCurrent(in model: VaultModel) -> Bool {
+        guard model.active != nil, session == model.sessionID, selection == model.selectionToken,
+              draft == (model.panel == .edit ? model.draftToken : nil) else { return false }
+        let source = draft == nil ? model.detail : model.draft
+        return source?.id == entryID && source?.attachments.contains(file) == true
+    }
+
+    func accepts(_ response: NSApplication.ModalResponse, in model: VaultModel) -> Bool {
+        response == .OK && isCurrent(in: model)
     }
 
     func save(to url: URL, approved: Bool, model: VaultModel) async throws {
-        guard approved, !used, url.isFileURL, (url.host ?? "").isEmpty,
-              session == model.sessionID, selection == model.selectionToken else { throw Failure.stale }
+        guard approved, !used, !Task.isCancelled, url.isFileURL, (url.host ?? "").isEmpty,
+              isCurrent(in: model) else { throw Failure.stale }
         used = true
         let parent = try url.deletingLastPathComponent().resourceValues(forKeys: [.volumeIsLocalKey, .isUbiquitousItemKey])
         guard parent.volumeIsLocal == true, parent.isUbiquitousItem != true else { throw Failure.invalid }
         let bytes = try LocalFile.decode(file)
         if draft == nil {
-            guard let id = model.detail?.id else { throw Failure.stale }
+            guard let id = entryID else { throw Failure.stale }
             let current = try await model.request("attachment", ["id": id, "name": file.name])
             guard current["data"] as? String == file.data, current["mime"] as? String == file.mime else {
                 throw Failure.stale
             }
         }
         _ = try await model.request("status")
-        let source = draft == nil ? model.detail : model.draft
-        guard !Task.isCancelled, session == model.sessionID, selection == model.selectionToken,
-              draft == (model.panel == .edit ? model.draftToken : nil),
-              source?.attachments.contains(file) == true else {
-            throw Failure.stale
-        }
+        guard !Task.isCancelled, isCurrent(in: model) else { throw Failure.stale }
         // Create a private file in one step, refusing existing targets and symlinks.
         let fd = open(url.path, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC, 0o600)
         guard fd >= 0 else { throw Failure.invalid }
@@ -86,6 +95,7 @@ struct AttachmentList: View {
     @FeatureState private var queue: AttachmentQueue?
     @FeatureState private var highlighted = false
     @FeatureState private var exporting: AttachmentExport?
+    @FeatureState private var savePanel: (panel: NSSavePanel, request: AttachmentExport)?
     @FeatureState private var preview: Attachment?
     @FeatureState private var error = ""
 
@@ -102,7 +112,7 @@ struct AttachmentList: View {
                         Button("Preview", systemImage: "eye") { preview = file }.labelsHidden()
                         Button("Export…", systemImage: "square.and.arrow.up") {
                             exporting = AttachmentExport(file: file, model: model)
-                        }.labelsHidden()
+                        }.labelsHidden().disabled(savePanel != nil)
                         if editing {
                             Button("Remove", systemImage: "minus.circle") { files.remove(at: index) }.labelsHidden()
                         }
@@ -142,19 +152,36 @@ struct AttachmentList: View {
             } message: { request in
                 Text("“\(request.file.name)” will be readable outside Vaulta, including by backup and indexing services.")
             }
+            .onChange(of: savePanel?.request.isCurrent(in: model)) { _, current in
+                if current == false { cancelSavePanel() }
+            }
+            .onDisappear { cancelSavePanel() }
         }
     }
 
     private func export(_ request: AttachmentExport) {
+        guard savePanel == nil, request.isCurrent(in: model) else { return }
         let panel = NSSavePanel()
         panel.nameFieldStringValue = (request.file.name as NSString).lastPathComponent
-        guard panel.runModal() == .OK, let target = panel.url else { return }
-        Task {
-            do {
-                try await request.save(to: target, approved: true, model: model)
-                error = ""
-            } catch { self.error = "Export failed. Choose a new file and check attachment integrity." }
+        savePanel = (panel, request)
+        panel.begin { [weak panel] response in
+            guard let panel, savePanel?.panel === panel else { return }
+            savePanel = nil
+            guard request.accepts(response, in: model), let target = panel.url else { return }
+            Task {
+                do {
+                    try await request.save(to: target, approved: true, model: model)
+                    error = ""
+                } catch { self.error = "Export failed. Choose a new file and check attachment integrity." }
+            }
         }
+    }
+
+    private func cancelSavePanel() {
+        guard let panel = savePanel?.panel else { return }
+        // Invalidate the completion before asking AppKit to close the panel.
+        savePanel = nil
+        panel.cancel(nil)
     }
 }
 

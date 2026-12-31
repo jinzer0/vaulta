@@ -1,13 +1,16 @@
+from contextlib import ExitStack
+import ctypes
 import importlib.util
 import os
 from pathlib import Path
 import plistlib
 import stat
+import struct
 import subprocess
 import tempfile
 from types import SimpleNamespace
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -87,6 +90,91 @@ class DiskFullCLITests(unittest.TestCase):
 
                 self.assertNotEqual(result.returncode, 0, result.stderr)
                 self.assertIn("[--apfs [--ui [--exact-app PATH]]]", result.stderr)
+
+
+class DiskFullFixtureHomeTests(unittest.TestCase):
+    home = ("/Users/fixture/Library/Containers/dev.vaulta.experimental.uitests.xctrunner"
+            "/Data/tmp/vaulta-apfs-AbCd012345")
+    exact_executable = "/Applications/Approved Candidate/Vaulta.app/Contents/MacOS/Vaulta"
+    debug_root = "/private/tmp/vaulta-test.AbCd0123"
+    debug_executable = f"{debug_root}/DerivedData/Build/Products/Debug/Vaulta.app/Contents/MacOS/Vaulta"
+
+    def setUp(self):
+        patches = ExitStack()
+        self.addCleanup(patches.close)
+        patches.enter_context(patch.object(
+            helper.subprocess, "run", return_value=SimpleNamespace(returncode=0, stdout=b"101\n"),
+        ))
+        patches.enter_context(patch.object(helper.os, "sysconf", return_value=262144))
+        self.realpath = patches.enter_context(patch.object(helper.os.path, "realpath", side_effect=lambda path: path))
+        self.lstat = patches.enter_context(patch.object(
+            helper.os, "lstat", return_value=SimpleNamespace(st_uid=helper.UID, st_mode=stat.S_IFDIR | 0o700),
+        ))
+
+    def process(self, executable, home, *, args_executable=None):
+        args_path = os.fsencode(args_executable or executable)
+        # KERN_PROCARGS2 encodes argc, the executable, padding, argv, and then envp.
+        args = struct.pack("@i", 1) + b"\0".join((
+            args_path, b"", args_path, b"CFFIXED_USER_HOME=" + os.fsencode(home), b"",
+        ))
+
+        def proc_pidpath(pid, buffer, _size):
+            self.assertEqual(pid, 101)
+            buffer.value = os.fsencode(executable)
+            return len(buffer.value)
+
+        def sysctl(mib, _count, buffer, size, _new_value, _new_size):
+            self.assertEqual(tuple(mib), (1, 49, 101))
+            ctypes.cast(size, ctypes.POINTER(ctypes.c_size_t))[0] = len(args)
+            if buffer is not None:
+                buffer.raw = args
+            return 0
+
+        return SimpleNamespace(proc_pidpath=proc_pidpath, sysctl=Mock(side_effect=sysctl))
+
+    def test_exact_app_accepts_approved_executable_and_run_home(self):
+        lib = self.process(self.exact_executable, self.home)
+
+        self.assertEqual(helper.fixture_home(lib, {self.home}, exact_executable=self.exact_executable), self.home)
+
+    def test_exact_app_rejects_other_executables_before_reading_process_args(self):
+        for executable in ("/Applications/Other Candidate/Vaulta.app/Contents/MacOS/Vaulta", self.debug_executable):
+            with self.subTest(executable=executable):
+                lib = self.process(executable, self.home)
+
+                self.assertIsNone(helper.fixture_home(lib, {self.home}, exact_executable=self.exact_executable))
+                lib.sysctl.assert_not_called()
+
+    def test_exact_app_rejects_process_args_for_a_different_executable(self):
+        lib = self.process(self.exact_executable, self.home, args_executable=self.debug_executable)
+
+        self.assertIsNone(helper.fixture_home(lib, {self.home}, exact_executable=self.exact_executable))
+
+    def test_exact_app_rejects_unmatched_homes(self):
+        for home in (self.home.replace("AbCd012345", "Other67890"), f"{self.home}/child"):
+            with self.subTest(home=home):
+                lib = self.process(self.exact_executable, home)
+
+                self.assertIsNone(helper.fixture_home(lib, {self.home}, exact_executable=self.exact_executable))
+
+    def test_exact_app_rejects_run_home_that_resolves_elsewhere(self):
+        lib = self.process(self.exact_executable, self.home)
+        self.realpath.side_effect = lambda path: f"{path}-elsewhere"
+
+        self.assertIsNone(helper.fixture_home(lib, {self.home}, exact_executable=self.exact_executable))
+
+    def test_default_mode_requires_an_ad_hoc_debug_app_from_a_private_run(self):
+        debug = self.process(self.debug_executable, self.home)
+        self.assertEqual(helper.fixture_home(debug, {self.home}), self.home)
+
+        exact = self.process(self.exact_executable, self.home)
+        self.assertIsNone(helper.fixture_home(exact, {self.home}))
+        exact.sysctl.assert_not_called()
+
+        self.lstat.return_value.st_mode = stat.S_IFDIR | 0o755
+        debug = self.process(self.debug_executable, self.home)
+        self.assertIsNone(helper.fixture_home(debug, {self.home}))
+        debug.sysctl.assert_not_called()
 
 
 class DiskFullImageTests(unittest.TestCase):

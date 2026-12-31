@@ -449,6 +449,12 @@ Vaulta 0.1.0 (빌드 1, arm64)의 최적화 후보 복사본을 Developer ID App
 - 재추출한 공증 CLI를 IP 송신을 차단한 Release 시험 서비스에 연결했다. 합성 금고 두 개를 6초와 40초 유휴 제한으로 열었다. 마지막 조회에서 6.13초 뒤 짧은 세션이 만료됐고, 긴 세션은 조회할 수 있었다. 만료된 선택으로는 승인 요청이 생기지 않았고 표준 출력은 비어 있었다.
 - 짧은 금고를 다시 열자 새 세션이 생성됐다. 이전 선택은 계속 거부됐고 새 승인에서는 요청한 사용자명만 반환됐다. 두 금고의 암호화 파일 해시는 유지됐다. 이 실행의 자동 잠금은 유휴 제한에 해당한다.
 
+## 사용자 필드와 개발자 항목 및 OTP의 macOS UI 검증
+
+- `a178c37`의 macOS 15 UI 작업에서 보안 메모와 일반 비밀에 보호된 사용자 필드를 추가하고 본문과 사용자 필드를 각각 수정했다. 재실행 후 값과 필드 유형·보호 토글을 대조했고 선택한 필드를 공개한 동안에도 다른 보호값은 가려졌다. API 키·토큰·DB URL은 서비스·범위·만료일과 토큰의 범위 수정이 유지됐고 상세와 편집기의 가림 상태를 확인했다.
+- OTP 수동 입력에서 같은 길이의 잘못된 Base32가 오류를 표시했다. SHA-256·31초·8자리로 등록한 뒤 화면에 표시된 코드와 카운트다운을 독립 기준값과 대조했다. 실제 기간 경계의 새 코드와 앱 재실행 뒤 표시도 통과했다.
+- 전체 9개 중 위 세 케이스와 라이트·다크·백업 복구가 통과했다. 분류·생성기·휴지통은 이전에 기록한 위치에서 실패했고 `76ef8d7`에서 해당 경로를 다시 시험한다. [macOS UI 실행](https://github.com/jinzer0/vaulta/actions/runs/53048106941/job/164263568864)
+
 ## 공개 전에 남은 일
 
 1. [설계](security-design.md)와 [기술 선택](compatibility.md)의 검증 근거를 검토하고 [배포물별 재배포 조건과 고지](release.md)를 최종 확인한다. 빌드 3의 Apache-2.0 원문과 EFF 고지, macOS 의존성 292행의 고지가 해당 소스와 일치했다. `6d9c3a4`에서 Rolldown·Vite 고지를, `51f676d`에서 Public Suffix List의 플랫폼별 출처와 Go·Rust 표준 라이브러리 고지를 추가했다. 두 브라우저 빌드의 고지와 공증 빌드 4의 고지를 생성 결과와 바이트 단위로 대조했다. [확장의 Public Suffix List 원문](https://github.com/publicsuffix/list/blob/12c041cdee5e0c1f58bbb79e9b5bb8866d556023/public_suffix_list.dat) · [macOS의 Public Suffix List 원문](https://github.com/1Password/passkey-rs/blob/d619c62515ed34a62152393e2d341023726b4433/public-suffix/public_suffix_list.dat)

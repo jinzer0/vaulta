@@ -55,7 +55,7 @@ macOS 27.0 arm64에서 시험했다. 공증 빌드 10은 실제 화면 잠금 �
 |---|---|---|---|---|
 | 2 | A07 | Mac에서 오프라인 금고 사용 | [`offlineVault`][swift]와 [`twoVaultFailedSaveAndRecovery`][workspace] 두 금고 중 하나에 쓰기 충돌을 유도해 백업 복원. 다른 금고의 파일·세션·값 유지. [XCUITest][ui] 실제 창에서 생성·저장·잠금·재실행·검색. [공증 빌드 12](verification-results.md#공증-빌드-12와-firefox-기본-설정)에서 앱 프로세스 IP 송신을 차단한 채 쓰기 실패, 백업 복원, 앱 재실행과 두 금고 재열기 확인. | 기기 전체 오프라인 및 처음 평가하는 환경에서 GUI 재실행과 오류·복원 화면 확인 |
 | 2 | B01 | 로그인 편집 | [`offlineVault`][swift] 사용자명 검색, 비밀번호·여러 URL·메모 재열기 일치. [`staleDraftDoesNotOverwriteNewerCredential`][swift] 오래된 초안 거부. [macOS CI](verification-results.md#기존-로그인-수정과-메모-줄바꿈) 라이트·다크에서 제목·사용자명·비밀번호·순서 있는 URL 두 개·여러 줄 메모를 수정하고 앱 재실행 뒤 대조 | 이 UI 시험은 `389cd8f`의 CI 빌드를 사용했다. 공증 빌드 12 이후의 메모 편집기 변경은 배포 검증 필요 |
-| 2 | B02 | 보안 메모·일반 비밀 | [`privateRecordsAndFiltersReopen`][workspace] 원문·보호 필드와 요약 대조. [`testPrivateRecordMaskingAndReopen`](verification-results.md#보안-메모와-일반-비밀의-macos-ui-검증)에서 실제 창으로 두 종류를 생성·수정·재실행 후 검색하고, 숨김·공개·다시 숨기기와 가린 상태의 접근성 값을 확인 | macOS CI 빌드의 합성 항목에서 시험. 추가 VoiceOver 음성 시험은 소유자 결정에 따라 생략 |
+| 2 | B02 | 보안 메모·일반 비밀 | [`privateRecordsAndFiltersReopen`][workspace] 원문·보호 필드와 요약 대조. [macOS UI 시험](verification-results.md#사용자-필드와-개발자-항목-및-otp의-macos-ui-검증)에서 두 종류의 본문과 보호된 사용자 필드를 생성·수정·재실행 후 대조하고 각각 가림·공개·다시 가림 및 접근성 트리의 비밀값 차단 확인 | macOS CI 빌드의 합성 항목에서 시험. 추가 VoiceOver 음성 시험은 소유자 결정에 따라 생략 |
 | 2 | B08 | 중첩 그룹 이동 | [`movedEntryRespectsInheritedPoliciesAfterReopen`][workspace] 그룹 이동 후 재열어 하위 항목의 경로와 검색·자동 입력 제한 상속 확인 | 사이드바에서 이동 직후 선택 상태 확인 |
 | 2 | B09 | 태그·즐겨찾기 | [`privateRecordsAndFiltersReopen`][workspace] 태그와 즐겨찾기 추가·제거 후 재열어 필터별 ID 대조 | 실제 사이드바와 목록 갱신 확인 |
 | 2 | B10 | 최근 사용·정렬 | [`recentSelectionAndStableSort`][workspace] 항목 선택 직후 사용 시각과 최근 목록 갱신, 시각 동률과 사용자명 정렬 확인. [`recentSortSelectionIsIndependent`][workspace] 최근 사용의 기본 순서, 이름·사용자명 정렬과 전체 목록의 독립 설정 확인 | 실제 화면에서 정렬 변경 확인 |
@@ -66,9 +66,9 @@ macOS 27.0 arm64에서 시험했다. 공증 빌드 10은 실제 화면 잠금 �
 | 2 | E02 | Diceware 문구 | [`generator_constraints_and_entropy`][codes] 단어 수·구분자·대소문자 반복 대조 | 선택값과 실제 편집기에 적용한 값 비교 |
 | 2 | E04 | 사용자명·PIN | [`generator_constraints_and_entropy`][codes] 접두·접미·대문자와 숫자 전용 길이 반복 대조. [`generatorOptionsAreIndependentAcrossKinds`][feature] 종류 전환 뒤 비밀번호·사용자명·PIN의 길이, 비밀번호·사용자명의 숫자 설정, 문구·사용자명의 대소문자 설정 확인 | 실제 생성기 화면에서 종류 전환과 토글 확인 |
 | 2 | E05 | 생성 강도 표시 | [`entropy_follows_choice_space`][codes] 선택지에 따라 추정 엔트로피 변화 | 화면 표시 및 실제 생성값의 시스템 로그 노출 검사 |
-| 2 | E06 | TOTP 등록 | [`desktopOTPLabels`][otpui] 제목에 비밀키가 들어가지 않음. [`desktopOTPDamagedQR`][otpui] 손상된 QR을 읽으면 이전 URI 제거 | 실제 창에서 손상된 QR·수동 입력 오류 안내 확인 |
-| 2 | E07 | 오프라인 OTP·복사 | [`desktopOTPMigrationAndReopen`][otpui] 59초에서 60초로 넘어간 뒤 새 코드로 재시도하고 선택이 바뀌면 복사 거부. 전용 클립보드 사용 | 시스템 클립보드·실제 화면 카운트다운 확인 |
-| 2 | E09 | OTP 설정과 변형 | [`legacy_formats`][codes] Steam·mOTP 기준값. [`desktopOTPMigrationAndReopen`][otpui] SHA 계열과 변형을 QR로 등록해 금고 재열기 | 실제 표시에 설정값이 반영되는지 확인 |
+| 2 | E06 | TOTP 등록 | [`desktopOTPLabels`][otpui] 제목에 비밀키가 들어가지 않음. [`desktopOTPDamagedQR`][otpui] 손상된 QR 거부. [macOS UI 시험](verification-results.md#사용자-필드와-개발자-항목-및-otp의-macos-ui-검증)에서 같은 길이의 잘못된 Base32 입력 안내 뒤 수정·등록 통과 | 실제 파일 선택창에서 손상된 QR 처리 재현 |
+| 2 | E07 | 오프라인 OTP·복사 | [`desktopOTPMigrationAndReopen`][otpui] 59→60초 경계에서 새 코드 복사와 선택 변경 뒤 거부. 전용 클립보드 사용. [macOS UI 시험](verification-results.md#사용자-필드와-개발자-항목-및-otp의-macos-ui-검증)에서 카운트다운과 실제 교체 경계의 새 코드 대조 | 시스템 클립보드로 복사와 기기 전체 오프라인 확인 |
+| 2 | E09 | OTP 설정과 변형 | [`legacy_formats`][codes] Steam·mOTP 기준값. [`desktopOTPMigrationAndReopen`][otpui] SHA 계열과 변형을 QR로 등록해 금고 재열기. [macOS UI 시험](verification-results.md#사용자-필드와-개발자-항목-및-otp의-macos-ui-검증)에서 SHA-256·31초·8자리 설정을 바꾸고 재실행 후 실제 코드와 카운트다운 대조 | Steam·mOTP의 실제 화면 확인 |
 | 2 | E10 | OTP QR 내보내기·이전 | [`desktopOTPMigrationAndReopen`][otpui] Core Image와 Vision으로 합성 다중 계정 이전 QR의 PNG·JPEG 왕복. [`migration_is_all_or_nothing`][codes] 일부 오류 시 전체 거부 | Google Authenticator 실기기에서 발급한 이전 QR 대조 |
 | 2 | E11 | 단독·로그인 연결 OTP | [`desktopOTPMigrationAndReopen`][otpui] 금고 재열기 후 단독 OTP와 로그인 연결 항목 대조. [`featureChecksKDBX`][feature] OTP와 복구 자료 동시 보존 | 실제 로그인 화면에서 복구 자료 접근 확인 |
 | 2 | F03 | TXT·PDF 미리보기 | [앱의 미리보기 코드](../scripts/test-preview.sh)를 파일 쓰기·통신 차단 상태에서 실행해 TXT 원문과 PDF 두 페이지 대조. [공증 빌드 11 앱](verification-results.md#공증-빌드-11과-확장-제출-zip)에서 잠금 시 미리보기 닫힘과 시험 홈·임시 폴더·앱 로그에 합성 표식 없음 확인. [Spotlight와 충돌 보고서](verification-results.md#미리보기-spotlight와-충돌-보고서-확인)에서 실제 렌더러의 합성 표식 미검출 | 시스템 섬네일 캐시와 공증 앱 자체의 충돌 보고서 검증 |
@@ -78,7 +78,7 @@ macOS 27.0 arm64에서 시험했다. 공증 빌드 10은 실제 화면 잠금 �
 | 2 | F07 | 복구 키·문구 | [`loginRecoveryHistoryAndCopy`][workspace] 복구 키와 서로 다른 언어의 문구 순서·공백 유지 | 실제 단어별 공개 버튼과 가림 상태 확인 |
 | 2 | F08 | 복수 복구 문서 | [`offlineAttachmentRoundTripAndApproval`][feature] 로그인과 복구 항목의 PDF·TXT 문서를 재열어 원본 바이트 대조 | 실제 드롭과 저장 창 경로로 재현 |
 | 2 | F09 | 복구 자료 마스킹·복사 | [`featureChecksRecovery`][feature] 미사용 수와 재발급 상태 대조. [`loginRecoveryHistoryAndCopy`][workspace] 독립 클립보드에 개별 코드 복사 | 공개·다시 숨기기와 접근성 표시 확인 |
-| 2 | G18 | API 키·토큰·DB URL | [`featureChecksKDBX`][feature] API 항목 저장. [`developerCredentialsReopenMasked`][workspace] 토큰·DB URL의 서비스·범위·만료와 가림 정책. [공증 빌드 12 CLI](verification-results.md#공증-빌드-12의-개발자-항목-저장과-재열기)에서 세 유형을 저장하고 별도 시험 홈에서 정확한 속성·보호값을 대조 | 실제 편집 화면과 표시 확인 |
+| 2 | G18 | API 키·토큰·DB URL | [공증 빌드 12 CLI](verification-results.md#공증-빌드-12의-개발자-항목-저장과-재열기)와 [macOS UI 시험](verification-results.md#사용자-필드와-개발자-항목-및-otp의-macos-ui-검증)에서 세 유형의 서비스·범위·만료일을 저장, 토큰 범위 수정, 재실행 후 정확한 값과 보안 편집기·가림·공개를 각각 확인 | UI 시험은 macOS CI 빌드를 사용했다 |
 | 2 | M08 | 메뉴 막대와 설정 | [`persistedSettings`][prefs] 별도 프로세스로 설정 읽기. [`invalidDefaultsAndNextUnlock`][prefs] 잠금 설정 적용. [`loginApprovalAndRevocation`][prefs] 로그인 시 시작 승인 상태 모의 시험 | 실제 메뉴 막대·시스템 로그인 항목과 재로그인 확인. 일부 문구는 영어로만 제공 |
 
 ## 3 · [브라우저 #5](https://github.com/jinzer0/vaulta/issues/5)

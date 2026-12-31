@@ -493,6 +493,12 @@ Vaulta 0.1.0 (빌드 1, arm64)의 최적화 후보 복사본을 Developer ID App
 - 후속 수정은 복구 섹션이 펼쳐진 상태를 먼저 확인하고 보안 입력란을 고정 식별자로 찾아 실제 입력 가능한지 검증한다. 섹션 확장·보안 입력란 역할·클릭 가능 여부를 서로 다른 실패 위치로 기록한다. Swift 시험 58개와 Xcode의 UI 시험 빌드가 통과했다. 호스팅 UI에서 재확인이 필요하다.
 - 폴더·휴지통 수정이 담긴 `8f8a81a`의 기본 UI도 라이트·다크·백업 복구 3개와 Finder 전역 단축키를 통과했다. [기본 macOS UI](https://github.com/jinzer0/vaulta/actions/runs/53051779771/job/164275667172)
 
+## 중첩 폴더 이동과 휴지통 복원·삭제
+
+- `8f8a81a`의 호스팅 macOS 15에서 폴더 관리창 선택기로 상위 폴더를 골라 옮겼다. 사이드바에 새 경로가 나타났고 기존 경로가 사라졌다. 이동 직후 목록은 대상 폴더로 전환됐고, 앱 재실행 후 하위 항목의 정확한 경로를 확인했다. 태그·즐겨찾기·최근 사용 정렬 시험도 통과했다.
+- 같은 실행에서 휴지통으로 이동한 항목을 복원한 뒤 다시 옮겼다. 실제 영구 삭제 확인창에서 취소하면 항목이 유지됐다. 새 확인에서 삭제한 뒤 앱을 재실행하자 대상만 사라졌고 휴지통 및 전체 목록의 비교 항목은 각각 남았다.
+- 상세 UI는 총 7개 중 6개와 OTP 클립보드 판정을 통과했다. 남은 복구 자료 시험은 이 실행에 보안 입력란 후속 수정이 포함되기 전과 같은 위치에서 실패했다. [상세 macOS UI](https://github.com/jinzer0/vaulta/actions/runs/53051779771/job/164275667414)
+
 ## 공개 전에 남은 일
 
 1. [설계](security-design.md)와 [기술 선택](compatibility.md)의 검증 근거를 검토하고 [배포물별 재배포 조건과 고지](release.md)를 최종 확인한다. 빌드 3의 Apache-2.0 원문과 EFF 고지, macOS 의존성 292행의 고지가 해당 소스와 일치했다. `6d9c3a4`에서 Rolldown·Vite 고지를, `51f676d`에서 Public Suffix List의 플랫폼별 출처와 Go·Rust 표준 라이브러리 고지를 추가했다. 두 브라우저 빌드의 고지와 공증 빌드 4의 고지를 생성 결과와 바이트 단위로 대조했다. [확장의 Public Suffix List 원문](https://github.com/publicsuffix/list/blob/12c041cdee5e0c1f58bbb79e9b5bb8866d556023/public_suffix_list.dat) · [macOS의 Public Suffix List 원문](https://github.com/1Password/passkey-rs/blob/d619c62515ed34a62152393e2d341023726b4433/public-suffix/public_suffix_list.dat)

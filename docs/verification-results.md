@@ -183,6 +183,8 @@ Vaulta 0.1.0 (빌드 1, arm64)의 최적화 후보 복사본을 Developer ID App
 
 ## 확장 배포 고지 검증
 
+별도 검토에서 공증 빌드 10 ZIP의 고지 리소스를 대조했다. 저장소 Apache-2.0 원문, 참조와 바이트가 일치하는 제품 고지 292개, EFF 고지, Rust 라이브러리 고지를 확인했다. Chrome·Firefox 제출용 ZIP은 보관한 해시와 일치했고, 각각의 7개 파일이 대응하는 로컬 빌드 출력과 일치했다. 두 확장의 고지는 저장소 생성기로 다시 생성한 결과와 일치했다. 실제 스토어 서명본, 제출본별 소스 커밋 증명과 최종 재배포 검토는 남아 있다.
+
 RE2JS 2.13.1이 포함한 Unicode 17.0.0 데이터 및 Go `regexp`, Google RE2, Google RE2/J의 고지와 라이선스 원문을 Chrome·Firefox 제출용 ZIP에 포함했다. 두 ZIP의 일곱 파일을 이전 제출본과 비교해 `Third-Party-Notices.txt`만 바뀐 것을 확인했다. 재추출한 고지는 생성 결과와 바이트 단위로 일치했다. Chrome ZIP의 SHA-256은 `3d14b088095bd004831bac965152c5790eeb54e151767e00b51d49594162e7b3`, Firefox ZIP은 `077cbe60623e679955deee98d3e9bc53e12a162bb00cc270c4baef87764899cd`다. 배포 후보 앱의 고지는 공증 빌드 7의 추출본과 다시 대조했다. [고지 원문과 출처](../packaging/licenses/README.md)
 
 라이선스 및 확장 빌드 시험 12개, 확장 단위 시험 10개, Playwright 46개가 통과했다. Firefox에서 Chromium 전용 8개를 건너뛰었다. 설치된 Firefox에서 네이티브 호스트와 `VaultService`도 연결했다. 브라우저 시험은 바이트가 동일한 이전 실행 파일에 대한 결과다. 스토어 서명과 최종 배포본 검증은 남아 있다. [브라우저 시험](browser-matrix.md)

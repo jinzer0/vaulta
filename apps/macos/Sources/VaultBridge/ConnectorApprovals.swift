@@ -92,7 +92,13 @@ public final class ConnectorApprovals: NSObject {
         window.center()
         prompt = window
         window.level = .floating
-        window.makeKeyAndOrderFront(nil)
+        Self.presentPanel(window)
+    }
+
+    static func presentPanel(_ panel: NSPanel) {
+        // A browser toolbar popup can close as soon as it loses keyboard focus.
+        panel.becomesKeyOnlyIfNeeded = true
+        panel.orderFrontRegardless()
     }
 
     @objc private func decide(_ sender: NSButton) {

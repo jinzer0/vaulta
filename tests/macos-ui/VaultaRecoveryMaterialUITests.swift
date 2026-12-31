@@ -221,12 +221,20 @@ final class VaultaRecoveryMaterialUITests: XCTestCase {
         issue(originalCode, action: "Add codes")
         expectUnused(1, in: editor, scrolling: editorForm)
 
-        let checkbox = editor.checkBoxes.matching(named("Used")).firstMatch
-        let toggle = editor.switches.matching(named("Used")).firstMatch
-        scrollTo("Expected the original code's Used toggle", in: editorForm) {
-            checkbox.isHittable || toggle.isHittable
+        let usedID = "entry.recovery.current.1.used"
+        let usedMatch = identified(usedID)
+        let usedAnchor = editor.descendants(matching: .any).matching(usedMatch).firstMatch
+        // SwiftUI can put the identifier on the toggle or its accessibility wrapper.
+        let usedCandidates = [
+            editor.checkBoxes.matching(usedMatch).firstMatch, editor.switches.matching(usedMatch).firstMatch,
+            usedAnchor.checkBoxes.firstMatch, usedAnchor.switches.firstMatch, usedAnchor,
+        ]
+        var usedToggle: XCUIElement?
+        scrollTo("Expected a clickable \(usedID) toggle", in: editorForm) {
+            usedToggle = usedCandidates.first { $0.exists && $0.isHittable && $0.isEnabled }
+            return usedToggle != nil
         }
-        (checkbox.isHittable ? checkbox : toggle).click()
+        try XCTUnwrap(usedToggle).click()
         expectUnused(0, in: editor, scrolling: editorForm)
         issue(replacementCode, action: "Archive and replace codes")
         expectUnused(1, in: editor, scrolling: editorForm)

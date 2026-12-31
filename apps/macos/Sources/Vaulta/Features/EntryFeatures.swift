@@ -285,6 +285,7 @@ private struct RecoveryEditor: View {
                             HStack {
                                 if editing {
                                     Toggle("Used", isOn: recovery.codes[index].used)
+                                        .accessibilityIdentifier("entry.recovery.current.\(index + 1).used")
                                 }
                                 let name = "Code \(index + 1)"
                                 Masked(id: "current.\(index + 1)", label: code.used ? "Used" : name,

@@ -477,6 +477,13 @@ Vaulta 0.1.0 (빌드 1, arm64)의 최적화 후보 복사본을 Developer ID App
 - 공증 빌드 12의 서명된 CLI와 별도 홈·소켓을 쓰는 Release VaultService 프로세스 두 개로 같은 합성 금고를 열었다. 두 서비스와 CLI의 IP 송신을 막았다. 첫 서비스가 항목을 저장한 뒤 이전 버전을 연 두 번째 서비스에서 같은 항목을 저장하려 하자 CLI가 종료 코드 6과 빈 표준 출력으로 거부했다. 현재 파일의 inode·해시와 기존 백업 두 개의 해시는 유지됐다.
 - 두 번째 서비스에서 잠그고 다시 열자 먼저 저장한 값으로 읽혔다. 새 세션에서 편집을 저장했고 첫 서비스도 잠금 후 다시 열어 새 값을 확인했다. 두 Vaulta 서비스가 순차로 저장한 시험이다. 파일 잠금을 무시하는 외부 편집기의 최종 교체 경합은 별도다.
 
+## 호스팅 macOS의 전역 빠른 검색과 OTP 복사
+
+- `c9e511e`의 일반 macOS 작업은 Swift 58개, 배포 제어 115개, Playwright 49개, 제품 서비스 연동 7개를 통과했다. 일반 Playwright 작업은 환경 조건이 다른 시험 9개를 건너뛰었다. [일반 macOS 작업](https://github.com/jinzer0/vaulta/actions/runs/53050199393/job/164270408285)
+- 같은 커밋의 UI 작업에서 Finder가 실제 전면 앱인 상태로 ⌃⌥Space를 입력했다. Vaulta가 전면으로 돌아왔고 빠른 검색의 초기 키보드 포커스, 정확한 검색 결과, Enter 뒤 가려진 상세, Tab·Space로 해당 항목을 편집하는 흐름을 확인했다. 결과 로그의 `Hosted global shortcut PASS`를 확인했다. [macOS UI 작업](https://github.com/jinzer0/vaulta/actions/runs/53050199393/job/164270408515)
+- 앱 재실행 뒤 현재 SHA-256·31초·8자리 OTP를 Mac의 시스템 클립보드에 복사했다. 독립 계산값과 복사값이 일치했고 복사값의 수명이 끝나기 전에 ⌘L로 금고를 잠그자 클립보드가 비었다. 결과 로그의 `Hosted OTP clipboard PASS`를 확인했다. 전체 UI는 9개 중 7개를 통과했다. 이 커밋의 폴더 선택기와 휴지통 전환은 이전 위치에서 실패했다. [macOS UI 작업](https://github.com/jinzer0/vaulta/actions/runs/53050199393/job/164270408515)
+- `2f22faf`에서 분리한 기본 UI 작업은 라이트, 다크, 저장 실패 후 백업 복구 3개 및 Finder 전역 단축키를 모두 통과했다. 폴더 선택기와 휴지통을 보강한 `8f8a81a`의 상세 UI는 별도 실행이다. [기본 macOS UI 작업](https://github.com/jinzer0/vaulta/actions/runs/53050812897/job/164272479310) · [최신 실행](https://github.com/jinzer0/vaulta/actions/runs/53051779771)
+
 ## 공개 전에 남은 일
 
 1. [설계](security-design.md)와 [기술 선택](compatibility.md)의 검증 근거를 검토하고 [배포물별 재배포 조건과 고지](release.md)를 최종 확인한다. 빌드 3의 Apache-2.0 원문과 EFF 고지, macOS 의존성 292행의 고지가 해당 소스와 일치했다. `6d9c3a4`에서 Rolldown·Vite 고지를, `51f676d`에서 Public Suffix List의 플랫폼별 출처와 Go·Rust 표준 라이브러리 고지를 추가했다. 두 브라우저 빌드의 고지와 공증 빌드 4의 고지를 생성 결과와 바이트 단위로 대조했다. [확장의 Public Suffix List 원문](https://github.com/publicsuffix/list/blob/12c041cdee5e0c1f58bbb79e9b5bb8866d556023/public_suffix_list.dat) · [macOS의 Public Suffix List 원문](https://github.com/1Password/passkey-rs/blob/d619c62515ed34a62152393e2d341023726b4433/public-suffix/public_suffix_list.dat)

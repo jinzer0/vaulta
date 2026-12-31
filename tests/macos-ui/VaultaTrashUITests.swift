@@ -6,11 +6,14 @@ final class VaultaTrashUITests: XCTestCase {
         continueAfterFailure = false
         let session = try WorkspaceTestSession(test: self)
         let app = session.app
+        let window = app.windows.firstMatch
         let target = "Deletion Candidate"
         let targetUsername = "SyntheticFixtureOwner"
         let activeControl = "Active Control Entry"
         let trashControl = "Retained Trash Entry"
-        let elements = app.descendants(matching: .any)
+        let allFilter = "vault.filter.all"
+        let trashFilter = "vault.filter.trash"
+        let elements = window.descendants(matching: .any)
         let entryRows = elements.matching(NSPredicate(format: "identifier BEGINSWITH %@", "vault.entry.row."))
         let footer = elements.matching(NSPredicate(format: "identifier == %@", "vault.entry.count"))
 
@@ -39,47 +42,84 @@ final class VaultaTrashUITests: XCTestCase {
                 && (element.elementType != .button || element.isEnabled)
         }
 
-        func selectRow(_ identifier: () -> String?, line: UInt = #line) {
+        func nativeRow(matching identifier: NSPredicate, where usable: (XCUIElement) -> Bool) -> XCUIElement? {
+            let outlineRows = window.outlineRows
+            let tableRows = window.tableRows
+            // SwiftUI may put the identifier on a child of the selectable row.
+            for query in [outlineRows.containing(identifier), tableRows.containing(identifier),
+                          outlineRows.matching(identifier), tableRows.matching(identifier)] {
+                let matches = query.allElementsBoundByIndex
+                if matches.count == 1, let row = matches.first, usable(row) { return row }
+            }
+            return nil
+        }
+
+        func selectRow(_ context: String, identifier: () -> String?, line: UInt = #line) {
             var row: XCUIElement?
-            session.wait("Expected one usable workspace row", line: line) {
+            session.wait("\(context) could not resolve a unique, hittable row", line: line) {
                 guard let id = identifier() else { return false }
                 let named = NSPredicate(format: "identifier == %@", id)
-                let tableRows = app.descendants(matching: .tableRow)
-                let outlineRows = app.descendants(matching: .outlineRow)
-                // List selection may be exposed on the wrapper around the named content.
-                for query in [tableRows.matching(named), outlineRows.matching(named),
-                              tableRows.containing(named), outlineRows.containing(named), elements.matching(named)] {
-                    let matches = query.allElementsBoundByIndex
-                    if matches.count == 1, let match = matches.first, canClick(match) {
-                        row = match
-                        return true
-                    }
+                if let native = nativeRow(matching: named, where: canClick) {
+                    row = native
+                    return true
                 }
-                return false
+                // SwiftUI can expose just the cell, label, or combined content group.
+                let content = [window.cells, window.staticTexts, window.otherElements].flatMap {
+                    $0.matching(named).allElementsBoundByIndex
+                }
+                guard content.count == 1, let match = content.first, canClick(match) else { return false }
+                row = match
+                return true
             }
             guard let row, canClick(row) else {
-                XCTFail("Workspace row became unavailable", line: line)
+                XCTFail("\(context) row became unavailable before the click", line: line)
                 return
             }
             row.click()
         }
 
         func selectEntry(_ title: String, line: UInt = #line) {
-            selectRow({
+            selectRow("Candidate entry", identifier: {
                 let ids = entryIDs(named: title)
                 return ids.count == 1 ? ids.first : nil
             }, line: line)
         }
 
-        func expectEntries(_ titles: [String], without absent: [String] = [], line: UInt = #line) {
+        func expectEntries(_ titles: [String], without absent: [String] = [], after step: String, line: UInt = #line) {
             let count = footer.matching(exactName("\(titles.count) entries")).firstMatch
-            session.wait("Vault entry list did not reach the expected state", line: line) {
-                guard count.exists, !working.exists else { return false }
+            func footerReady() -> Bool { count.exists && !working.exists }
+            session.wait("\(step). Expected a ready footer showing \(titles.count) entries", line: line) {
+                footerReady()
+            }
+            session.wait("\(step). Expected exact membership of \(titles.count) rows with \(absent.count) exclusions",
+                         line: line) {
+                guard footerReady() else { return false }
                 let present = titles.map { entryIDs(named: $0) }
+                let expectedIDs = Set(present.flatMap { $0 })
+                let listedIDs = Set(entryRows.allElementsBoundByIndex.map(\.identifier))
                 return present.allSatisfy { $0.count == 1 }
-                    && Set(present.flatMap { $0 }).count == titles.count
+                    && expectedIDs.count == titles.count && listedIDs == expectedIDs
                     && absent.allSatisfy { entryIDs(named: $0).isEmpty }
             }
+        }
+
+        func selectFilter(_ id: String, showing titles: [String], without absent: [String],
+                          after step: String, line: UInt = #line) {
+            let previousID = id == trashFilter ? allFilter : trashFilter
+            let previous = NSPredicate(format: "identifier == %@", previousID)
+            let selected = NSPredicate(format: "identifier == %@", id)
+            // A selected row before the click establishes that this sidebar reports native selection.
+            let reportsSelection = nativeRow(matching: previous, where: { $0.isSelected }) != nil
+            let context = "\(step). Sidebar \(id)"
+            selectRow(context, identifier: { id }, line: line)
+            if reportsSelection {
+                session.wait("\(context) did not report native row selection after the click", line: line) {
+                    nativeRow(matching: selected, where: { $0.isSelected }) != nil
+                }
+            }
+            let nativeSelected = reportsSelection || nativeRow(matching: selected, where: { $0.isSelected }) != nil
+            let selection = nativeSelected ? "native row selected" : "native selection unreported"
+            expectEntries(titles, without: absent, after: "\(context) (\(selection))", line: line)
         }
 
         func saveEntry(_ title: String, username: String? = nil, line: UInt = #line) {
@@ -154,50 +194,50 @@ final class VaultaTrashUITests: XCTestCase {
         session.launch()
         // Keep a separate entry in each list so a transient empty list cannot prove deletion.
         saveEntry(trashControl)
-        expectEntries([trashControl])
+        expectEntries([trashControl], after: "Saving the trash control")
         session.visible("entry.edit")
         clickDetail(move)
-        expectEntries([], without: [trashControl])
+        expectEntries([], without: [trashControl], after: "Moving the trash control out of All entries")
         saveEntry(activeControl)
-        expectEntries([activeControl])
+        expectEntries([activeControl], after: "Saving the active control")
         saveEntry(target, username: targetUsername)
-        expectEntries([activeControl, target])
+        expectEntries([activeControl, target], after: "Saving the candidate")
         expectTargetDetail(trashed: false)
 
         clickDetail(move)
-        expectEntries([activeControl], without: [target])
-        selectRow({ "vault.filter.trash" })
-        expectEntries([trashControl, target], without: [activeControl])
+        expectEntries([activeControl], without: [target], after: "Moving the candidate out of All entries")
+        selectFilter(trashFilter, showing: [trashControl, target], without: [activeControl],
+                     after: "Moving both entries to Trash")
         selectEntry(target)
         expectTargetDetail(trashed: true)
         clickDetail(restore)
-        expectEntries([trashControl], without: [target])
+        expectEntries([trashControl], without: [target], after: "Restoring the candidate from Trash")
 
-        selectRow({ "vault.filter.all" })
-        expectEntries([activeControl, target], without: [trashControl])
+        selectFilter(allFilter, showing: [activeControl, target], without: [trashControl],
+                     after: "Restoring the candidate")
         selectEntry(target)
         expectTargetDetail(trashed: false)
         clickDetail(move)
-        expectEntries([activeControl], without: [target])
-        selectRow({ "vault.filter.trash" })
-        expectEntries([trashControl, target], without: [activeControl])
+        expectEntries([activeControl], without: [target], after: "Moving the candidate to Trash again")
+        selectFilter(trashFilter, showing: [trashControl, target], without: [activeControl],
+                     after: "Moving the restored candidate back to Trash")
         selectEntry(target)
         expectTargetDetail(trashed: true)
         chooseDeletionButton("Cancel", alongside: "Delete")
         expectTargetDetail(trashed: true)
+        expectEntries([trashControl, target], without: [activeControl], after: "Cancelling permanent deletion")
 
-        selectRow({ "vault.filter.all" })
-        expectEntries([activeControl], without: [target])
-        selectRow({ "vault.filter.trash" })
-        expectEntries([trashControl, target], without: [activeControl])
+        selectFilter(allFilter, showing: [activeControl], without: [target], after: "Cancelling permanent deletion")
+        selectFilter(trashFilter, showing: [trashControl, target], without: [activeControl],
+                     after: "Returning to Trash after cancellation")
         selectEntry(target)
         expectTargetDetail(trashed: true)
         chooseDeletionButton("Delete", alongside: "Cancel")
-        expectEntries([trashControl], without: [target])
+        expectEntries([trashControl], without: [target], after: "Confirming permanent deletion")
 
         session.reopen()
-        expectEntries([activeControl], without: [target, trashControl])
-        selectRow({ "vault.filter.trash" })
-        expectEntries([trashControl], without: [target, activeControl])
+        expectEntries([activeControl], without: [target, trashControl], after: "Reopening the vault in All entries")
+        selectFilter(trashFilter, showing: [trashControl], without: [target, activeControl],
+                     after: "Reopening the vault after permanent deletion")
     }
 }

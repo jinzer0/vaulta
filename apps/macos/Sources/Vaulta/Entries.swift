@@ -174,8 +174,10 @@ struct Editor: View {
                 }
                 Section(L("Organization", "분류")) {
                     Toggle(L("Favorite", "즐겨찾기"), isOn: entry.favorite)
+                        .accessibilityIdentifier("entry.favorite")
                     HStack {
                         TextField(L("Folder", "폴더"), text: entry.group, prompt: Text("Parent/Child"))
+                            .accessibilityIdentifier("entry.folder")
                         Menu("Choose") {
                             Button("Root") { entry.group.wrappedValue = "" }
                             ForEach(model.groups) { g in Button(g.path) { entry.group.wrappedValue = g.path } }

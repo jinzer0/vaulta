@@ -10,6 +10,7 @@ final class VaultaClassificationUITests: XCTestCase {
         let elements = window.descendants(matching: .any)
         let edit = session.element("entry.edit")
         let editor = app.sheets.containing(.button, identifier: "entry.save").firstMatch
+        let editorElements = editor.descendants(matching: .any)
         let alpha = "M1 Alpha"
         let bravo = "M1 Bravo"
         let charlie = "M1 Charlie"
@@ -142,11 +143,15 @@ final class VaultaClassificationUITests: XCTestCase {
             _ message: String, line: UInt = #line, _ resolve: () -> XCUIElement?
         ) throws -> XCUIElement {
             let form = editor.scrollViews.firstMatch
-            session.wait("Expected the editor form", line: line) { resolve() != nil || form.exists }
-            for _ in 0..<7 {
-                if let control = resolve() { return control }
-                guard form.exists else { break }
-                form.scroll(byDeltaX: 0, deltaY: -120)
+            session.wait("\(message). The editor form did not become available", file: #filePath, line: line) {
+                resolve() != nil || form.exists
+            }
+            for delta in [CGFloat(-120), 120] {
+                for _ in 0..<7 {
+                    if let control = resolve() { return control }
+                    guard form.exists else { break }
+                    form.scroll(byDeltaX: 0, deltaY: delta)
+                }
             }
             return try requireTarget(message, line: line, resolve)
         }
@@ -158,19 +163,62 @@ final class VaultaClassificationUITests: XCTestCase {
             return sheet.textFields.matching(selector).firstMatch
         }
 
-        func editorFolder() throws -> XCUIElement {
-            let folder = field("Folder", placeholder: "Parent/Child", in: editor)
-            return try editorControl("Expected the entry folder field") { hit(folder) ? folder : nil }
+        func editorTextFields(_ id: String) -> [XCUIElement] {
+            let match = identifier(id)
+            let exact = editorElements.matching(match).firstMatch
+            // SwiftUI can put the identifier on the field or its AX container.
+            return [editor.textFields.matching(match).firstMatch, exact.textFields.firstMatch, exact]
         }
 
-        func toggleFavorite(line: UInt = #line) throws {
-            let toggle = try editorControl("Expected the Favorite toggle", line: line) {
-                let label = named("Favorite")
-                let checkBox = editor.checkBoxes.matching(label).firstMatch
-                let toggleSwitch = editor.switches.matching(label).firstMatch
-                return [checkBox, toggleSwitch].first(where: hit)
+        func editorTextField(_ id: String, line: UInt = #line) throws -> XCUIElement {
+            let candidates = editorTextFields(id)
+            return try editorControl("Expected a hittable \(id) field", line: line) {
+                candidates.first(where: hit)
+            }
+        }
+
+        func expectFieldValue(_ value: String, in field: XCUIElement, _ message: String, line: UInt = #line) {
+            session.wait(message, file: #filePath, line: line) {
+                field.exists && field.value as? String == value
+            }
+        }
+
+        func fillEntryField(_ id: String, with value: String, line: UInt = #line) throws {
+            let field = try editorTextField(id, line: line)
+            session.type(value, into: field)
+            expectFieldValue(value, in: field, "\(id) did not accept the typed text", line: line)
+        }
+
+        func favoriteState(_ toggle: XCUIElement) -> Bool? {
+            guard toggle.exists else { return nil }
+            let value = toggle.value
+            switch (value as? NSNumber)?.stringValue ?? (value as? String)?.lowercased() {
+            case "0", "off", "false": return false
+            case "1", "on", "true": return true
+            default: return nil
+            }
+        }
+
+        func toggleFavorite(from initial: Bool, to expected: Bool, line: UInt = #line) throws {
+            let match = identifier("entry.favorite")
+            let exact = editorElements.matching(match).firstMatch
+            let candidates = [
+                editor.checkBoxes.matching(match).firstMatch, editor.switches.matching(match).firstMatch,
+                exact.checkBoxes.firstMatch, exact.switches.firstMatch, exact,
+            ]
+            let toggle = try editorControl("Expected a hittable entry.favorite toggle", line: line) {
+                candidates.first(where: hit)
+            }
+            let initialState = initial ? "on" : "off"
+            let expectedState = expected ? "on" : "off"
+            session.wait("Expected entry.favorite to report \(initialState) before clicking", file: #filePath, line: line) {
+                favoriteState(toggle) == initial
             }
             toggle.click()
+            session.wait("entry.favorite did not change from \(initialState) to \(expectedState) after clicking",
+                         file: #filePath, line: line) {
+                favoriteState(toggle) == expected
+            }
         }
 
         func editTag(_ tag: String, replacing oldTag: String? = nil, line: UInt = #line) throws {
@@ -178,7 +226,8 @@ final class VaultaClassificationUITests: XCTestCase {
             if oldTag == nil {
                 try editorControl("Expected the Add Tags button", line: line) { hit(add) ? add : nil }.click()
             }
-            let input = try editorControl("Expected one tag input", line: line) {
+            let fieldMessage = oldTag == nil ? "Expected the newly added tag field" : "Expected the tag field to replace"
+            let input = try editorControl(fieldMessage, line: line) {
                 if let oldTag {
                     let existing = editor.textFields.matching(NSPredicate(format: "value == %@", oldTag)).firstMatch
                     return hit(existing) ? existing : nil
@@ -187,8 +236,7 @@ final class VaultaClassificationUITests: XCTestCase {
                 if hit(namedInput) { return namedInput }
                 // A blank TextField can omit its AX label. The tag input sits
                 // between Folder and the Tags button in the Organization section.
-                let folder = field("Folder", placeholder: "Parent/Child", in: editor)
-                guard folder.exists, add.exists else { return nil }
+                guard let folder = editorTextFields("entry.folder").first(where: \.exists), add.exists else { return nil }
                 let folderY = folder.frame.midY
                 let addY = add.frame.midY
                 let fields = editor.textFields.allElementsBoundByIndex.filter {
@@ -198,6 +246,10 @@ final class VaultaClassificationUITests: XCTestCase {
                 return fields.count == 1 && hit(fields[0]) ? fields[0] : nil
             }
             session.type(tag, into: input, replacing: oldTag != nil)
+            // The lookup for the original tag no longer matches after replacement.
+            let updated = editor.textFields.matching(NSPredicate(format: "value == %@", tag)).firstMatch
+            let message = oldTag == nil ? "The new tag field did not accept the text" : "The tag field did not accept the replacement"
+            expectFieldValue(tag, in: updated, message, line: line)
         }
 
         func save(showing titles: [String], line: UInt = #line) throws {
@@ -218,12 +270,12 @@ final class VaultaClassificationUITests: XCTestCase {
             showing titles: [String], line: UInt = #line
         ) throws {
             let newEntry = app.buttons.matching(named("New Entry")).firstMatch
-            try click(newEntry, "Expected the New Entry toolbar button")
-            session.type(title, into: session.visible("entry.title"))
-            session.type(username, into: session.visible("entry.username"))
-            if favorite { try toggleFavorite() }
-            if let folder { session.type(folder, into: try editorFolder()) }
-            try editTag(tag)
+            try click(newEntry, "Expected the New Entry toolbar button", line: line)
+            try fillEntryField("entry.title", with: title, line: line)
+            try fillEntryField("entry.username", with: username, line: line)
+            if favorite { try toggleFavorite(from: false, to: true, line: line) }
+            if let folder { try fillEntryField("entry.folder", with: folder, line: line) }
+            try editTag(tag, line: line)
             try save(showing: titles, line: line)
         }
 
@@ -271,7 +323,7 @@ final class VaultaClassificationUITests: XCTestCase {
         try openRow(alpha)
         try click(edit, "Expected the selected entry's Edit button")
         XCTAssertTrue(session.visible("entry.title").value as? String == alpha, "Unexpected entry in the editor")
-        try toggleFavorite()
+        try toggleFavorite(from: true, to: false)
         try editTag(replacement, replacing: team)
         try save(showing: byTitle)
         try selectSidebar(favorites, showing: [bravo])
@@ -329,6 +381,7 @@ final class VaultaClassificationUITests: XCTestCase {
             hit(path) && path.value as? String == source
         }
         session.type(destination, into: path, replacing: true)
+        expectFieldValue(destination, in: path, "The folder manager path did not accept the move destination")
         let move = groups.buttons.matching(named("Move folder")).firstMatch
         try click(move, "Expected the Move folder action")
         let destinationID = "vault.filter.group.\(destination)"
@@ -350,7 +403,7 @@ final class VaultaClassificationUITests: XCTestCase {
         try selectSidebar("vault.filter.group.\(movedChild)", showing: [alpha])
         try openRow(alpha)
         try click(edit, "Expected Edit for the moved entry")
-        let savedFolder = try editorFolder()
+        let savedFolder = try editorTextField("entry.folder")
         XCTAssertTrue(savedFolder.value as? String == movedChild, "Nested path was not saved")
         app.typeKey(.escape, modifierFlags: [])
         session.wait("The entry editor did not close") { !editor.exists }

@@ -129,22 +129,21 @@ struct Workspace: View {
                     })
             ) {
                 Section(L("Browse", "둘러보기")) {
-                    Label(L("All entries", "모든 항목"), systemImage: "tray.full").tag(Filter.all)
-                        .accessibilityIdentifier("vault.filter.all")
-                    Label(L("Favorites", "즐겨찾기"), systemImage: "star").tag(Filter.favorites)
-                        .accessibilityIdentifier("vault.filter.favorites")
-                    Label(L("Recent", "최근 사용"), systemImage: "clock").tag(Filter.recent)
-                        .accessibilityIdentifier("vault.filter.recent")
+                    Label(L("All entries", "모든 항목"), systemImage: "tray.full")
+                        .accessibilityIdentifier("vault.filter.all").tag(Filter.all)
+                    Label(L("Favorites", "즐겨찾기"), systemImage: "star")
+                        .accessibilityIdentifier("vault.filter.favorites").tag(Filter.favorites)
+                    Label(L("Recent", "최근 사용"), systemImage: "clock")
+                        .accessibilityIdentifier("vault.filter.recent").tag(Filter.recent)
                     Label(L("One-time codes", "일회용 코드"), systemImage: "timer").tag(Filter.otp)
-                    Label(L("Trash", "휴지통"), systemImage: "trash").tag(Filter.trash)
-                        .accessibilityIdentifier("vault.filter.trash")
+                    Label(L("Trash", "휴지통"), systemImage: "trash")
+                        .accessibilityIdentifier("vault.filter.trash").tag(Filter.trash)
                 }
                 Section(L("Folders", "폴더")) {
                     ForEach(model.groups.filter { !$0.path.isEmpty }.sorted { $0.path < $1.path }) { g in
                         Label(g.path.split(separator: "/").last.map(String.init) ?? g.path, systemImage: "folder")
                             .padding(.leading, CGFloat(min(g.path.filter { $0 == "/" }.count, 5)) * 10)
-                            .help(g.path).tag(Filter.group(g.path))
-                            .accessibilityIdentifier("vault.filter.group." + g.path)
+                            .help(g.path).accessibilityIdentifier("vault.filter.group." + g.path).tag(Filter.group(g.path))
                     }
                     Button(L("Manage…", "관리…"), systemImage: "folder.badge.gearshape") {
                         model.panel = .groups
@@ -153,8 +152,8 @@ struct Workspace: View {
                 if !model.tags.isEmpty {
                     Section(L("Tags", "태그")) {
                         ForEach(model.tags, id: \.self) { tag in
-                            Label(tag, systemImage: "tag").tag(Filter.tag(tag))
-                                .accessibilityIdentifier("vault.filter.tag." + tag)
+                            Label(tag, systemImage: "tag")
+                                .accessibilityIdentifier("vault.filter.tag." + tag).tag(Filter.tag(tag))
                         }
                     }
                 }
@@ -190,8 +189,7 @@ struct Workspace: View {
             }.padding(10)
             Divider()
             List(model.visible, selection: $selected) { row in
-                EntryLine(item: row).tag(row.id)
-                    .accessibilityIdentifier("vault.entry.row." + row.id)
+                EntryLine(item: row).accessibilityIdentifier("vault.entry.row." + row.id).tag(row.id)
             }
             .overlay {
                 if model.visible.isEmpty {

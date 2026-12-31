@@ -49,10 +49,12 @@ final class VaultaGeneratorUITests: XCTestCase {
             generator.buttons.matching(identifier: "generator.apply").matching(labelled(title)).firstMatch
         }
 
+        func stringValue(_ value: Any?) -> String? {
+            (value as? NSAttributedString)?.string ?? (value as? String)
+        }
+
         func axText(_ element: XCUIElement) -> String {
-            let value = element.value
-            let text = (value as? NSAttributedString)?.string ?? (value as? String)
-            if let text, !text.isEmpty { return text }
+            if let text = stringValue(element.value), !text.isEmpty { return text }
             let label = element.label
             return label.isEmpty ? element.title : label
         }
@@ -251,24 +253,54 @@ final class VaultaGeneratorUITests: XCTestCase {
         applyButton("Use password").click()
         session.wait("Expected the generator to close after applying the passphrase") { !regenerate.exists }
         session.visible("entry.save").click()
-        let reveal = session.visible("entry.reveal")
-        session.wait("Expected the saved passphrase to be concealed") {
-            !session.element("entry.save").exists && reveal.isHittable
-                && app.staticTexts.matching(labelled("Hidden")).firstMatch.exists
+        session.wait("The credential editor sheet did not close after saving the passphrase") {
+            !editor.exists && !app.sheets.firstMatch.exists
         }
-        reveal.click()
-        session.wait("Saved password did not match the generated passphrase") {
-            // Keep the generated value out of XCUI query descriptions and failure messages.
-            guard let snapshot = try? app.windows.firstMatch.snapshot() else { return false }
-            var pending = snapshot.children
-            while let node = pending.popLast() {
-                let value = (node.value as? NSAttributedString)?.string ?? (node.value as? String)
-                if node.elementType == .staticText,
-                   [node.label, node.title, value ?? ""].contains(phrase) { return true }
-                pending.append(contentsOf: node.children)
+
+        let window = app.windows.firstMatch
+        let edit = window.buttons.matching(identifier: "entry.edit").firstMatch
+        let reveal = window.buttons.matching(identifier: "entry.reveal").firstMatch
+        let passwordValue = window.staticTexts.matching(identifier: "entry.value.password").firstMatch
+        let detailForm = window.scrollViews.containing(.button, identifier: "entry.reveal").firstMatch
+
+        func passwordTextMatches(_ expected: String) -> Bool {
+            guard passwordValue.exists else { return false }
+            return [passwordValue.label, passwordValue.title, stringValue(passwordValue.value)].contains(expected)
+        }
+
+        func waitToClickPasswordToggle(_ message: String, line: UInt = #line) {
+            for delta in [-120.0, 120.0] as [CGFloat] {
+                for _ in 0..<7 {
+                    if reveal.isHittable { return }
+                    guard detailForm.exists else { break }
+                    detailForm.scroll(byDeltaX: 0, deltaY: delta)
+                }
             }
-            return false
+            session.wait(message, line: line) { reveal.isHittable }
         }
+
+        session.wait("The saved credential detail did not appear") { edit.exists }
+        session.wait("The saved credential detail did not expose the Reveal button") { reveal.exists }
+        session.wait("The saved credential detail did not expose entry.value.password") { passwordValue.exists }
+        session.wait("The saved password value did not report Hidden before Reveal") { passwordTextMatches("Hidden") }
+        waitToClickPasswordToggle("The Reveal button could not be clicked in the saved credential detail")
+
+        // Compare the passphrase in memory so queries and failure messages never include it.
+        let snapshot = try XCTUnwrap(try? app.snapshot(), "Could not capture the concealed accessibility snapshot")
+        var pending = [snapshot]
+        while let node = pending.popLast() {
+            let strings = [node.label, node.title, stringValue(node.value) ?? "", node.identifier,
+                           node.placeholderValue ?? ""]
+            XCTAssertFalse(strings.contains { $0.contains(phrase) },
+                           "The saved passphrase was exposed in accessibility before Reveal")
+            pending.append(contentsOf: node.children)
+        }
+
+        reveal.click()
+        session.wait("The revealed password value did not exactly match the generated passphrase") {
+            passwordTextMatches(phrase)
+        }
+        waitToClickPasswordToggle("The Hide button could not be clicked after revealing the passphrase")
         reveal.click()
     }
 }

@@ -17,7 +17,7 @@ final class VaultaGeneratorUITests: XCTestCase {
         session.type("Generator Fixture", into: session.visible("entry.title"))
         let editor = app.sheets.containing(.button, identifier: "entry.save").firstMatch
         let editorForm = editor.scrollViews.firstMatch
-        let openButton = editor.buttons.matching(labelled("Generate credentials…")).firstMatch
+        let openButton = editor.buttons.matching(identifier: "entry.generator.open").firstMatch
         let generatorSheets = app.sheets.containing(labelled("Regenerate"))
         let regenerate = app.buttons.matching(labelled("Regenerate")).firstMatch
 
@@ -41,11 +41,12 @@ final class VaultaGeneratorUITests: XCTestCase {
         let entropyPrefix = "Estimated entropy · "
         let entropySuffix = " bits"
 
-        func entropyLabel() -> XCUIElement {
-            generator.staticTexts.matching(NSPredicate(
-                format: "label BEGINSWITH %@ OR value BEGINSWITH %@ OR title BEGINSWITH %@",
-                entropyPrefix, entropyPrefix, entropyPrefix
-            )).firstMatch
+        func generatorText(_ identifier: String) -> XCUIElement {
+            generator.staticTexts.matching(identifier: identifier).firstMatch
+        }
+
+        func applyButton(_ title: String) -> XCUIElement {
+            generator.buttons.matching(identifier: "generator.apply").matching(labelled(title)).firstMatch
         }
 
         func axText(_ element: XCUIElement) -> String {
@@ -58,10 +59,9 @@ final class VaultaGeneratorUITests: XCTestCase {
 
         func preview(_ context: String, apply title: String = "Use password",
                      bitsMatch: (Int) -> Bool) -> (value: String, bits: Int) {
-            let apply = generator.buttons.matching(labelled(title)).firstMatch
-            let estimate = entropyLabel()
-            // The generated text has no AX identifier. It is the sole text in this scroll view.
-            let output = generator.scrollViews.firstMatch.staticTexts.firstMatch
+            let apply = applyButton(title)
+            let estimate = generatorText("generator.entropy")
+            let output = generatorText("generator.preview")
             var result = (value: "", bits: 0)
             session.wait("Expected a generated preview and entropy for \(context)") {
                 guard estimate.exists, apply.exists, apply.isEnabled, output.exists else { return false }
@@ -78,7 +78,8 @@ final class VaultaGeneratorUITests: XCTestCase {
         }
 
         func selectKind(_ name: String) {
-            let segment = generator.descendants(matching: .any).matching(labelled(name)).firstMatch
+            let picker = generator.descendants(matching: .any).matching(identifier: "generator.kind").firstMatch
+            let segment = picker.descendants(matching: .any).matching(labelled(name)).firstMatch
             session.wait("Expected the \(name) generator segment") { segment.isHittable }
             segment.click()
         }
@@ -141,15 +142,30 @@ final class VaultaGeneratorUITests: XCTestCase {
         step(increment: true)
         let longer = preview("longer password") { $0 > initial.bits }
         XCTAssertTrue(longer.value.utf8.count == 21, "Password length did not follow the stepper")
-        setText("0123456789abcdefghijklmnopqrstuvwxyABCDEFGHIJKLMNOPQRSTUVWXY", in: "Excluded characters")
-        let error = generator.staticTexts.matching(labelled(
-            "Cannot generate with these settings. Check the length, groups and exclusions."
-        )).firstMatch
-        let usePassword = generator.buttons.matching(labelled("Use password")).firstMatch
-        let estimate = entropyLabel()
-        session.wait("Impossible password settings must clear the preview and disable application") {
+        let exclusions = "0123456789abcdefghijklmnopqrstuvwxyABCDEFGHIJKLMNOPQRSTUVWXY"
+        let exclusionField = generator.textFields.matching(identifier: "generator.exclude").firstMatch
+        session.wait("Expected the Excluded characters field") { exclusionField.isHittable }
+        session.type(exclusions, into: exclusionField, replacing: true)
+        session.wait("The Excluded characters field must contain the complete exclusion string") {
+            exclusionField.exists && exclusionField.value as? String == exclusions
+        }
+
+        let error = generatorText("generator.error")
+        let errorMessage = "Cannot generate with these settings. Check the length, groups and exclusions."
+        let usePassword = applyButton("Use password")
+        let output = generatorText("generator.preview")
+        let estimate = generatorText("generator.entropy")
+        session.wait("Expected the generator error for impossible exclusions") {
+            error.exists && axText(error) == errorMessage
+        }
+        session.wait("Use password must be disabled while the generator shows an error") {
             error.exists && usePassword.exists && !usePassword.isEnabled
-                && !generator.scrollViews.firstMatch.exists && !estimate.exists
+        }
+        session.wait("The generated preview must be absent while the generator shows an error") {
+            error.exists && !output.exists
+        }
+        session.wait("The entropy caption must be absent while the generator shows an error") {
+            error.exists && !estimate.exists
         }
 
         toggle("0–9")
@@ -211,7 +227,7 @@ final class VaultaGeneratorUITests: XCTestCase {
         checkPIN(length: 7)
         selectKind("Username")
         let username = checkUsername()
-        generator.buttons.matching(labelled("Use username")).firstMatch.click()
+        applyButton("Use username").click()
         session.wait("Expected the generator to close after applying the username") { !regenerate.exists }
         let usernameField = session.element("entry.username")
         scrollEditor(to: usernameField, delta: 120)
@@ -232,7 +248,7 @@ final class VaultaGeneratorUITests: XCTestCase {
             guard let first = word.utf8.first else { return false }
             return upper.contains(first) && word.utf8.dropFirst().allSatisfy(lower.contains)
         }, "Passphrase did not honor the word count, separator, and title case")
-        generator.buttons.matching(labelled("Use password")).firstMatch.click()
+        applyButton("Use password").click()
         session.wait("Expected the generator to close after applying the passphrase") { !regenerate.exists }
         session.visible("entry.save").click()
         let reveal = session.visible("entry.reveal")

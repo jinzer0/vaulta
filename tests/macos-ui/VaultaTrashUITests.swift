@@ -10,15 +10,24 @@ final class VaultaTrashUITests: XCTestCase {
         let targetUsername = "SyntheticFixtureOwner"
         let activeControl = "Active Control Entry"
         let trashControl = "Retained Trash Entry"
+        let elements = app.descendants(matching: .any)
+        let entryRows = elements.matching(NSPredicate(format: "identifier BEGINSWITH %@", "vault.entry.row."))
+        let footer = elements.matching(NSPredicate(format: "identifier == %@", "vault.entry.count"))
 
         func exactName(_ name: String) -> NSPredicate {
-            NSPredicate(format: "identifier == %@ OR label == %@ OR title == %@", name, name, name)
+            NSPredicate(format: "identifier == %@ OR label == %@ OR title == %@ OR value == %@",
+                        name, name, name, name)
         }
 
-        func entryName(_ title: String) -> NSPredicate {
-            // EntryLine combines its title and subtitle in accessibility.
-            NSPredicate(format: "identifier == %@ OR label CONTAINS %@ OR title CONTAINS %@",
-                        title, title, title)
+        let working = app.staticTexts.matching(exactName("Working…")).firstMatch
+
+        func entryIDs(named title: String) -> Set<String> {
+            // EntryLine can expose combined text on the named element or expose text beneath it.
+            let text = NSPredicate(format: "label CONTAINS %@ OR title CONTAINS %@ OR value CONTAINS %@",
+                                   title, title, title)
+            let matches = entryRows.matching(text).allElementsBoundByIndex
+                + entryRows.containing(text).allElementsBoundByIndex
+            return Set(matches.map(\.identifier))
         }
 
         func buttons(_ name: String) -> XCUIElementQuery {
@@ -30,42 +39,46 @@ final class VaultaTrashUITests: XCTestCase {
                 && (element.elementType != .button || element.isEnabled)
         }
 
-        func click(_ queries: [XCUIElementQuery], line: UInt = #line) {
-            var control: XCUIElement?
-            session.wait("Expected one usable workspace control", line: line) {
-                for query in queries {
-                    let matches = query.allElementsBoundByAccessibilityElement
-                    guard let match = matches.first else { continue }
-                    guard matches.count == 1 else { return false }
-                    guard canClick(match) else { continue }
-                    control = match
-                    return true
+        func selectRow(_ identifier: () -> String?, line: UInt = #line) {
+            var row: XCUIElement?
+            session.wait("Expected one usable workspace row", line: line) {
+                guard let id = identifier() else { return false }
+                let named = NSPredicate(format: "identifier == %@", id)
+                let tableRows = app.descendants(matching: .tableRow)
+                let outlineRows = app.descendants(matching: .outlineRow)
+                // List selection may be exposed on the wrapper around the named content.
+                for query in [tableRows.matching(named), outlineRows.matching(named),
+                              tableRows.containing(named), outlineRows.containing(named), elements.matching(named)] {
+                    let matches = query.allElementsBoundByIndex
+                    if matches.count == 1, let match = matches.first, canClick(match) {
+                        row = match
+                        return true
+                    }
                 }
                 return false
             }
-            guard let control, canClick(control) else {
-                XCTFail("Workspace control became unavailable", line: line)
+            guard let row, canClick(row) else {
+                XCTFail("Workspace row became unavailable", line: line)
                 return
             }
-            control.click()
+            row.click()
         }
 
-        func selectRow(_ name: NSPredicate, line: UInt = #line) {
-            let tableRows = app.descendants(matching: .tableRow)
-            let outlineRows = app.descendants(matching: .outlineRow)
-            click([tableRows.matching(name), outlineRows.matching(name), tableRows.containing(name),
-                   outlineRows.containing(name), app.staticTexts.matching(name)], line: line)
+        func selectEntry(_ title: String, line: UInt = #line) {
+            selectRow({
+                let ids = entryIDs(named: title)
+                return ids.count == 1 ? ids.first : nil
+            }, line: line)
         }
 
         func expectEntries(_ titles: [String], without absent: [String] = [], line: UInt = #line) {
-            let count = app.staticTexts.matching(exactName("\(titles.count) entries")).firstMatch
-            let working = app.staticTexts.matching(exactName("Working…")).firstMatch
-            let elements = app.descendants(matching: .any)
-            let present = titles.map { elements.matching(entryName($0)).firstMatch }
-            let missing = absent.map { elements.matching(entryName($0)).firstMatch }
+            let count = footer.matching(exactName("\(titles.count) entries")).firstMatch
             session.wait("Vault entry list did not reach the expected state", line: line) {
-                count.exists && !working.exists && present.allSatisfy(\.exists)
-                    && missing.allSatisfy { !$0.exists }
+                guard count.exists, !working.exists else { return false }
+                let present = titles.map { entryIDs(named: $0) }
+                return present.allSatisfy { $0.count == 1 }
+                    && Set(present.flatMap { $0 }).count == titles.count
+                    && absent.allSatisfy { entryIDs(named: $0).isEmpty }
             }
         }
 
@@ -84,16 +97,44 @@ final class VaultaTrashUITests: XCTestCase {
             }
         }
 
-        let deleteOpener = buttons("Delete permanently…")
-        let restore = buttons("Restore")
-        let move = buttons("Move to Trash")
-        let username = app.staticTexts.matching(exactName(targetUsername)).firstMatch
+        let deleteOpener = app.buttons.matching(identifier: "entry.trash.delete").firstMatch
+        let restore = app.buttons.matching(identifier: "entry.trash.restore").firstMatch
+        let move = app.buttons.matching(identifier: "entry.trash").firstMatch
+
+        func scrollDetail(_ message: String, delta: CGFloat, line: UInt, until ready: () -> Bool) {
+            let count = footer.firstMatch
+            for _ in 0..<8 {
+                if ready() { return }
+                guard app.state == .runningForeground, count.exists, !count.frame.isEmpty else { break }
+                let listCenter = count.frame.midX
+                // The footer anchors the middle column. Scroll only the detail form to its right.
+                guard let form = app.scrollViews.allElementsBoundByIndex.first(where: {
+                    $0.frame.minX > listCenter && canClick($0)
+                }) else { break }
+                form.scroll(byDeltaX: 0, deltaY: delta)
+            }
+            session.wait(message, line: line, until: ready)
+        }
+
+        func clickDetail(_ button: XCUIElement, line: UInt = #line) {
+            scrollDetail("Expected a usable entry action", delta: -120, line: line) { canClick(button) }
+            button.click()
+        }
 
         func expectTargetDetail(trashed: Bool, line: UInt = #line) {
             let edit = session.element("entry.edit")
-            session.wait("Expected the candidate's entry detail", line: line) {
-                username.exists && edit.exists == !trashed && restore.firstMatch.exists == trashed
-                    && deleteOpener.firstMatch.exists == trashed
+            let count = footer.firstMatch
+            let usernames = app.staticTexts.matching(exactName(targetUsername))
+            scrollDetail("Expected the candidate's entry detail", delta: 120, line: line) {
+                guard edit.exists == !trashed, count.exists, !count.frame.isEmpty else { return false }
+                if !trashed && (restore.exists || deleteOpener.exists) { return false }
+                let listCenter = count.frame.midX
+                return usernames.allElementsBoundByIndex.contains { $0.frame.minX > listCenter }
+            }
+            if trashed {
+                scrollDetail("Expected the trashed entry actions", delta: -120, line: line) {
+                    restore.exists && deleteOpener.exists
+                }
             }
         }
 
@@ -101,7 +142,7 @@ final class VaultaTrashUITests: XCTestCase {
             let delete = buttons("Delete").firstMatch
             let cancel = buttons("Cancel").firstMatch
             XCTAssertFalse(delete.exists || cancel.exists, "Deletion alert already present", line: line)
-            click([deleteOpener], line: line)
+            clickDetail(deleteOpener, line: line)
             // Use the recovery helper to resolve the titled modal and activate its exact button.
             confirmationButton(in: app, title: "Permanently delete this entry?", action: action,
                                cancel: other, line: line)?.click()
@@ -115,7 +156,7 @@ final class VaultaTrashUITests: XCTestCase {
         saveEntry(trashControl)
         expectEntries([trashControl])
         session.visible("entry.edit")
-        click([move])
+        clickDetail(move)
         expectEntries([], without: [trashControl])
         saveEntry(activeControl)
         expectEntries([activeControl])
@@ -123,40 +164,40 @@ final class VaultaTrashUITests: XCTestCase {
         expectEntries([activeControl, target])
         expectTargetDetail(trashed: false)
 
-        click([move])
+        clickDetail(move)
         expectEntries([activeControl], without: [target])
-        selectRow(exactName("Trash"))
+        selectRow({ "vault.filter.trash" })
         expectEntries([trashControl, target], without: [activeControl])
-        selectRow(entryName(target))
+        selectEntry(target)
         expectTargetDetail(trashed: true)
-        click([restore])
+        clickDetail(restore)
         expectEntries([trashControl], without: [target])
 
-        selectRow(exactName("All entries"))
+        selectRow({ "vault.filter.all" })
         expectEntries([activeControl, target], without: [trashControl])
-        selectRow(entryName(target))
+        selectEntry(target)
         expectTargetDetail(trashed: false)
-        click([move])
+        clickDetail(move)
         expectEntries([activeControl], without: [target])
-        selectRow(exactName("Trash"))
+        selectRow({ "vault.filter.trash" })
         expectEntries([trashControl, target], without: [activeControl])
-        selectRow(entryName(target))
+        selectEntry(target)
         expectTargetDetail(trashed: true)
         chooseDeletionButton("Cancel", alongside: "Delete")
         expectTargetDetail(trashed: true)
 
-        selectRow(exactName("All entries"))
+        selectRow({ "vault.filter.all" })
         expectEntries([activeControl], without: [target])
-        selectRow(exactName("Trash"))
+        selectRow({ "vault.filter.trash" })
         expectEntries([trashControl, target], without: [activeControl])
-        selectRow(entryName(target))
+        selectEntry(target)
         expectTargetDetail(trashed: true)
         chooseDeletionButton("Delete", alongside: "Cancel")
         expectEntries([trashControl], without: [target])
 
         session.reopen()
         expectEntries([activeControl], without: [target, trashControl])
-        selectRow(exactName("Trash"))
+        selectRow({ "vault.filter.trash" })
         expectEntries([trashControl], without: [target, activeControl])
     }
 }

@@ -36,6 +36,7 @@ struct EntryFeatures: View {
     var body: some View {
         if editing && !["ssh", "otp", "recovery"].contains(entry.kind) {
             Button("Generate credentials…", systemImage: "dice") { generating = true }
+                .accessibilityIdentifier("entry.generator.open")
                 .sheet(isPresented: $generating) { Generator(entry: $entry, model: model) }
         }
         if ["api", "token", "database"].contains(entry.kind) {
@@ -84,6 +85,7 @@ private struct Generator: View {
                     Text($0 == "pin" ? "PIN" : $0.capitalized).tag($0)
                 }
             }.pickerStyle(.segmented).labelsHidden()
+                .accessibilityIdentifier("generator.kind")
             Grid(alignment: .leading, verticalSpacing: 10) {
                 if options.kind == "passphrase" {
                     Stepper("Words   \(options.words)", value: $options.words, in: 1...32)
@@ -100,6 +102,7 @@ private struct Generator: View {
                     }
                     Toggle("Require each selected group", isOn: $options.requireEach)
                     TextField("Excluded characters", text: $options.exclude)
+                        .accessibilityIdentifier("generator.exclude")
                 }
                 if options.kind == "username" {
                     Toggle("Include digits", isOn: $options.usernameDigits)
@@ -116,11 +119,15 @@ private struct Generator: View {
             if error {
                 Text("Cannot generate with these settings. Check the length, groups and exclusions.")
                     .foregroundStyle(.red)
+                    .accessibilityIdentifier("generator.error")
             } else {
-                ScrollView { Text(value).font(.title3.monospaced()).frame(maxWidth: .infinity) }
-                    .frame(height: 55)
+                ScrollView {
+                    Text(value).font(.title3.monospaced()).frame(maxWidth: .infinity)
+                        .accessibilityIdentifier("generator.preview")
+                }.frame(height: 55)
                 ProgressView(value: min(entropy, 128), total: 128)
                 Text("Estimated entropy · \(Int(entropy)) bits").foregroundStyle(.secondary)
+                    .accessibilityIdentifier("generator.entropy")
             }
             HStack {
                 Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction)
@@ -130,6 +137,7 @@ private struct Generator: View {
                     if options.kind == "username" { entry.username = value } else { entry.password = value }
                     dismiss()
                 }.disabled(value.isEmpty).buttonStyle(.borderedProminent)
+                    .accessibilityIdentifier("generator.apply")
             }
         }.frame(width: 395).padding(24)
             .onChange(of: options) { value = ""; nonce = UUID() }

@@ -77,11 +77,13 @@ struct EntryDetail: View {
                 if !model.readOnly {
                     if item.trashed {
                         Button(L("Restore", "복원")) { Task { await model.change("restoreEntry", id: item.id) } }
+                            .accessibilityIdentifier("entry.trash.restore")
                         Button(L("Delete permanently…", "영구 삭제…"), role: .destructive) { confirm = true }
+                            .accessibilityIdentifier("entry.trash.delete")
                     } else {
                         Button(L("Move to Trash", "휴지통으로 이동"), role: .destructive) {
                             Task { await model.change("trash", id: item.id) }
-                        }
+                        }.accessibilityIdentifier("entry.trash")
                     }
                 }
             }.formStyle(.grouped)

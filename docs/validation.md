@@ -96,7 +96,7 @@ Playwright의 Firefox 프로젝트는 폼과 페이지 함수를 실행하고 Ch
 | 3 | D07 | 생성값 삽입·저장 | [Chromium 통합 시험][service] 가입·변경 양쪽에서 생성값을 삽입하고 승인 후 별도 프로세스가 금고를 다시 열어 채운 값 대조. [공증 빌드 10과 Firefox](browser-matrix.md#공증-앱의-실제-승인창)에서 가입 생성·실제 저장 거부와 승인·금고 재열기 뒤 값 대조. 공증 빌드 11과 정식 Chrome의 실제 툴바 팝업·승인창으로 가입과 변경의 생성값을 재열기 후 대조 | 스토어 서명 설치본에서 최종 확인 |
 | 3 | D08 | 카드·신원·주소 | [Chromium 통합 시험][service] 제품 KDBX의 카드·신원·주소 항목 중 선택한 필드만 요청하고 다른 입력값 유지. [Firefox와 빌드 12 서명 호스트](browser-matrix.md#공증-앱의-실제-승인창)에서 선택 필드의 입력과 중복 대상 거부 확인 | Firefox 실제 툴바·앱 승인창과 스토어 설치본으로 재시험 |
 | 3 | D09 | 사용자 필드 연결 | [Chromium 통합 시험][service] autocomplete·ID·이름으로 지정한 입력에만 채우고 중복 이름 거부 | 작업별 매핑 방식. 실제 사이트에서 복잡한 폼 확인 |
-| 3 | D10 | HTTP Basic 인증 | [native messaging handshake][basic] 시험 호스트로 루프백 HTTPS 인증. [Basic Auth 검사][policy] 포트·탭·출처 불일치 거부 | 실제 권한창 취소·일회 승인 만료와 브라우저 캐시 확인 |
+| 3 | D10 | HTTP Basic 인증 | [native messaging handshake][basic] 시험 호스트로 루프백 HTTPS 인증. [Basic Auth 검사][policy] 포트·탭·출처 불일치 거부. [정식 Chrome과 빌드 12 서명 호스트](verification-results.md#공증-빌드-12-호스트의-http-basic-인증)에서 실제 HTTPS 인증의 승인·거부·취소·만료, 다른 포트의 미전송과 같은 출처의 브라우저 캐시 확인 | 실제 브라우저 권한 대화상자·AppKit 승인창 및 Firefox에서 재검증 |
 | 3 | D11 | 사이트 규칙 | [matching rules narrow trusted origins][policy] 도메인·호스트·정확한 URL·정규식의 일치와 불일치 대조. [확장 백그라운드 시험][policy] 같은 HTTPS 출처에서 제한 경로가 다르면 항목 제안·금고 검색·폼 검사가 없음을 확인 | 실제 팝업에서 규칙 변경과 제안 숨김 확인 |
 | 3 | D12 | 사이트별 채우기·저장 | [Chromium 재시작 시험][popup] 사이트별 채우기·저장 권한이 유지되고 채우기 차단 시 네이티브 검색 0건 확인 | 실제 브라우저별 설정 UI와 저장 단계 확인 |
 | 3 | D13 | 위험한 대상 거부 | [폼 시험][forms]과 [호스트 시험][native]에서 숨김·프레임·HTTP·유사 출처 거부. [Chromium 통합 시험][service] 승인 대기 중 탭 전환·다른 출처 이동 시 입력 중단. [패스키 회귀 시험](../apps/extension/tests/policy.test.ts)에서는 준비 응답 중 탭을 바꾸면 호스트로 보내지 않는지 확인 | 다른 브라우저의 제품 호스트에서 재현 |

@@ -82,7 +82,7 @@ python3 scripts/notices.py extension --check-zip /path/to/Vaulta-firefox.zip
 
 검사는 ZIP을 풀지 않고 Apache 원문과 생성한 제3자 고지의 바이트를 확인한다. macOS ZIP의 EFF 및 Rust 표준 라이브러리 고지도 확인한다. 배포 서명 검사는 아래 절차를 따른다.
 
-공증 빌드 12에 대응하는 소스 ZIP에는 고정 커밋의 소스, UniFFI가 생성한 파일과 해시, 바인딩 재생성 명령이 들어 있다. 해당 소스 ZIP과 Firefox 소스 ZIP을 배포본과 연결할 때는 [후보별 검증 기록과 해시](verification-results.md#공증-빌드-12와-확장-제출본의-재배포-고지)를 사용한다.
+공증 빌드 12에 대응하는 소스 ZIP에는 고정 커밋의 소스, UniFFI가 생성한 파일과 해시, 바인딩 재생성 명령이 들어 있다. 배포 파일과 소스를 연결할 때는 [빌드 12와 소스 ZIP 해시](verification-results.md#공증-빌드-12와-확장-제출본의-재배포-고지) 및 [최신 확장 제출본 해시](verification-results.md#분할-otp-수정과-확장-제출본)를 사용한다.
 
 ## 공개를 막는 조건
 

@@ -17,7 +17,29 @@ final class VaultaRecoveryMaterialUITests: XCTestCase {
         let editor = app.sheets.containing(.button, identifier: "entry.save").firstMatch
         let editorForm = editor.scrollViews.firstMatch
         let window = app.windows.firstMatch
-        let detailForm = window.scrollViews.containing(.button, identifier: "entry.trash").firstMatch
+        let edit = window.buttons["entry.edit"].firstMatch
+
+        func detailForm(line: UInt = #line) throws -> XCUIElement {
+            var form: XCUIElement?
+            session.wait("Expected the recovery detail form", line: line) {
+                guard edit.exists, !edit.frame.isEmpty else { return false }
+                // The header stays in place when rows in the form scroll out of accessibility.
+                let centerX = edit.frame.midX
+                form = window.scrollViews.allElementsBoundByIndex.first {
+                    $0.frame.minX < centerX && centerX < $0.frame.maxX
+                }
+                return form != nil
+            }
+            return try XCTUnwrap(form, line: line)
+        }
+
+        func identified(_ id: String) -> NSPredicate {
+            NSPredicate(format: "identifier == %@", id)
+        }
+
+        func backupWarning(in form: XCUIElement) -> XCUIElement {
+            form.descendants(matching: .any).matching(identified("entry.recovery.backup-warning")).firstMatch
+        }
 
         func named(_ name: String, prefix: Bool = false) -> NSPredicate {
             if prefix {
@@ -27,48 +49,75 @@ final class VaultaRecoveryMaterialUITests: XCTestCase {
             return NSPredicate(format: "identifier == %@ OR label == %@ OR title == %@", name, name, name)
         }
 
-        func scrollTo(_ message: String, in form: XCUIElement, file: StaticString = #filePath,
-                      line: UInt = #line, ready: () -> Bool) {
+        func findInForm(_ form: XCUIElement, until ready: () -> Bool) -> Bool {
             for delta in [-120.0, 120.0] as [CGFloat] {
                 for _ in 0..<8 {
-                    if ready() { return }
-                    guard form.exists else { break }
+                    if ready() { return true }
+                    guard form.exists else { return false }
                     form.scroll(byDeltaX: 0, deltaY: delta)
                 }
             }
-            session.wait(message, file: file, line: line, until: ready)
+            return ready()
         }
 
-        func openDisclosure(_ name: String, in form: XCUIElement, prefix: Bool = false,
-                            line: UInt = #line) throws {
+        func scrollTo(_ message: String, in form: XCUIElement, line: UInt = #line, ready: () -> Bool) {
+            if !findInForm(form, until: ready) {
+                session.wait(message, line: line, until: ready)
+            }
+        }
+
+        func openDisclosure(_ name: String, in form: XCUIElement, prefix: Bool = false, expanded: () -> Bool) {
+            session.wait("Expected the form containing the \(name) disclosure") { form.exists }
             let match = named(name, prefix: prefix)
-            let triangle = form.disclosureTriangles.matching(match).firstMatch
-            let button = form.buttons.matching(match).firstMatch
+            let header = form.descendants(matching: .any).matching(match)
             let label = NSCompoundPredicate(andPredicateWithSubpredicates: [
                 NSPredicate(format: "elementType == %@", NSNumber(value: XCUIElement.ElementType.staticText.rawValue)),
                 match,
             ])
-            let labelledTriangle = form.disclosureTriangles.containing(label).firstMatch
-            let labelledButton = form.buttons.containing(label).firstMatch
-            var control: XCUIElement?
-            scrollTo("Expected the \(name) disclosure", in: form, line: line) {
-                control = [triangle, button, labelledTriangle, labelledButton].first { $0.isHittable }
-                return control != nil
+            let candidates = [
+                form.disclosureTriangles.matching(match).firstMatch,
+                form.disclosureTriangles.containing(label).firstMatch,
+                header.descendants(matching: .disclosureTriangle).firstMatch,
+                form.buttons.matching(match).firstMatch,
+                form.buttons.containing(label).firstMatch,
+                header.descendants(matching: .button).firstMatch,
+            ]
+            var controls: [XCUIElement] = []
+            scrollTo("Could not find a clickable \(name) disclosure", in: form) {
+                controls = candidates.filter { $0.isHittable }
+                return !controls.isEmpty
             }
-            try XCTUnwrap(control, "Missing recovery disclosure", line: line).click()
+            XCTAssertFalse(expanded(), "Expected the \(name) disclosure to start collapsed")
+            for control in controls {
+                guard findInForm(form, until: { control.isHittable }) else { continue }
+                if expanded() { return }
+                control.click()
+                // The first row can be below the viewport even when the header is clickable.
+                if findInForm(form, until: expanded) { return }
+            }
+            session.wait("Clicking the \(name) disclosure did not expose its expanded content", until: expanded)
         }
 
-        func enter(_ value: String, field label: String, line: UInt = #line) {
-            let match = NSCompoundPredicate(orPredicateWithSubpredicates: [
-                named(label), NSPredicate(format: "placeholderValue == %@", label),
-            ])
-            let field = editor.secureTextFields.matching(match).firstMatch
-            scrollTo("Expected the \(label) field", in: editorForm, line: line) { field.isHittable }
+        func enter(_ value: String, field name: String) {
+            let id = "entry.recovery.input." + name
+            let match = identified(id)
+            let anchor = editor.descendants(matching: .any).matching(match).firstMatch
+            scrollTo("Input \(id) was missing from accessibility", in: editorForm) {
+                anchor.exists
+            }
+            let queries = [editor.secureTextFields.matching(match), anchor.secureTextFields]
+            guard let field = queries.first(where: { $0.count == 1 })?.firstMatch else {
+                XCTFail("Input \(id) did not have a unique secure text field")
+                return
+            }
+            scrollTo("Secure input \(id) was not clickable", in: editorForm) {
+                field.isHittable && field.isEnabled
+            }
             session.type(value, into: field)
         }
 
         func issue(_ value: String, action: String, line: UInt = #line) {
-            enter(value, field: "New recovery codes", line: line)
+            enter(value, field: "codes")
             let button = editor.buttons.matching(named(action)).firstMatch
             scrollTo("Expected the \(action) button", in: editorForm, line: line) {
                 button.isHittable && button.isEnabled
@@ -78,7 +127,7 @@ final class VaultaRecoveryMaterialUITests: XCTestCase {
 
         func expectUnused(_ count: Int, in form: XCUIElement, line: UInt = #line) {
             let summary = form.descendants(matching: .any).matching(named("Recovery · \(count) unused")).firstMatch
-            session.wait("Expected \(count) unused recovery codes", line: line) { summary.exists }
+            scrollTo("Expected \(count) unused recovery codes", in: form, line: line) { summary.exists }
         }
 
         func checkSnapshot(id: String, revealed: String? = nil, line: UInt = #line) throws {
@@ -103,12 +152,13 @@ final class VaultaRecoveryMaterialUITests: XCTestCase {
             XCTAssertFalse(foundSecret, "Unexpected recovery material in accessibility", line: line)
         }
 
-        func checkRevealCycle(id: String, name: String, value: String, line: UInt = #line) throws {
+        func checkRevealCycle(id: String, name: String, value: String, in form: XCUIElement,
+                              line: UInt = #line) throws {
             let prefix = "entry.recovery." + id
-            let reveal = window.buttons.matching(NSPredicate(format: "identifier == %@", prefix + ".reveal"))
-            let copy = window.buttons.matching(NSPredicate(format: "identifier == %@", prefix + ".copy"))
+            let reveal = window.buttons.matching(identified(prefix + ".reveal"))
+            let copy = window.buttons.matching(identified(prefix + ".copy"))
             let valueID = prefix + ".value"
-            scrollTo("Expected the recovery row actions", in: detailForm, line: line) {
+            scrollTo("Expected the recovery row actions for \(name)", in: form, line: line) {
                 reveal.count == 1 && reveal.firstMatch.isHittable && copy.count == 1
             }
             XCTAssertEqual(reveal.firstMatch.label, "Reveal " + name, line: line)
@@ -135,9 +185,10 @@ final class VaultaRecoveryMaterialUITests: XCTestCase {
         let kind = app.menuItems["Recovery"].firstMatch
         session.wait("Expected Recovery in the Type menu") { kind.exists }
         kind.click()
-        try openDisclosure("Recovery · 0 unused", in: editorForm)
-        enter(key, field: "Recovery key")
-        enter(words.joined(separator: " "), field: "Recovery phrase")
+        let editorWarning = backupWarning(in: editorForm)
+        openDisclosure("Recovery · 0 unused", in: editorForm) { editorWarning.exists }
+        enter(key, field: "key")
+        enter(words.joined(separator: " "), field: "phrase")
         issue(originalCode, action: "Add codes")
         expectUnused(1, in: editorForm)
 
@@ -154,8 +205,10 @@ final class VaultaRecoveryMaterialUITests: XCTestCase {
         session.wait("Recovery entry save did not finish") {
             !save.exists && !app.sheets.firstMatch.exists && session.element("entry.edit").isHittable
         }
-        try openDisclosure("Recovery · 1 unused", in: detailForm)
-        try checkRevealCycle(id: "word.1", name: "Word 1", value: words[0])
+        let savedForm = try detailForm()
+        let savedWarning = backupWarning(in: savedForm)
+        openDisclosure("Recovery · 1 unused", in: savedForm) { savedWarning.exists }
+        try checkRevealCycle(id: "word.1", name: "Word 1", value: words[0], in: savedForm)
 
         session.reopen()
         app.typeKey("k", modifierFlags: .command)
@@ -169,13 +222,16 @@ final class VaultaRecoveryMaterialUITests: XCTestCase {
         session.wait("Quick Search did not close") {
             !search.exists && !app.sheets.firstMatch.exists && session.element("entry.edit").isHittable
         }
-        try openDisclosure("Recovery · 1 unused", in: detailForm)
-        try openDisclosure("Retired ", in: detailForm, prefix: true)
-        try checkRevealCycle(id: "key", name: "Recovery key", value: key)
+        let reopenedForm = try detailForm()
+        let reopenedWarning = backupWarning(in: reopenedForm)
+        openDisclosure("Recovery · 1 unused", in: reopenedForm) { reopenedWarning.exists }
+        let retiredReveal = reopenedForm.buttons.matching(identified("entry.recovery.retired.1.1.reveal")).firstMatch
+        openDisclosure("Retired ", in: reopenedForm, prefix: true) { retiredReveal.isHittable }
+        try checkRevealCycle(id: "key", name: "Recovery key", value: key, in: reopenedForm)
         for (index, word) in words.enumerated() {
-            try checkRevealCycle(id: "word.\(index + 1)", name: "Word \(index + 1)", value: word)
+            try checkRevealCycle(id: "word.\(index + 1)", name: "Word \(index + 1)", value: word, in: reopenedForm)
         }
-        try checkRevealCycle(id: "current.1", name: "Code 1", value: replacementCode)
-        try checkRevealCycle(id: "retired.1.1", name: "Retired batch 1 code 1, used", value: originalCode)
+        try checkRevealCycle(id: "current.1", name: "Code 1", value: replacementCode, in: reopenedForm)
+        try checkRevealCycle(id: "retired.1.1", name: "Retired batch 1 code 1, used", value: originalCode, in: reopenedForm)
     }
 }

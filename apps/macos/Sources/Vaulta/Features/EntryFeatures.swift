@@ -205,15 +205,20 @@ private struct RecoveryEditor: View {
                     if let record = decoded {
                         Text("Keep a separate backup. If this vault locks, recovery material here may also be unavailable.")
                             .font(.callout).foregroundStyle(.secondary)
+                            .accessibilityIdentifier("entry.recovery.backup-warning")
+                            .accessibilityHidden(!expanded)
                         if editing {
                             SecureField("Recovery key", text: recovery.key)
+                                .accessibilityIdentifier("entry.recovery.input.key")
                             SecureField("Recovery phrase", text: recovery.phrase)
+                                .accessibilityIdentifier("entry.recovery.input.phrase")
                             Button("Paste exact phrase") {
                                 if let text = NSPasteboard.general.string(forType: .string) {
                                     recovery.wrappedValue.phrase = text
                                 }
                             }
                             SecureField("New recovery codes", text: $batch)
+                                .accessibilityIdentifier("entry.recovery.input.codes")
                             HStack {
                                 Button("Paste lines") {
                                     if let text = NSPasteboard.general.string(forType: .string) { batch = text }

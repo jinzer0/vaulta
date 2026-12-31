@@ -490,6 +490,9 @@ Vaulta 0.1.0 (빌드 1, arm64)의 최적화 후보 복사본을 Developer ID App
 - `54d9a55`의 기본 UI는 라이트·다크 모드와 백업 복구 3개, 실제 Finder 전역 단축키 검증을 통과했다. [기본 macOS UI](https://github.com/jinzer0/vaulta/actions/runs/53051235543/job/164273888708)
 - 상세 UI는 7개 중 비밀 항목·생성기·개발자 항목·OTP 4개와 실제 OTP 클립보드 판정을 통과했다. 새 복구 자료 시험은 섹션을 펼치는 조작 뒤 첫 보안 입력란을 찾는 위치에서 멈췄다. 자료 입력, 가림과 개별 공개·숨기기, 재실행 후 복원까지 도달하지 못했다. 폴더 선택기·휴지통은 후속 수정이 포함되기 전과 같은 위치에서 실패했다. [상세 macOS UI](https://github.com/jinzer0/vaulta/actions/runs/53051235543/job/164273888964)
 
+- 후속 수정은 복구 섹션이 펼쳐진 상태를 먼저 확인하고 보안 입력란을 고정 식별자로 찾아 실제 입력 가능한지 검증한다. 섹션 확장·보안 입력란 역할·클릭 가능 여부를 서로 다른 실패 위치로 기록한다. Swift 시험 58개와 Xcode의 UI 시험 빌드가 통과했다. 호스팅 UI에서 재확인이 필요하다.
+- 폴더·휴지통 수정이 담긴 `8f8a81a`의 기본 UI도 라이트·다크·백업 복구 3개와 Finder 전역 단축키를 통과했다. [기본 macOS UI](https://github.com/jinzer0/vaulta/actions/runs/53051779771/job/164275667172)
+
 ## 공개 전에 남은 일
 
 1. [설계](security-design.md)와 [기술 선택](compatibility.md)의 검증 근거를 검토하고 [배포물별 재배포 조건과 고지](release.md)를 최종 확인한다. 빌드 3의 Apache-2.0 원문과 EFF 고지, macOS 의존성 292행의 고지가 해당 소스와 일치했다. `6d9c3a4`에서 Rolldown·Vite 고지를, `51f676d`에서 Public Suffix List의 플랫폼별 출처와 Go·Rust 표준 라이브러리 고지를 추가했다. 두 브라우저 빌드의 고지와 공증 빌드 4의 고지를 생성 결과와 바이트 단위로 대조했다. [확장의 Public Suffix List 원문](https://github.com/publicsuffix/list/blob/12c041cdee5e0c1f58bbb79e9b5bb8866d556023/public_suffix_list.dat) · [macOS의 Public Suffix List 원문](https://github.com/1Password/passkey-rs/blob/d619c62515ed34a62152393e2d341023726b4433/public-suffix/public_suffix_list.dat)

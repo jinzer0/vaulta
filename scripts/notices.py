@@ -13,7 +13,22 @@ NPM_LICENSES = {"wxt 0.21.5": LICENSES_PATH / "wxt-0.21.5.txt"}
 MPL_LICENSE = LICENSES_PATH / "05b45b110f652d58d94c653992aeb3adc3a094f4.txt"
 GO_PUBLIC_SUFFIX_LICENSE = LICENSES_PATH / "golang-x-net-v0.59.0.txt"
 RE2JS_VERSION = "2.13.1"
-RE2JS_UNICODE_LICENSE = LICENSES_PATH / "unicode-17.0.0.txt"
+RE2JS_NOTICES = (
+    ("unicode-17.0.0.txt",
+     "Unicode Character Database 17.0.0 (Unicode-3.0)\n"
+     "Copyright © 2025 Unicode, Inc.\n"
+     "Source: https://www.unicode.org/Public/17.0.0/ucd/ReadMe.txt"),
+    ("golang-go-regexp.txt",
+     "Go regexp and regexp/syntax (BSD-3-Clause)\n"
+     "License reference: https://github.com/golang/go/blob/go1.26.0/LICENSE"),
+    ("google-re2.txt",
+     "Google RE2 (BSD-3-Clause)\n"
+     "License reference: https://github.com/google/re2/blob/2025-11-05/LICENSE"),
+    ("google-re2j.txt",
+     "Google RE2/J (BSD-3-Clause)\n"
+     "Copyright 2010 Google Inc. All Rights Reserved.\n"
+     "License reference: https://github.com/google/re2j/blob/01378774044eab13cae28a1f38075b0161f65670/LICENSE"),
+)
 PSL_SOURCES = {
     # tldts commit 2dba77d4f3e4c6bfd2cba221c824248e19f1ec60, trie blob
     # 7f309562ce0fd10a514b949a5fd7f6d52fe8bda4, and its publicsuffix/list gitlink.
@@ -84,15 +99,12 @@ def notices(platform):
                 licenses[text].add(f"{product} / {package} ({expression})")
             if platform == "extension" and name == "re2js":
                 if version != RE2JS_VERSION:
-                    raise ValueError(f"Review Unicode data provenance for {package}")
-                unicode_license = RE2JS_UNICODE_LICENSE.read_text(encoding="utf-8").strip()
-                if not unicode_license:
-                    raise ValueError("Missing Unicode license text")
-                licenses[unicode_license].add(
-                    f"{product} / {package} / Unicode Character Database 17.0.0 (Unicode-3.0)\n"
-                    "Copyright © 2025 Unicode, Inc.\n"
-                    "Source: https://www.unicode.org/Public/17.0.0/ucd/ReadMe.txt"
-                )
+                    raise ValueError(f"Review upstream notices for {package}")
+                for filename, attribution in RE2JS_NOTICES:
+                    license_text = (LICENSES_PATH / filename).read_text(encoding="utf-8").strip()
+                    if not license_text:
+                        raise ValueError(f"Missing license text for {filename}")
+                    licenses[license_text].add(f"{product} / {package} / {attribution}")
             if psl_url is not None:
                 mpl = MPL_LICENSE.read_text(encoding="utf-8").strip()
                 licenses[mpl].add(f"{product} / {package} / Public Suffix List (MPL-2.0)\nSource: {psl_url}")

@@ -141,9 +141,11 @@ Vaulta 0.1.0 (빌드 1, arm64)의 최적화 후보 복사본을 Developer ID App
 - **공증 빌드 3의 Auto-Type** · 재추출한 배포본에서 화면 자동화로 승인한 두 번은 동작이 중단됐고 수신 기록이 0바이트였다. 사용자가 같은 합성 시험의 승인을 직접 눌렀을 때 비활성 수신 앱이 다시 활성화됐고 B에 사용자명 19바이트만 전달됐다. A는 비어 있었다. 시험 후 합성 금고를 잠그고 두 시험 앱을 종료했다.
 - **원격 일반 검증** · 첫 실행은 Rust와 Swift 시험을 지나 `release controls`에서 종료 코드 1로 실패했다. CI에서 생성된 KDBX 호환성 표 60행은 검토본과 일치했고, 같은 표를 사용해 이 Mac에서 다시 실행한 `release controls` 시험 42개는 모두 통과했다. 진단 커밋 `e4f38f9`의 일반 검증은 Rust 시험 단계에서 종료 코드 101로 실패했다. 두 원격 작업은 실패한 개별 시험 이름을 공개 로그에 남기지 않았다. [첫 일반 작업](https://github.com/jinzer0/vaulta/actions/runs/52970614714/job/164005396306) · [두 번째 일반 작업](https://github.com/jinzer0/vaulta/actions/runs/52972302771/job/164011001129)
 
-## 확장 Unicode 고지 검증
+## 확장 배포 고지 검증
 
-RE2JS 2.13.1에 포함된 Unicode 17.0.0 테이블의 출처와 Unicode License V3를 Chrome·Firefox 제출용 ZIP 두 개에 추가했다. 두 ZIP 모두 이전 제출본과 비교해 `Third-Party-Notices.txt`만 달랐다. ZIP에서 읽은 고지가 새 생성 결과 및 보관한 라이선스 원문과 일치했다. 라이선스 및 확장 빌드 시험 12개, 확장 단위 시험 10개, Playwright 40개가 통과했다. Firefox에서 Chromium 전용 8개를 건너뛰었다. 스토어 서명 검사와 RE2JS의 상위 엔진 귀속 최종 검토는 남아 있다. [릴리스의 Unicode 생성기](https://github.com/le0pard/re2js/blob/f373c49b5f13bc93a786b0f1b2290a18848cf762/tools/scripts/genUnicodeTable.js) · [Unicode 17.0.0 고지](https://www.unicode.org/Public/17.0.0/ucd/ReadMe.txt) · [Unicode License V3](https://www.unicode.org/license.txt)
+RE2JS 2.13.1이 포함한 Unicode 17.0.0 데이터 및 Go `regexp`, Google RE2, Google RE2/J의 고지와 라이선스 원문을 Chrome·Firefox 제출용 ZIP에 포함했다. 두 ZIP의 일곱 파일을 이전 제출본과 비교해 `Third-Party-Notices.txt`만 바뀐 것을 확인했다. 재추출한 고지는 생성 결과와 바이트 단위로 일치했다. Chrome ZIP의 SHA-256은 `3d14b088095bd004831bac965152c5790eeb54e151767e00b51d49594162e7b3`, Firefox ZIP은 `077cbe60623e679955deee98d3e9bc53e12a162bb00cc270c4baef87764899cd`다. 배포 후보 앱의 고지는 공증 빌드 7의 추출본과 다시 대조했다. [고지 원문과 출처](../packaging/licenses/README.md)
+
+라이선스 및 확장 빌드 시험 12개, 확장 단위 시험 10개, Playwright 46개가 통과했다. Firefox에서 Chromium 전용 8개를 건너뛰었다. 설치된 Firefox에서 네이티브 호스트와 `VaultService`도 연결했다. 브라우저 시험은 바이트가 동일한 이전 실행 파일에 대한 결과다. 스토어 서명과 최종 배포본 검증은 남아 있다. [브라우저 시험](browser-matrix.md)
 
 ## 공개 전에 남은 일
 

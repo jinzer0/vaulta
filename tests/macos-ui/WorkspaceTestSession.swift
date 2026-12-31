@@ -47,7 +47,10 @@ final class WorkspaceTestSession {
         }
         XCTAssertTrue(visible("vault.submit").isEnabled)
         app.typeKey(.return, modifierFlags: [])
-        visible("vault.search")
+        let search = visible("vault.search")
+        wait("The workspace did not become ready after opening the vault") {
+            !self.element("vault.submit").exists && !self.app.sheets.firstMatch.exists && search.isHittable
+        }
     }
 
     func reopen() {
@@ -61,20 +64,20 @@ final class WorkspaceTestSession {
     }
 
     @discardableResult
-    func visible(_ id: String, line: UInt = #line) -> XCUIElement {
+    func visible(_ id: String, file: StaticString = #filePath, line: UInt = #line) -> XCUIElement {
         let result = element(id)
-        XCTAssertTrue(result.waitForExistence(timeout: 30), "Expected \(id)", line: line)
+        XCTAssertTrue(result.waitForExistence(timeout: 30), "Expected \(id)", file: file, line: line)
         return result
     }
 
-    func wait(_ message: String, line: UInt = #line, until condition: () -> Bool) {
+    func wait(_ message: String, file: StaticString = #filePath, line: UInt = #line, until condition: () -> Bool) {
         let clock = ProcessInfo.processInfo
         let deadline = clock.systemUptime + 10
         repeat {
             if condition() { return }
             RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.1))
         } while clock.systemUptime < deadline
-        XCTFail(message, line: line)
+        XCTFail(message, file: file, line: line)
     }
 
     func type(_ value: String, into control: XCUIElement, replacing: Bool = false) {

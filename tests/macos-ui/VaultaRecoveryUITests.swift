@@ -8,7 +8,7 @@ extension XCTestCase {
     // Attribute helper failures to the lookup and leave click attribution to XCTest.
     @MainActor
     func confirmationButton(in app: XCUIApplication, title: String, action: String, cancel: String,
-                            line: UInt = #line) -> XCUIElement? {
+                            file: StaticString = #filePath, line: UInt = #line) -> XCUIElement? {
         func exactName(_ name: String) -> NSPredicate {
             NSPredicate(format: "identifier == %@ OR label == %@ OR title == %@", name, name, name)
         }
@@ -52,7 +52,7 @@ extension XCTestCase {
                 case .controlsNotReady:
                     failure = "confirmation-controls-not-ready"
                 case .ambiguous:
-                    XCTFail("confirmation-modal-ambiguous", line: line)
+                    XCTFail("confirmation-modal-ambiguous", file: file, line: line)
                     return nil
                 case .target(let index):
                     failure = "confirmation-controls-not-ready"
@@ -62,7 +62,7 @@ extension XCTestCase {
                     // Native alerts can reject XCTest clicks even when the button is hittable.
                     if trusted, !expired, let result = pressNativeConfirmation(action, at: controls.action) {
                         // An error can follow delivery of AXPress.
-                        XCTAssertTrue(result == .success, "confirmation-axpress-rejected", line: line)
+                        XCTAssertTrue(result == .success, "confirmation-axpress-rejected", file: file, line: line)
                         return nil
                     }
                     failure = "confirmation-not-hittable"
@@ -85,7 +85,7 @@ extension XCTestCase {
                   + " sheets=\(app.sheets.count) titled-windows=\(titledWindows)"
                   + " windows-containing-title=\(containingWindows) action=\(actionCount) cancel=\(cancelCount)")
         }
-        XCTFail(failure, line: line)
+        XCTFail(failure, file: file, line: line)
         return nil
     }
 

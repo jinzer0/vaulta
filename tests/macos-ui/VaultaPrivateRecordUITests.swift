@@ -21,8 +21,7 @@ final class VaultaPrivateRecordUITests: XCTestCase {
             (value as? NSAttributedString)?.string ?? (value as? String)
         }
 
-        func snapshotText(staticOnly: Bool = false, line: UInt) throws -> [String] {
-            let root = try XCTUnwrap(try? app.snapshot(), "Accessibility snapshot unavailable", line: line)
+        func snapshotText(_ root: XCUIElementSnapshot, staticOnly: Bool = false) -> [String] {
             var pending = [root]
             var text: [String] = []
             while let node = pending.popLast() {
@@ -35,7 +34,8 @@ final class VaultaPrivateRecordUITests: XCTestCase {
         }
 
         func assertPrivate(_ anchor: String, line: UInt = #line) throws {
-            let text = try snapshotText(line: line)
+            let root = try XCTUnwrap(try? app.snapshot(), "Accessibility snapshot unavailable", line: line)
+            let text = snapshotText(root)
             XCTAssertTrue(text.contains(anchor), "Expected control missing from accessibility snapshot", line: line)
             XCTAssertFalse(protectedValues.contains { value in text.contains { $0.contains(value) } },
                            "Protected record value exposed in accessibility snapshot", line: line)
@@ -47,9 +47,10 @@ final class VaultaPrivateRecordUITests: XCTestCase {
             }
             try assertPrivate("entry.reveal", line: line)
             reveal.click()
-            session.wait("Record stayed masked after reveal", line: line) { !hidden.exists }
-            let text = try snapshotText(staticOnly: true, line: line)
-            XCTAssertTrue(text.contains(value), "Revealed record value did not match", line: line)
+            session.wait("Revealed record value did not match", line: line) {
+                guard !hidden.exists, let root = try? app.snapshot() else { return false }
+                return snapshotText(root, staticOnly: true).contains(value)
+            }
             reveal.click()
             session.wait("Record did not mask again", line: line) { hidden.exists }
             try assertPrivate("entry.reveal", line: line)
@@ -128,6 +129,7 @@ final class VaultaPrivateRecordUITests: XCTestCase {
                     $0.contains(record.title)
                 }
             }
+            try assertPrivate("quick.result")
             app.typeKey(.return, modifierFlags: [])
             session.wait("Quick Search did not close") { !search.exists && !app.sheets.firstMatch.exists }
             try checkDetail(record.field, value: record.updated)

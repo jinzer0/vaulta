@@ -246,8 +246,9 @@ final class VaultaGeneratorUITests: XCTestCase {
             guard let snapshot = try? app.windows.firstMatch.snapshot() else { return false }
             var pending = snapshot.children
             while let node = pending.popLast() {
+                let value = (node.value as? NSAttributedString)?.string ?? (node.value as? String)
                 if node.elementType == .staticText,
-                   node.label == phrase || node.title == phrase || (node.value as? String) == phrase { return true }
+                   [node.label, node.title, value ?? ""].contains(phrase) { return true }
                 pending.append(contentsOf: node.children)
             }
             return false

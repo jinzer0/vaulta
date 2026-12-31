@@ -485,6 +485,11 @@ Vaulta 0.1.0 (빌드 1, arm64)의 최적화 후보 복사본을 Developer ID App
 - `2f22faf`에서 분리한 기본 UI 작업은 라이트, 다크, 저장 실패 후 백업 복구 3개 및 Finder 전역 단축키를 모두 통과했다. 일반 작업은 Swift 58개, 배포 제어 116개, Playwright 49개와 제품 서비스 연동 7개가 통과했다. Playwright 9개는 환경에 따라 건너뛰었다. [기본 macOS UI 작업](https://github.com/jinzer0/vaulta/actions/runs/53050812897/job/164272479310) · [일반 macOS 작업](https://github.com/jinzer0/vaulta/actions/runs/53050812897/job/164272478863)
 - 분리한 상세 UI는 비밀 항목·생성기·개발자 항목·OTP 4개와 시스템 클립보드 판정을 통과했다. 폴더 선택기와 휴지통은 이전 실행과 같은 위치에서 실패했다. 두 경로의 수정본 `8f8a81a`는 상세 UI 러너에서 실행을 시작했다. [이전 상세 macOS UI](https://github.com/jinzer0/vaulta/actions/runs/53050812897/job/164272479435) · [수정본 상세 macOS UI](https://github.com/jinzer0/vaulta/actions/runs/53051779771/job/164275667414)
 
+## 복구 자료 UI의 첫 호스팅 시험
+
+- `54d9a55`의 기본 UI는 라이트·다크 모드와 백업 복구 3개, 실제 Finder 전역 단축키 검증을 통과했다. [기본 macOS UI](https://github.com/jinzer0/vaulta/actions/runs/53051235543/job/164273888708)
+- 상세 UI는 7개 중 비밀 항목·생성기·개발자 항목·OTP 4개와 실제 OTP 클립보드 판정을 통과했다. 새 복구 자료 시험은 섹션을 펼치는 조작 뒤 첫 보안 입력란을 찾는 위치에서 멈췄다. 자료 입력, 가림과 개별 공개·숨기기, 재실행 후 복원까지 도달하지 못했다. 폴더 선택기·휴지통은 후속 수정이 포함되기 전과 같은 위치에서 실패했다. [상세 macOS UI](https://github.com/jinzer0/vaulta/actions/runs/53051235543/job/164273888964)
+
 ## 공개 전에 남은 일
 
 1. [설계](security-design.md)와 [기술 선택](compatibility.md)의 검증 근거를 검토하고 [배포물별 재배포 조건과 고지](release.md)를 최종 확인한다. 빌드 3의 Apache-2.0 원문과 EFF 고지, macOS 의존성 292행의 고지가 해당 소스와 일치했다. `6d9c3a4`에서 Rolldown·Vite 고지를, `51f676d`에서 Public Suffix List의 플랫폼별 출처와 Go·Rust 표준 라이브러리 고지를 추가했다. 두 브라우저 빌드의 고지와 공증 빌드 4의 고지를 생성 결과와 바이트 단위로 대조했다. [확장의 Public Suffix List 원문](https://github.com/publicsuffix/list/blob/12c041cdee5e0c1f58bbb79e9b5bb8866d556023/public_suffix_list.dat) · [macOS의 Public Suffix List 원문](https://github.com/1Password/passkey-rs/blob/d619c62515ed34a62152393e2d341023726b4433/public-suffix/public_suffix_list.dat)

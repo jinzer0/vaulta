@@ -115,8 +115,9 @@ import Testing
         #expect(!locked.contains { $0.accessibilityRole?() == .textField || $0.accessibilityIdentifier?() == "entry.edit" })
 
         // The native grouped form omits some offscreen children. Exercise its concealed row directly.
-        show(ValueLine(name: "Password", value: item.password, concealed: true, copy: {}))
+        show(ValueLine(name: "Password", value: item.password, concealed: true, field: "password", copy: {}))
         let hidden = try await waitFor { contains($0, "Hidden") }
+        #expect(hidden.contains { $0.accessibilityIdentifier?() == "entry.value.password" })
         #expect(contains(hidden, "Reveal") && !contains(hidden, item.password))
         try press("entry.reveal", in: hidden)
         let revealed = try await waitFor { contains($0, item.password) }

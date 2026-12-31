@@ -56,7 +56,7 @@ codesign --verify --strict --deep "$app"
 work=$(mktemp -d /private/tmp/vaulta-test.XXXXXXXX)
 trap 'rm -r -- "$work"' EXIT
 cp tests/macos-ui/{project.yml,ConfirmationSelection.swift,WorkspaceTestSession.swift} "$work/"
-cp tests/macos-ui/{VaultaUITests,VaultaRecoveryUITests,VaultaDiskFullUITests,VaultaPrivateRecordUITests,VaultaClassificationUITests,VaultaGeneratorUITests,VaultaTrashUITests}.swift "$work/"
+cp tests/macos-ui/Vaulta*UITests.swift "$work/"
 ditto "$app" "$work/Vaulta.app"
 cp "$app/Contents/Info.plist" "$work/UIInfo.plist"
 plutil -replace CFBundleIdentifier -string '$(PRODUCT_BUNDLE_IDENTIFIER)' "$work/UIInfo.plist"
@@ -88,6 +88,8 @@ detailed_cases = {
     "testClassificationAndSorting()": "VaultaClassificationUITests",
     "testGeneratorOptionsAndApply()": "VaultaGeneratorUITests",
     "testTrashRestoreAndPermanentDeletion()": "VaultaTrashUITests",
+    "testDeveloperCredentialFieldsAndMasking()": "VaultaDeveloperCredentialUITests",
+    "testOTPEnrollmentErrorsAndCountdown()": "VaultaOTPEnrollmentUITests",
 }
 expected = {
     "disk-full": {"testRealAPFSSpaceFailureAndRetry()": "VaultaDiskFullUITests"},

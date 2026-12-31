@@ -72,6 +72,7 @@ struct Authenticator: View {
                 if editing {
                     HStack {
                         Button(entry.otp.isEmpty ? "Set up code…" : "Replace code…") { enrolling = true }
+                            .accessibilityIdentifier("entry.otp.setup")
                         if !entry.otp.isEmpty {
                             Button("Remove", role: .destructive) { entry.otp = "" }
                         }
@@ -79,7 +80,9 @@ struct Authenticator: View {
                 } else {
                     HStack(spacing: 12) {
                         Text(code.isEmpty ? "Unavailable" : code).font(.title2.monospaced()).privacySensitive()
+                            .accessibilityIdentifier("entry.otp.code")
                         Text("\(remaining)s").monospacedDigit().foregroundStyle(remaining <= 5 ? Color.orange : .secondary)
+                            .accessibilityIdentifier("entry.otp.remaining")
                         Spacer()
                         Button("Copy code", systemImage: "doc.on.doc") {
                             let id = entry.id
@@ -127,7 +130,7 @@ private struct Enrollment: View {
             Text("Set up one-time password").font(.title2.bold())
             Picker("Input", selection: $manual) {
                 Text("URI or QR").tag(false)
-                Text("Manual").tag(true)
+                Text("Manual").tag(true).accessibilityIdentifier("otp.enrollment.manual")
             }.pickerStyle(.segmented).labelsHidden()
             if manual {
                 Picker("Format", selection: $setup.mode) {
@@ -136,13 +139,16 @@ private struct Enrollment: View {
                     Text("mOTP").tag("motp")
                 }
                 SecureField(setup.mode == "motp" ? "16 hex characters" : "Base32 secret", text: $setup.secret)
+                    .accessibilityIdentifier("otp.enrollment.secret")
                 if setup.mode == "motp" { SecureField("4-digit PIN", text: $setup.pin) }
                 if setup.mode == "totp" {
                     Picker("Algorithm", selection: $setup.algorithm) {
                         ForEach(["SHA1","SHA256","SHA512"], id: \.self) { Text($0).tag($0) }
-                    }
+                    }.accessibilityIdentifier("otp.enrollment.algorithm")
                     Stepper("Digits   \(setup.digits)", value: $setup.digits, in: 6...8)
+                        .accessibilityIdentifier("otp.enrollment.digits")
                     Stepper("Period   \(setup.period) seconds", value: $setup.period, in: 1...3600)
+                        .accessibilityIdentifier("otp.enrollment.period")
                 }
             } else {
                 SecureField("otpauth:// or Google Authenticator migration URI", text: $uri)
@@ -169,13 +175,13 @@ private struct Enrollment: View {
                     }.frame(maxHeight: 180)
                 }
             }
-            if !error.isEmpty { Text(error).foregroundStyle(.red) }
+            if !error.isEmpty { Text(error).foregroundStyle(.red).accessibilityIdentifier("otp.enrollment.error") }
             HStack {
                 Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction)
                 Spacer()
                 Button("Continue") {
                     validate(manual ? setup.uri(label: entry.title) : uri)
-                }.buttonStyle(.borderedProminent)
+                }.buttonStyle(.borderedProminent).accessibilityIdentifier("otp.enrollment.continue")
             }
         }.frame(width: 385).padding(24)
             .onChange(of: manual) { validation?.cancel(); error = "" }

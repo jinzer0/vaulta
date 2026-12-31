@@ -328,7 +328,8 @@ private stderr"""
                                  ("" if broken else "FAIL KDBX KeePassXC lookup\n"))
 
     workspace_added_cases = ("testPrivateRecordMaskingAndReopen", "testClassificationAndSorting",
-                             "testGeneratorOptionsAndApply", "testTrashRestoreAndPermanentDeletion")
+                             "testGeneratorOptionsAndApply", "testTrashRestoreAndPermanentDeletion",
+                             "testDeveloperCredentialFieldsAndMasking", "testOTPEnrollmentErrorsAndCountdown")
 
     def run_ui(self, payload, report="", status=17, disk_full=False):
         root = pathlib.Path(__file__).resolve().parents[1]

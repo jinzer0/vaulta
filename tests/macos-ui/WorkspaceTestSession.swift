@@ -70,9 +70,10 @@ final class WorkspaceTestSession {
         return result
     }
 
-    func wait(_ message: String, file: StaticString = #filePath, line: UInt = #line, until condition: () -> Bool) {
+    func wait(_ message: String, timeout: TimeInterval = 10, file: StaticString = #filePath,
+              line: UInt = #line, until condition: () -> Bool) {
         let clock = ProcessInfo.processInfo
-        let deadline = clock.systemUptime + 10
+        let deadline = clock.systemUptime + timeout
         repeat {
             if condition() { return }
             RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.1))

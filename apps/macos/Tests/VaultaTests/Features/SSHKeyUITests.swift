@@ -134,7 +134,7 @@ import VaultBridge
         // Grouped Form omits offscreen rows from accessibility. Host those rows directly.
         show(VStack {
             ValueLine(name: "Private key", value: loaded.password,
-                      concealed: loaded.hidesByDefault("password"), copy: {})
+                      concealed: loaded.hidesByDefault("password"), field: "password", copy: {})
             EntryFeatures(entry: .constant(loaded), editing: false, model: model)
         })
         _ = try await waitFor("Hidden")

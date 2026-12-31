@@ -41,6 +41,8 @@ targets:
       - VaultaClassificationUITests.swift
       - VaultaGeneratorUITests.swift
       - VaultaTrashUITests.swift
+      - VaultaDeveloperCredentialUITests.swift
+      - VaultaOTPEnrollmentUITests.swift
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: dev.vaulta.experimental.uitests

@@ -17,22 +17,30 @@ struct ValueLine: View {
     let name: String
     let value: String
     let concealed: Bool
+    let field: String
     let copy: () -> Void
     @ViewState private var revealed = false
+
+    private var revealIdentifier: String {
+        field.hasPrefix("custom:") ? "entry.reveal." + field : "entry.reveal"
+    }
+
     var body: some View {
         VStack(alignment: .leading) {
             Text(name).font(.caption).foregroundStyle(.secondary)
             HStack {
                 if concealed && !revealed {
                     Text("••••••••").accessibilityLabel("Hidden")
+                        .accessibilityIdentifier("entry.value." + field)
                 } else {
                     Text(verbatim: value).font(concealed ? .body.monospaced() : .body)
+                        .accessibilityIdentifier("entry.value." + field)
                 }
                 Spacer()
                 if concealed {
                     Button(revealed ? "Hide" : "Reveal", systemImage: revealed ? "eye.slash" : "eye") {
                         revealed.toggle()
-                    }.labelStyle(.iconOnly).accessibilityIdentifier("entry.reveal")
+                    }.labelStyle(.iconOnly).accessibilityIdentifier(revealIdentifier)
                 }
                 Button("Copy " + name, systemImage: "doc.on.doc", action: copy).labelStyle(.iconOnly)
             }
@@ -62,8 +70,8 @@ struct EntryDetail: View {
                 Section(item.group.isEmpty ? item.kind.capitalized : item.group) {
                     if !item.username.isEmpty { line(L("Username", "사용자 이름"), item.username, "username") }
                     if !item.password.isEmpty { line(item.passwordLabel, item.password, "password") }
-                    ForEach(Array(item.urls.enumerated()), id: \.offset) { _, url in
-                        ValueLine(name: "URL", value: url, concealed: false) { model.copy(url) }
+                    ForEach(Array(item.urls.enumerated()), id: \.offset) { index, url in
+                        ValueLine(name: "URL", value: url, concealed: false, field: "url.\(index)") { model.copy(url) }
                     }
                     if !item.notes.isEmpty { line(L("Notes", "메모"), item.notes, "notes") }
                     if !item.tags.isEmpty { Label(item.tags.joined(separator: " · "), systemImage: "tag") }
@@ -100,7 +108,7 @@ struct EntryDetail: View {
     }
 
     private func line(_ title: String, _ value: String, _ field: String) -> some View {
-        ValueLine(name: title, value: value, concealed: item.hidesByDefault(field)) {
+        ValueLine(name: title, value: value, concealed: item.hidesByDefault(field), field: field) {
             Task { await model.copyField(field, id: item.id) }
         }
     }
@@ -137,7 +145,7 @@ struct Editor: View {
                     TextField(L("Title", "이름"), text: entry.title).accessibilityIdentifier("entry.title")
                     Picker(L("Type", "유형"), selection: entry.kind) {
                         ForEach(Entry.kinds.filter { $0 != "passkey" }, id: \.self) { Text($0.capitalized) }
-                    }
+                    }.accessibilityIdentifier("entry.kind")
                     TextField(L("Username", "사용자 이름"), text: entry.username).accessibilityIdentifier(
                         "entry.username")
                     if entry.kind.wrappedValue != "ssh" {
@@ -182,6 +190,7 @@ struct Editor: View {
                         }
                     }
                     Button("Add field", systemImage: "plus") { entry.fields.wrappedValue.append(EntryField()) }
+                        .accessibilityIdentifier("entry.custom.add")
                 }
                 EntryFeatures(entry: entry, editing: true, model: model)
             }.formStyle(.grouped)
@@ -222,17 +231,20 @@ private struct CustomField: View {
                             if !value.hasPrefix("Vaulta.") { field.name = value }
                         })
                 ).help("Vaulta. is reserved for built-in fields.")
+                    .accessibilityIdentifier("entry.custom.name")
                 Picker("Type", selection: $field.kind) {
                     ForEach(["text", "concealed", "boolean", "link"], id: \.self) { Text($0.capitalized) }
-                }.fixedSize().onChange(of: field.kind) {
+                }.fixedSize().accessibilityIdentifier("entry.custom.kind").onChange(of: field.kind) {
                     if field.kind == "boolean" && field.value.isEmpty { field.value = "false" }
                     if field.kind == "concealed" { field.protected = true }
                 }
                 Button("Remove", systemImage: "minus.circle", action: remove).labelStyle(.iconOnly)
             }
             Toggle("Protected", isOn: $field.protected)
+                .accessibilityIdentifier("entry.custom.protected")
             if field.protected || field.kind == "concealed" {
                 SecureField("Value", text: $field.value)
+                    .accessibilityIdentifier("entry.custom.value")
             } else if field.kind == "boolean" {
                 Toggle("Value", isOn: Binding(get: { field.value == "true" }, set: { field.value = String($0) }))
             } else {

@@ -45,8 +45,11 @@ struct EntryFeatures: View {
                     if editing {
                         TextField(key, text: $entry[feature: key],
                                   prompt: Text(key == "Expiry" ? "YYYY-MM-DD" : key))
+                            .accessibilityIdentifier("entry.developer." + key.lowercased())
                     } else if !entry[feature: key].isEmpty {
-                        LabeledContent(key, value: entry[feature: key])
+                        LabeledContent(key) {
+                            Text(entry[feature: key]).accessibilityIdentifier("entry.developer." + key.lowercased())
+                        }
                     }
                 }
             }

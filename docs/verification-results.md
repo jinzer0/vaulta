@@ -432,6 +432,11 @@ Vaulta 0.1.0 (빌드 1, arm64)의 최적화 후보 복사본을 Developer ID App
 
 - 재추출한 공증 CLI와 IP 송신을 차단한 Release 시험 서비스로 합성 API 키·토큰·DB URL 항목을 하나씩 저장했다. 토큰의 범위만 수정하고 금고를 잠갔다. 새 시험 홈으로 암호화 파일만 복사해 새 서비스에서 열고 동일 항목 ID·유형·비밀 필드와 서비스·범위·만료일을 대조했다. 세 항목의 메타데이터는 각각 보호 필드로 유지됐고 검색 요약에서 비밀·메타데이터 값이 발견되지 않았다. 원본과 복사본의 해시는 그대로였다.
 
+## 다른 macOS 러너에서 전체 첨부 복원
+
+- `a178c37`의 확장 백업 시험에서 첫 Apple Silicon macOS 15 러너가 합성 항목 네 건을 만들었다. 한 건은 영구 삭제하고 다른 한 건은 휴지통에 남긴 뒤 암호화 백업을 만들었다. 두 번째 러너는 백업 SHA-256을 대조하고 `nobody` 계정에서 네트워크를 차단한 채 복원했다. 새 시험 디렉터리에는 백업에서 가져온 금고만 있었고 이전 스냅샷은 없었다. [백업 생성 작업](https://github.com/jinzer0/vaulta/actions/runs/53048106961/job/164263568686) · [별도 계정 복원 작업](https://github.com/jinzer0/vaulta/actions/runs/53048106961/job/164264412372)
+- 활성 항목 두 건과 휴지통 항목 한 건의 ID가 일치했고 영구 삭제한 항목은 조회되지 않았다. 첨부 7건의 연결·이름·MIME·길이·바이트를 항목 상세와 개별 첨부 조회에서 각각 대조했다. 이름이 같고 내용이 다른 첨부, 여러 항목이 공유한 바이트, 유니코드 이름과 빈 첨부를 포함했다.
+
 ## 공개 전에 남은 일
 
 1. [설계](security-design.md)와 [기술 선택](compatibility.md)의 검증 근거를 검토하고 [배포물별 재배포 조건과 고지](release.md)를 최종 확인한다. 빌드 3의 Apache-2.0 원문과 EFF 고지, macOS 의존성 292행의 고지가 해당 소스와 일치했다. `6d9c3a4`에서 Rolldown·Vite 고지를, `51f676d`에서 Public Suffix List의 플랫폼별 출처와 Go·Rust 표준 라이브러리 고지를 추가했다. 두 브라우저 빌드의 고지와 공증 빌드 4의 고지를 생성 결과와 바이트 단위로 대조했다. [확장의 Public Suffix List 원문](https://github.com/publicsuffix/list/blob/12c041cdee5e0c1f58bbb79e9b5bb8866d556023/public_suffix_list.dat) · [macOS의 Public Suffix List 원문](https://github.com/1Password/passkey-rs/blob/d619c62515ed34a62152393e2d341023726b4433/public-suffix/public_suffix_list.dat)

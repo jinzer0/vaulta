@@ -329,7 +329,8 @@ private stderr"""
 
     workspace_added_cases = ("testPrivateRecordMaskingAndReopen", "testClassificationAndSorting",
                              "testGeneratorOptionsAndApply", "testTrashRestoreAndPermanentDeletion",
-                             "testDeveloperCredentialFieldsAndMasking", "testOTPEnrollmentErrorsAndCountdown")
+                             "testDeveloperCredentialFieldsAndMasking", "testOTPEnrollmentErrorsAndCountdown",
+                             "testRecoveryMaterialMaskingAndReopen")
 
     def run_ui(self, payload, report="", status=17, disk_full=False, hosted=False, suite=None):
         root = pathlib.Path(__file__).resolve().parents[1]

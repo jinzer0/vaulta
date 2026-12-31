@@ -158,20 +158,27 @@ private struct Generator: View {
     }
 }
 
-struct Masked: View {
+private struct Masked: View {
+    let id: String
     let label: String
+    let name: String
     let value: String
     @ObservedObject var model: VaultModel
     @FeatureState private var visible = false
+
     var body: some View {
+        let identifier = "entry.recovery." + id
         HStack {
             Text(label).foregroundStyle(.secondary)
             Spacer()
-            Text(visible ? value : "••••••••").monospaced().privacySensitive()
-            Button(visible ? "Hide" : "Reveal", systemImage: visible ? "eye.slash" : "eye") {
+            Text(verbatim: visible ? value : "••••••••").monospaced().privacySensitive()
+                .accessibilityLabel(visible ? Text(verbatim: value) : Text("Hidden"))
+                .accessibilityIdentifier(identifier + ".value")
+            Button((visible ? "Hide " : "Reveal ") + name, systemImage: visible ? "eye.slash" : "eye") {
                 visible.toggle()
-            }.labelsHidden()
-            Button("Copy", systemImage: "doc.on.doc") { model.copy(value) }.labelsHidden()
+            }.labelStyle(.iconOnly).accessibilityIdentifier(identifier + ".reveal")
+            Button("Copy " + name, systemImage: "doc.on.doc") { model.copy(value) }
+                .labelStyle(.iconOnly).accessibilityIdentifier(identifier + ".copy")
         }.onChange(of: value) { visible = false }
     }
 }
@@ -229,10 +236,11 @@ private struct RecoveryEditor: View {
                                 }.disabled(batch.isEmpty)
                             }
                         } else if !record.key.isEmpty {
-                            Masked(label: "Key", value: record.key, model: model)
+                            Masked(id: "key", label: "Key", name: "Recovery key", value: record.key, model: model)
                         }
                         ForEach(Array(record.words.enumerated()), id: \.offset) { index, word in
-                            Masked(label: "Word \(index + 1)", value: word, model: model)
+                            let name = "Word \(index + 1)"
+                            Masked(id: "word.\(index + 1)", label: name, name: name, value: word, model: model)
                         }
                         if !record.phrase.isEmpty { Button("Copy exact phrase") { model.copy(record.phrase) } }
                         ForEach(Array(record.codes.enumerated()), id: \.offset) { index, code in
@@ -240,13 +248,18 @@ private struct RecoveryEditor: View {
                                 if editing {
                                     Toggle("Used", isOn: recovery.codes[index].used)
                                 }
-                                Masked(label: code.used ? "Used" : "Code \(index + 1)", value: code.value, model: model)
+                                let name = "Code \(index + 1)"
+                                Masked(id: "current.\(index + 1)", label: code.used ? "Used" : name,
+                                       name: code.used ? name + ", used" : name, value: code.value, model: model)
                             }
                         }
-                        ForEach(Array(record.history.enumerated()), id: \.offset) { _, batch in
+                        ForEach(Array(record.history.enumerated()), id: \.offset) { batchIndex, batch in
                             DisclosureGroup("Retired \(batch.retired.formatted())") {
-                                ForEach(Array(batch.codes.enumerated()), id: \.offset) { _, code in
-                                    Masked(label: code.used ? "Used" : "Unused", value: code.value, model: model)
+                                ForEach(Array(batch.codes.enumerated()), id: \.offset) { codeIndex, code in
+                                    let status = code.used ? "Used" : "Unused"
+                                    let name = "Retired batch \(batchIndex + 1) code \(codeIndex + 1), \(status.lowercased())"
+                                    Masked(id: "retired.\(batchIndex + 1).\(codeIndex + 1)", label: status,
+                                           name: name, value: code.value, model: model)
                                 }
                             }
                         }

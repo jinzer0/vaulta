@@ -110,6 +110,7 @@ detailed_cases = {
     "testTrashRestoreAndPermanentDeletion()": "VaultaTrashUITests",
     "testDeveloperCredentialFieldsAndMasking()": "VaultaDeveloperCredentialUITests",
     "testOTPEnrollmentErrorsAndCountdown()": "VaultaOTPEnrollmentUITests",
+    "testRecoveryMaterialMaskingAndReopen()": "VaultaRecoveryMaterialUITests",
 }
 expected = {
     "disk-full": {"testRealAPFSSpaceFailureAndRetry()": "VaultaDiskFullUITests"},

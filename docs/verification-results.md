@@ -297,6 +297,7 @@ Vaulta 0.1.0 (빌드 1, arm64)의 최적화 후보 복사본을 Developer ID App
 - ZIP을 재추출한 소스에 잠금 파일과 일치하는 의존성을 설치해 Chrome과 Firefox 확장을 각 한 번 빌드했다. 새 제출 ZIP의 7개 파일은 해당 출력과 일치했고, 이전 제출본과 비교해 `background.js`가 바뀌었다. 두 ZIP의 라이선스와 고지를 대조했다. Firefox 소스 ZIP의 저장소 파일 49개는 모두 커밋 `970ff15`와 일치했다.
 - 새 Chrome 제출 ZIP을 푼 개발용 확장과 공증 빌드 12의 실제 승인창에서 OTP 만료 후 미입력과 새 코드의 여섯 칸 입력을 재검증했다. 같은 배치의 Firefox 제출 ZIP도 Firefox 162.0.2의 기본 자동 닫힘 설정에서 실제 툴바의 페어링·채우기 승인과 거부·닫기 취소를 통과했다. 스토어 서명본 시험이 남아 있다.
 - 새 Chrome 제출 ZIP과 공증 빌드 12의 서명된 호스트를 격리된 Release VaultService에 연결한 자동 시험 7개가 통과했다. 시험용 Swift 서비스가 승인하며 실제 AppKit 승인창의 결과는 위의 별도 시험에 기록했다.
+- 커밋 `a44f81c`의 GitHub Actions 일반 macOS와 macOS UI 작업이 모두 통과했다. 일반 작업에서 Swift 57개, 배포 점검 112개, Playwright 49개와 제품 서비스 연동 7개가 통과했다. 환경 조건이 다른 Playwright 시험 9개를 건너뛰었다. UI 작업의 `testDarkWorkspace`, `testLightWorkspace`, `testFailedSaveAndBackupRecovery`가 모두 통과했다. [일반 macOS 작업](https://github.com/jinzer0/vaulta/actions/runs/53029363657/job/164201720459) · [macOS UI 작업](https://github.com/jinzer0/vaulta/actions/runs/53029363657/job/164201720921)
 
 | ZIP | SHA-256 |
 | --- | --- |

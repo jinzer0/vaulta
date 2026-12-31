@@ -4,10 +4,10 @@
 
 ## 서명 ZIP 두 개로 실기기 확인
 
-- [ ] Apple Silicon Mac(macOS 14 이상)에 신뢰할 수 있는 휴대용 키트를 복사한다. 기본 쌍은 `Vaulta-0.1.0-build1-arm64.zip`과 `Vaulta-0.1.0-build2-arm64.zip`이다. 빌드 3 → 4를 시험하려면 `Vaulta-0.1.0-build3-arm64.zip`과 `Vaulta-0.1.0-build4-arm64.zip`을 사용하고 아래 세 실행(`--check-kit`, `--stage`, 오프라인 검사)에 모두 `--pair 3-4`를 붙인다.
+- [ ] Apple Silicon Mac(macOS 14 이상)에 신뢰할 수 있는 휴대용 키트를 복사한다. 기본 쌍은 `Vaulta-0.1.0-build1-arm64.zip`과 `Vaulta-0.1.0-build2-arm64.zip`이다. 빌드 3→4와 4→5의 ZIP을 시험할 때는 실행마다 각각 `--pair 3-4` 또는 `--pair 4-5`를 붙인다.
 - [ ] 키트 루트에 선택한 ZIP 두 개와 `SHA256SUMS.txt`를 두고 `scripts/`에 실행 가능한 `test-device-offline.sh`, `check-release.sh`, `test-signed-update.py`, `install-update.py`를 둔다. `SHA256SUMS.txt`에는 선택한 ZIP 두 개와 키트에 담긴 스크립트 네 개의 해시만 기록한다.
 - [ ] 키트 루트에서 `scripts/test-device-offline.sh --check-kit`을 실행해 `VAULTA_KIT_CHECK=PASS`를 확인한다. 연결을 끊기 전에도 가능한 파일·해시·환경 점검이다.
-- [ ] Wi-Fi·유선·VPN 등 모든 연결을 끊고 시험 내내 유지한다. 기본 경로 기록은 보조 증거로 사용한다. 첫 실행은 `scripts/test-device-offline.sh --stage`에서 `VAULTA_DEVICE_STAGE=PASS`를 확인한 뒤 출력된 두 앱을 Finder에서 각각 평소처럼 열어 기록한다. 이 모드는 먼저 Gatekeeper 평가를 실행하지 않는다. Auto-Type은 선택한 쌍의 상위 빌드(2 또는 4)에서 진행한다.
+- [ ] Wi-Fi·유선·VPN 등 모든 연결을 끊고 시험 내내 유지한다. 기본 경로 기록은 보조 증거로 사용한다. 첫 실행은 `scripts/test-device-offline.sh --stage`에서 `VAULTA_DEVICE_STAGE=PASS`를 확인한 뒤 출력된 두 앱을 Finder에서 각각 평소처럼 열어 기록한다. 이 모드는 먼저 Gatekeeper 평가를 실행하지 않는다. Auto-Type은 선택한 쌍의 상위 빌드에서 진행한다.
 - [ ] 이어서 `scripts/test-device-offline.sh`를 실행하고 각 실행의 `/private/tmp/vaulta-device-*/result.log`를 보관한다. `VAULTA_DEVICE_GATEKEEPER=PASS`는 명령줄 실행 평가 통과를 뜻한다. 자동 업데이트와 원복은 종료 코드 0과 마지막 `VAULTA_DEVICE_OFFLINE=PASS`를 함께 확인한다. 종료 결과가 없는 실행은 미완료로 기록한다. Finder 첫 실행은 위 단계에서 따로 기록한다.
 - [ ] 실패한 검사의 시각·OS·빌드·이전 평가 여부·연결 상태·종료 코드와 가린 오류를 기록한다. 업데이트 검사가 실패해도 첫 실행과 UI 시험 결과는 별도로 기록한다. 검사 실패는 그대로 기록하고 정책 설정을 바꾸지 않는다.
 
@@ -15,7 +15,7 @@
 
 - [ ] 게스트에 Apple 개발 도구를 준비하고 `/usr/bin/python3 --version`과 `/usr/bin/xcrun --find stapler`로 사용 가능 여부를 확인한다. Vaulta를 실행하거나 평가하기 전에 게스트를 종료해 기준 이미지를 만든다. 첫 실행을 검증할 빌드마다 이 이미지에서 별도 복제본을 만들고 명령줄 평가와 업데이트에도 별도 복제본을 사용한다.
 - [ ] 외부로 연결되는 가상 네트워크를 제거한 상태에서 검증할 키트만 연결한다. 각 첫 실행 복제본에서 `scripts/test-device-offline.sh --stage --build 1`처럼 대상 빌드만 풀고 Finder에서 연다. 첫 실행 전후 IPv4·IPv6 기본 경로, 검역 속성, 시스템 확인창의 표시 여부와 응답, 앱 창 도달 여부를 기록한다.
-- [ ] 다른 복제본에서 `scripts/test-device-offline.sh --gatekeeper-only --build 1`처럼 대상 빌드의 명령줄 평가를 실행한다. `VAULTA_DEVICE_GATEKEEPER=PASS`와 종료 코드 0을 확인한다. 이 모드는 `stapler`와 업데이트를 실행하지 않는다. 빌드 3과 4에는 `--pair 3-4`를 추가한다.
+- [ ] 다른 복제본에서 `scripts/test-device-offline.sh --gatekeeper-only --build 1`처럼 대상 빌드의 명령줄 평가를 실행한다. `VAULTA_DEVICE_GATEKEEPER=PASS`와 종료 코드 0을 확인한다. 이 모드는 `stapler`와 업데이트를 실행하지 않는다. 기본 쌍 이외에는 해당 `--pair`를 추가한다.
 - [ ] 업데이트용 복제본에서는 두 빌드의 결과와 `result.log`를 기록한다. 티켓 검증 오류 때문에 교체를 시작하지 못했으면 교체 전 실패와 기존 앱 보존 여부를 기록하고, 교체 후 원복은 미실행으로 남긴다. [개별 실행 옵션](updates.md)을 사용하면 기존 배포 검사를 유지하면서 업데이트와 원복을 따로 시험할 수 있다.
 
 이 Mac에서 배포 검사 중 `stapler validate`가 CloudKit 접속을 시도해 외부 통신 차단 시 실패했다. 같은 코드를 이미 평가한 상태에서는 `syspolicy_check`가 티켓 바이트가 손상된 사본도 허용했다. 이 결과로 티켓 검증을 대체하거나 새 Mac의 오프라인 통과를 추정하지 않는다.

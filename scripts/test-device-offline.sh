@@ -26,15 +26,17 @@ import time
 import zipfile
 
 TEAM = "397452Z366"
+ARCHIVE_DIGESTS = {
+    1: "5bfeb844614d4e55713e3a62761be3925ebe96128544e6040507d89021a27135",
+    2: "bb57aac2c22a5259fe3b339cd9ba6ef6468eb61de434768c4f4de68a1ee36ca4",
+    3: "281f319c8b5e0b3e1d749854d21e46c689ea56d0cb862796b87ac7889944cfed",
+    4: "0abf4bff189c8330cc57ff2b4eaff5337c69552dfc72fd56b20599cf9af5b2ff",
+    5: "0a2a4708fff8b3f0bf4a6977293d71d0909e43918802373119d382e33db074c2",
+}
 ARCHIVE_PAIRS = {
-    "1-2": {
-        1: "5bfeb844614d4e55713e3a62761be3925ebe96128544e6040507d89021a27135",
-        2: "bb57aac2c22a5259fe3b339cd9ba6ef6468eb61de434768c4f4de68a1ee36ca4",
-    },
-    "3-4": {
-        3: "281f319c8b5e0b3e1d749854d21e46c689ea56d0cb862796b87ac7889944cfed",
-        4: "0abf4bff189c8330cc57ff2b4eaff5337c69552dfc72fd56b20599cf9af5b2ff",
-    },
+    "1-2": (1, 2),
+    "3-4": (3, 4),
+    "4-5": (4, 5),
 }
 GATE = Path("scripts/check-release.sh")
 UPDATE = Path("scripts/test-signed-update.py")
@@ -169,8 +171,8 @@ def main():
             parser.error("--build requires --stage or --gatekeeper-only")
         if args.build not in ARCHIVE_PAIRS[args.pair]:
             parser.error("--build must belong to the selected pair")
-    releases = [(build, Path(f"Vaulta-0.1.0-build{build}-arm64.zip"), digest)
-                for build, digest in ARCHIVE_PAIRS[args.pair].items()]
+    releases = [(build, Path(f"Vaulta-0.1.0-build{build}-arm64.zip"), ARCHIVE_DIGESTS[build])
+                for build in ARCHIVE_PAIRS[args.pair]]
     if args.mode == "check":
         preflight(releases)
         print("VAULTA_KIT_CHECK=PASS")

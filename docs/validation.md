@@ -19,7 +19,7 @@ macOS 27.0 arm64에서 초기 소스 사본과 이후 통합한 작업 트리로
 | 단계 | ID | 요구사항 | 확인한 범위와 근거 | 남은 확인·제한 |
 |---|---|---|---|---|
 | 0 | A11 | 무료 기능과 재배포 | [무료 범위](release.md) 문서화. [고지 검사](../tests/test_notices.py)에서 앱과 확장 두 종류의 [Apache 2.0 원문](../LICENSE), 런타임 목록·라이선스와 수정 코덱 고지 확인 | 배포물별 재배포 조건·고지 최종 검토 |
-| 0 | M10 | 배포 검증 | [임시 서명본 변조 거부][release], [로그 검사](../tests/test_logging.py), 의존성 감사. [업데이트 시험](../tests/test_update.py)에서 실제 디렉터리 교환·복원, 정상 서명 판정은 모의 처리. [공증 빌드 검증](verification-results.md)에서 ZIP 재추출, Gatekeeper, 변조·다른 팀·같은 빌드 거부 확인. [공증 빌드 1→2, 2→3, 3→4](updates.md)에서 이 Mac의 실제 교체와 서명 검사 실패 후 원복 확인 | 처음 평가하는 Mac이나 VM의 오프라인 첫 실행·교체·원복, 확장 스토어 서명·롤백, [비공개 신고](../SECURITY.md) 전용 채널 확정 후 합성 신고로 접근 제한·접수·회신 검증 |
+| 0 | M10 | 배포 검증 | [임시 서명본 변조 거부][release], [로그 검사](../tests/test_logging.py), 의존성 감사. [업데이트 시험](../tests/test_update.py)에서 실제 디렉터리 교환·복원, 정상 서명 판정은 모의 처리. [공증 빌드 검증](verification-results.md)에서 ZIP 재추출, Gatekeeper, 변조·다른 팀·같은 빌드 거부 확인. [공증 빌드 1→2, 2→3, 3→4, 4→5](updates.md)에서 이 Mac의 실제 교체와 서명 검사 실패 후 원복 확인 | 처음 평가하는 Mac이나 VM의 오프라인 첫 실행·교체·원복, 확장 스토어 서명·롤백, [비공개 신고](../SECURITY.md) 전용 채널 확정 후 합성 신고로 접근 제한·접수·회신 검증 |
 
 ## 1 · [금고 코어 #3](https://github.com/jinzer0/vaulta/issues/3)
 
@@ -124,7 +124,7 @@ SSH 시험은 실제 OpenSSH·Git과 시험용 승인 백엔드를 사용한다.
 | 4 | G05 | 승인 범위와 만료 | [`approval_scope`][scope] 소켓 연결·세대·만료·취소에 따라 재승인 | 연결 단위 승인. 호출 앱 신원과 다른 프로세스로의 전달 확인 |
 | 4 | G06 | SSH 인증서 | [`vault_certificate_after_reopen`][vaultssh] 인증서 재열기·만료 후 원격 인증 거부. [`importMoveAndReopen`][sshui] 유효 기간과 상태 표시 대조 | 실제 인증 진행 도중 만료 확인 |
 | 4 | G07 | 연결 설정·복구 | [`connector_scopes_socket_and_reports_failure`][ssh] 자식에만 적용. [등록 취소·기존 설정 보존·무응답 SSH 중단][connectors]. [macOS Brave·Chrome 공유 등록](browser-matrix.md) 확인 | 실제 사용자 설정, 전원 단절 중 등록·해제 미확인 |
-| 4 | G13 | CLI 항목·첨부·OTP | [`approved_workflow`][cli] 조회·검색·편집·삭제·그룹·첨부·OTP·생성. [`lock_during_attachment_stream_stops_subsequent_chunks`][process] 잠금 후 전송 중단. [공증 빌드 4 CLI](verification-results.md)와 실제 서비스에서 파이프가 찬 상태로 잠금·재인증 후 기존 전송 중단 확인. 병렬 첨부 전송의 macOS IPC 타임아웃 설정 경합을 재현하고 수정한 회귀 시험 통과 | 수정 반영 후 공증 후보 재시험과 데스크톱 잠금 창을 통한 경합 재현 |
+| 4 | G13 | CLI 항목·첨부·OTP | [`approved_workflow`][cli] 조회·검색·편집·삭제·그룹·첨부·OTP·생성. [`lock_during_attachment_stream_stops_subsequent_chunks`][process] 잠금 후 전송 중단. macOS IPC 타임아웃 설정 경합을 수정했다. [공증 빌드 5 CLI](verification-results.md)로 잠금·재인증 후 기존 출력의 중단과 새로 승인한 첨부 전송 15건의 바이트 일치를 확인했다. | 데스크톱 잠금 창을 통한 경합 재현 |
 | 4 | G14 | CLI 생성·잠금·재인증 | [`interactive_terminal`][cli] 실제 가상 터미널에서 암호 표시 차단, Ctrl+C·D와 SIGINT·SIGTERM·SIGHUP 후 터미널 복구, 잠금·재인증 시 이전 요청 거부 | 앱 승인 창과 사용자 입력으로 실제 조작 확인 |
 | 4 | G15 | CLI 데이터 작업 | [`approved_workflow`][cli] 내보내기·병합·가져오기·분석·복원 결과, 실패 시 종료 코드와 빈 출력 확인. [공증 빌드 4](verification-results.md)에서 두 합성 금고의 병합 충돌과 다른 금고의 백업 거부, 복원·가져오기 뒤 항목과 첨부 전수 비교 | — |
 | 4 | G16 | 허용 필드만 전달 | [`interactive_terminal`][cli] `/bin/cat`에 파이프로 전달한 JSON·템플릿 바이트 대조. [`rejects_unauthorized_template_and_private_key_before_ipc`][args] 권한 밖 요청 거부. [공증 빌드 4 CLI](verification-results.md)에서 선택한 사용자명만 전달하고 비밀번호는 별도 승인 뒤 전달 | 파이프 이후의 수신 프로그램과 전달된 값은 호출자가 관리 |

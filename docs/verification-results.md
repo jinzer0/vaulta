@@ -61,6 +61,8 @@ Vaulta 0.1.0 (빌드 1, arm64)의 최적화 후보 복사본을 Developer ID App
 
 빌드 4 ZIP을 새 경로에 재추출하고 검역 속성을 부여한 뒤 서명된 실행 파일을 시작했다. 동봉된 CLI가 잠긴 금고 상태를 보고했다. LaunchServices로 열면 빌드 3과 4 모두 시스템의 첫 실행 승인을 기다렸다. 기본 실행과 사용자 Applications의 임시 설치 위치에서도 승인 전에는 IPC가 열리지 않았다. macOS 로그에서 승인 대기와 확인창 요청을 확인했다. 시험용 설치를 제거했고 기존 환경 설정은 바뀌지 않았다.
 
+빌드 5는 macOS IPC 오류를 수정한 `27fd88f`에서 빌드했다. 앱과 두 도구의 Developer ID, Hardened Runtime과 타임스탬프를 확인했다. Apple 공증은 `Accepted`였고 지적 사항은 0건이었다. 세 실행 파일의 CDHash를 공증 로그와 대조했다. 티켓을 첨부한 ZIP을 재추출해 엄격한 서명, Gatekeeper, `syspolicy_check distribution`과 변조 거부를 확인했다. 같은 추출본의 CLI로 세 병렬 실행에서 재승인한 2 MiB 첨부 전송 15건을 바이트 단위로 대조했다. 잠금·재인증 후에는 기존 전송이 16 KiB에서 중단됐다. [업데이트 검증](updates.md) · [소스 커밋](https://github.com/jinzer0/vaulta/commit/27fd88fe4e5548873e69f70046756f2e1c3e53ff)
+
 ## 이 Mac에서 추가 시험
 
 - **네트워크 차단 업데이트** · 공증 ZIP에서 추출한 빌드 1·2와 실제 업데이트 도구를 사용했다. 도구와 자식 프로세스의 네트워크를 차단하자 기존 빌드 1의 `stapler validate`가 CloudKit 접속 단계에서 오류 68로 종료됐다. 교체 전에 중단되어 이 조건의 업데이트와 교체 후 원복은 미검증이다. 첫 실행 여부와 별도로 판단해야 한다. Mac 전체의 연결을 끊는 시험은 수행하지 않았다.

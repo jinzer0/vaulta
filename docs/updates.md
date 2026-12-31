@@ -70,3 +70,11 @@ Apple은 첨부한 티켓을 Gatekeeper가 오프라인에서 사용할 수 있�
 `man codesign`에서 `--check-notarization`은 온라인 공증 조회를 요청하는 옵션이다. 명령 프로세스의 네트워크 접근을 차단한 상태에서 첨부 티켓이 정상인 빌드 4, 티켓을 제거한 사본, 손상시킨 사본, 빌드 3의 티켓으로 바꾼 사본에 엄격한 코드 서명과 이 옵션을 적용했다. 이 Mac에서는 네 사본 모두 종료 코드 0이었다. 이 결과는 각각의 첨부 티켓 자체를 검증했다는 근거가 되지 않는다.
 
 Apple은 첨부 티켓으로 Gatekeeper가 오프라인에서도 공증을 확인할 수 있다고 안내한다. [실기기 시험](device-checks.md)에서는 연결을 끈 상태에서 Finder 첫 실행과 `stapler validate`를 포함한 업데이트·원복을 각각 실행하고 판정을 따로 기록한다. 다른 팀이 실제로 서명한 후보, 물리적 디스크 부족과 전원 중단도 별도 시험으로 기록한다. [Apple 공증 안내](https://developer.apple.com/documentation/security/customizing-the-notarization-workflow)
+
+### 고정 배포본을 사용한 사전 시험
+
+공증 빌드 1·2와 6·7의 ZIP을 복사하기 전에 고정 SHA-256을 대조했다. 각각 새로 추출해 연결이 있는 상태에서 기존 배포 검사로 서명, 티켓과 Gatekeeper 판정을 확인했다. 별도 시험 프로세스와 자식의 네트워크를 차단한 뒤 같은 ZIP에서 다시 추출했다. 시험 프로세스의 소켓 연결은 권한 오류로 거부됐다. 이 Mac에는 두 빌드 쌍의 평가 이력이 있으며 시스템 신뢰 데몬의 통신은 별도로 차단하지 않았다.
+
+시험 코드가 기존 설치본과 스테이징한 후보, 교체 직후의 설치본을 각 고정 배포본과 대조했다. 경로·파일 내용·권한과 macOS가 생성하는 격리 및 출처 속성을 제외한 확장 속성을 비교했다. 앱과 도우미의 Developer ID 서명, 앱의 Apple `notarized` 요건과 Gatekeeper의 `Notarized Developer ID` 판정도 요구했다. 두 쌍 모두 정상 교체가 끝났다. 교체 직후 시험용 사본의 첨부 티켓을 변경하자 고정 배포본 비교가 거부했고, 이전 앱의 inode·내용·권한과 인접 합성 파일이 원복 및 보존됐다.
+
+사전 시험은 별도의 검증 함수를 주입해 실제 교체와 원복을 실행했다. 배포용 명령의 검증 경로와 신뢰 정책은 기존대로다. 새 macOS에서 네트워크를 끈 상태의 Finder 첫 실행과 교체·원복 결과는 실기기 시험지에 남긴다. [Apple 공증 워크플로](https://developer.apple.com/documentation/security/customizing-the-notarization-workflow)

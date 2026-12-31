@@ -455,6 +455,11 @@ Vaulta 0.1.0 (빌드 1, arm64)의 최적화 후보 복사본을 Developer ID App
 - OTP 수동 입력에서 같은 길이의 잘못된 Base32가 오류를 표시했다. SHA-256·31초·8자리로 등록한 뒤 화면에 표시된 코드와 카운트다운을 독립 기준값과 대조했다. 실제 기간 경계의 새 코드와 앱 재실행 뒤 표시도 통과했다.
 - 전체 9개 중 위 세 케이스와 라이트·다크·백업 복구가 통과했다. 분류·생성기·휴지통은 이전에 기록한 위치에서 실패했고 `76ef8d7`에서 해당 경로를 다시 시험한다. [macOS UI 실행](https://github.com/jinzer0/vaulta/actions/runs/53048106941/job/164263568864)
 
+## 공증 빌드 12 CLI 실패 진단
+
+- 배포 ZIP의 해시와 서명을 대조했다. 같은 번들의 CLI를 격리한 Release VaultService에 연결해 잘못된 설정과 입력, 만료된 금고 선택, 승인 및 읽기 전용 거부, 서비스 연결 실패, 틀린 비밀번호, 닫힌 출력 파이프를 재현했다. 종료 코드 2–7과 정해진 오류 문구가 일치했고 관측 가능한 표준 출력은 비어 있었다. 금고의 해시는 유지됐다.
+- 15개 CLI 프로세스와 공개 대조 표식을 낸 시험 서비스를 macOS 통합 로그에서 조회했다. 공개 표식은 수집됐고 합성 비밀 표식은 수집한 로그에서 발견되지 않았다. 합성 금고의 잠금 해제 승인 대기 중 `SIGABRT`로 중단한 시험 CLI의 PID와 macOS 충돌 보고서를 대조했다. 보고서에서 합성 비밀 표식이 발견되지 않았고 시험 보고서를 제거했다.
+
 ## 공개 전에 남은 일
 
 1. [설계](security-design.md)와 [기술 선택](compatibility.md)의 검증 근거를 검토하고 [배포물별 재배포 조건과 고지](release.md)를 최종 확인한다. 빌드 3의 Apache-2.0 원문과 EFF 고지, macOS 의존성 292행의 고지가 해당 소스와 일치했다. `6d9c3a4`에서 Rolldown·Vite 고지를, `51f676d`에서 Public Suffix List의 플랫폼별 출처와 Go·Rust 표준 라이브러리 고지를 추가했다. 두 브라우저 빌드의 고지와 공증 빌드 4의 고지를 생성 결과와 바이트 단위로 대조했다. [확장의 Public Suffix List 원문](https://github.com/publicsuffix/list/blob/12c041cdee5e0c1f58bbb79e9b5bb8866d556023/public_suffix_list.dat) · [macOS의 Public Suffix List 원문](https://github.com/1Password/passkey-rs/blob/d619c62515ed34a62152393e2d341023726b4433/public-suffix/public_suffix_list.dat)

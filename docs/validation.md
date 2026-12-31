@@ -30,7 +30,7 @@ macOS 27.0 arm64에서 시험했다. 공증 빌드 10은 실제 화면 잠금 �
 | 1 | A01 | 계정 없이 금고 생성 | [`scripts/test-offline.sh`](../scripts/test-offline.sh) 네트워크를 차단한 Swift 프로세스 세 개에서 KDBX만 옮겨 저장·재열기 | GUI 재실행은 A07 참조 |
 | 1 | A03 | KDBX 생성·저장·교차 열기 | [`external_edit_is_readable_and_never_overwritten`][external] 외부 저장본을 읽어 별도 사본을 만들고 변경 후 외부 도구로 재편집. [`externalCopyThroughBridge`][copytest] Swift에서 원본 불변 확인 | 3.1과 외부 원본은 읽기 전용. [4.x 사본 조건](compatibility.md) 확인 |
 | 1 | A04 | 오프라인 검색·OTP | [네트워크 차단 시험](../tests/offline/Offline.swift) URL 검색, 59초 기준 OTP 일치, 잠금 후 조회 거부 | 차단은 시험 프로세스에만 적용 |
-| 1 | A05 | 항목 추가·수정·삭제 | [오프라인 재시작](../tests/offline/Offline.swift) 후 수정·삭제·미변경 항목과 휴지통 대조. [`a_stale_editor_cannot_overwrite_a_newer_password_or_attachment`][core] 충돌 거부 | 다른 파일 편집기와 동시 저장 시 최종 교체 경합 |
+| 1 | A05 | 항목 추가·수정·삭제 | [오프라인 재시작](../tests/offline/Offline.swift) 후 수정·삭제·미변경 항목과 휴지통 대조. [`a_stale_editor_cannot_overwrite_a_newer_password_or_attachment`][core] 충돌 거부. [공증 CLI 12와 두 Release 서비스](verification-results.md#공증-빌드-12의-두-프로세스-편집과-재시도)에서 첫 저장 후 이전 세션의 덮어쓰기 거부, 원본·백업 보존과 재인증 뒤 새 저장 확인 | 파일 잠금을 무시하는 외부 편집기의 최종 교체 경합 |
 | 1 | B07 | 사용자 필드 보존 | [`native_round_trip_and_rekey`][codec] 텍스트·숨김·불리언·링크의 이름·값·보호 속성 일치. [제품 왕복][external]에서 외부 저장본과 사본 전체 모델 대조 | 상대 앱에서 이미 제거한 데이터는 복원되지 않음 |
 | 1 | C01 | 비밀번호와 파일 암호화 | [`offline_session_reopen_and_secret_boundaries`][core] 오입력 거부, 파일에 합성 비밀값 없음 | 검사는 지정한 표식에 한정 |
 | 1 | C02 | KDF·암호 조합 | [`compatibility_gates_and_parameter_matrix`][kdbx] 4.0·4.1 설정 유지. [`unsupported_cipher_and_kdf_leave_source_untouched`][core]에서 KeepassXCR 0.3.1로 쓰고 재열기한 [Twofish KDBX 4.1](../crates/vault-core/tests/fixtures/twofish-4.1.kdbx.bin)과 변경한 헤더 3종을 검사했다. 미지원 판정 뒤 세션·백업이 생기지 않고 파일·inode·수정 시각이 유지됐다. | Twofish 본문은 Vaulta의 지원 범위 밖이며 다른 미지원 KDF는 헤더로 검사 |

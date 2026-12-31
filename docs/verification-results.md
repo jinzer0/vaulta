@@ -472,6 +472,11 @@ Vaulta 0.1.0 (빌드 1, arm64)의 최적화 후보 복사본을 Developer ID App
 - `76ef8d7`의 macOS UI 작업에서 전체 9개 중 7개가 통과했다. 생성기 시험은 길이, 문자군과 제외, 불가능한 조합의 오류·적용 차단, 엔트로피 표시, 사용자명·PIN·문구 전환과 편집기 적용을 확인했다. 저장한 문구는 기본 가림과 명시적 공개 후 비교를 통과했다.
 - 분류 시험은 태그·즐겨찾기의 변경과 재실행, 최근 사용 정렬과 선택을 모두 통과한 뒤 폴더 관리창의 선택기에서 멈췄다. 휴지통 시험은 목록에서 두 합성 항목을 각각 이동한 뒤 휴지통 목록 전환에서 멈췄다. 폴더 이동과 휴지통 복원·삭제는 재시험이 필요하다. [macOS UI 작업](https://github.com/jinzer0/vaulta/actions/runs/53049263962/job/164267346263)
 
+## 공증 빌드 12의 두 프로세스 편집과 재시도
+
+- 공증 빌드 12의 서명된 CLI와 별도 홈·소켓을 쓰는 Release VaultService 프로세스 두 개로 같은 합성 금고를 열었다. 두 서비스와 CLI의 IP 송신을 막았다. 첫 서비스가 항목을 저장한 뒤 이전 버전을 연 두 번째 서비스에서 같은 항목을 저장하려 하자 CLI가 종료 코드 6과 빈 표준 출력으로 거부했다. 현재 파일의 inode·해시와 기존 백업 두 개의 해시는 유지됐다.
+- 두 번째 서비스에서 잠그고 다시 열자 먼저 저장한 값으로 읽혔다. 새 세션에서 편집을 저장했고 첫 서비스도 잠금 후 다시 열어 새 값을 확인했다. 두 Vaulta 서비스가 순차로 저장한 시험이다. 파일 잠금을 무시하는 외부 편집기의 최종 교체 경합은 별도다.
+
 ## 공개 전에 남은 일
 
 1. [설계](security-design.md)와 [기술 선택](compatibility.md)의 검증 근거를 검토하고 [배포물별 재배포 조건과 고지](release.md)를 최종 확인한다. 빌드 3의 Apache-2.0 원문과 EFF 고지, macOS 의존성 292행의 고지가 해당 소스와 일치했다. `6d9c3a4`에서 Rolldown·Vite 고지를, `51f676d`에서 Public Suffix List의 플랫폼별 출처와 Go·Rust 표준 라이브러리 고지를 추가했다. 두 브라우저 빌드의 고지와 공증 빌드 4의 고지를 생성 결과와 바이트 단위로 대조했다. [확장의 Public Suffix List 원문](https://github.com/publicsuffix/list/blob/12c041cdee5e0c1f58bbb79e9b5bb8866d556023/public_suffix_list.dat) · [macOS의 Public Suffix List 원문](https://github.com/1Password/passkey-rs/blob/d619c62515ed34a62152393e2d341023726b4433/public-suffix/public_suffix_list.dat)

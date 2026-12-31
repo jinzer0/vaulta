@@ -153,9 +153,10 @@ struct Editor: View {
                                     entry.notes.wrappedValue = $0
                                 }
                             ), axis: .vertical
-                        ).lineLimit(3...12)
+                        ).lineLimit(3...12).accessibilityIdentifier("entry.notes")
                     } else {
                         Button("Reveal and edit notes") { editingNotes = true }
+                            .accessibilityIdentifier("entry.notes.reveal")
                     }
                 }
                 Section(L("Organization", "분류")) {

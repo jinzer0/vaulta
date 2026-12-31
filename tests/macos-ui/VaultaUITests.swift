@@ -120,16 +120,16 @@ final class VaultaUITests: XCTestCase {
             type(value, into: urlFields(expected: expected)[index])
         }
 
-        func notesField() -> XCUIElement {
-            let reveal = editor.buttons["Reveal and edit notes"]
-            let textView = editor.textViews.matching(labelled("Notes")).firstMatch
-            let textField = editor.textFields.matching(labelled("Notes")).firstMatch
-            let multiline = editor.textViews.firstMatch
-            scrollToEditorControl { reveal.isHittable || textView.isHittable || textField.isHittable || multiline.isHittable }
-            if reveal.isHittable { reveal.click() }
-            eventually("Missing editable notes") { textView.isHittable || textField.isHittable || multiline.isHittable }
-            if textView.isHittable { return textView }
-            return textField.isHittable ? textField : multiline
+        func notesField(line: UInt = #line) -> XCUIElement {
+            let reveal = element("entry.notes.reveal")
+            let notes = element("entry.notes")
+            scrollToEditorControl { reveal.isHittable || notes.isHittable }
+            if reveal.isHittable {
+                reveal.click()
+                scrollToEditorControl { notes.isHittable }
+            }
+            eventually("Missing editable notes", line: line) { notes.isHittable }
+            return notes
         }
 
         func eventually(_ message: String, line: UInt = #line, _ condition: () -> Bool) {

@@ -5,6 +5,9 @@ cd "$(dirname "$0")/.."
 umask 077
 mode=workspace
 selection=(-skip-testing:VaultaUITests/VaultaDiskFullUITests)
+app="$PWD/dist/Vaulta.app"
+exact_app=0
+unset TEST_RUNNER_VAULTA_XCUITEST_APP_PATH VAULTA_XCUITEST_APP_PATH
 if [[ $# == 1 && $1 == --disk-full ]]; then
     mode=disk-full
     if [[ ${VAULTA_ENOSPC_FS:-} != APFS || ! ${VAULTA_ENOSPC_RUN:-} =~ ^[A-Za-z0-9]{10}$ ||
@@ -16,8 +19,24 @@ if [[ $# == 1 && $1 == --disk-full ]]; then
     export TEST_RUNNER_VAULTA_ENOSPC_RUN="$VAULTA_ENOSPC_RUN"
     export TEST_RUNNER_VAULTA_ENOSPC_DEVICE="$VAULTA_ENOSPC_DEVICE"
     selection=(-only-testing:VaultaUITests/VaultaDiskFullUITests/testRealAPFSSpaceFailureAndRetry)
+elif [[ $# == 2 && $1 == --exact-app ]]; then
+    case "$2" in
+        /*) app=$2 ;;
+        *) app="$PWD/$2" ;;
+    esac
+    if [[ "$app" != *.app || ! -x "$app/Contents/MacOS/Vaulta" ]]; then
+        echo "Provide an existing Vaulta.app with --exact-app." >&2
+        exit 2
+    fi
+    # XCTest may terminate a running instance with the same bundle identifier.
+    if pgrep -x Vaulta >/dev/null; then
+        echo "Quit the running Vaulta app before testing an exact bundle." >&2
+        exit 2
+    fi
+    exact_app=1
+    export TEST_RUNNER_VAULTA_XCUITEST_APP_PATH="$app"
 elif [[ $# != 0 ]]; then
-    echo "Usage: scripts/ui-test.sh [--disk-full]" >&2
+    echo "Usage: scripts/ui-test.sh [--disk-full | --exact-app PATH]" >&2
     exit 2
 fi
 if ! xcrun --find xcodebuild >/dev/null 2>&1 || ! xcodebuild -version >/dev/null 2>&1; then
@@ -25,7 +44,6 @@ if ! xcrun --find xcodebuild >/dev/null 2>&1 || ! xcodebuild -version >/dev/null
     exit 1
 fi
 command -v xcodegen >/dev/null || { echo "Install XcodeGen 2.49.1 on the test runner." >&2; exit 1; }
-app="$PWD/dist/Vaulta.app"
 [[ -x "$app/Contents/MacOS/Vaulta" ]] || { echo "Run scripts/build-app.sh first." >&2; exit 1; }
 codesign --verify --strict --deep "$app"
 work=$(mktemp -d /private/tmp/vaulta-test.XXXXXXXX)
@@ -41,6 +59,9 @@ xcodebuild test -project VaultaUI.xcodeproj -scheme VaultaUI \
     -destination 'platform=macOS' -parallel-testing-enabled NO "${selection[@]}" \
     -derivedDataPath "$work/DerivedData" -resultBundlePath "$work/Tests.xcresult" \
     >"$work/build.log" 2>&1 || status=$?
+if (( exact_app )); then
+    codesign --verify --strict --deep "$app"
+fi
 if ! xcrun xcresulttool get test-results tests --path "$work/Tests.xcresult" \
     >"$work/tests.json" 2>"$work/results.log"; then
     printf 'XCUITest results unavailable (xcodebuild exit %d).\n' "$status" >&2
@@ -124,10 +145,18 @@ if status or case_count != len(expected) or any(tests.get(name) != "Passed" for 
         r"(?:/[^\r\n]*/)?(Vaulta(?:Recovery|DiskFull)?UITests)\.swift:([1-9][0-9]{0,5}): "
         r"error: -\[VaultaUITests\.\1 ([A-Za-z0-9_]+)\] :"
     )
+    counts = re.compile(
+        r"Vaulta confirmation counts: alerts=[0-9]{1,3} dialogs=[0-9]{1,3} sheets=[0-9]{1,3} "
+        r"titled-windows=[0-9]{1,3} windows-containing-title=[0-9]{1,3} "
+        r"action=[0-9]{1,3} cancel=[0-9]{1,3}"
+    )
     seen = set()
+    confirmation_counts = None
     try:
         with open("build.log", encoding="utf-8", errors="replace") as log:
             for line in log:
+                if tests.get(recovery_case) == "Failed" and counts.fullmatch(line.strip()):
+                    confirmation_counts = line.strip()
                 match = site.match(line)
                 if not match:
                     continue
@@ -142,5 +171,7 @@ if status or case_count != len(expected) or any(tests.get(name) != "Passed" for 
                     seen.add(location)
     except OSError:
         pass
+    if confirmation_counts:
+        print(confirmation_counts, file=sys.stderr)
     raise SystemExit(status or 1)
 PY

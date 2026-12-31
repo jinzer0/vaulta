@@ -1,6 +1,14 @@
 import AppKit
 import XCTest
 
+@MainActor
+func vaultaTestApplication() -> XCUIApplication {
+    guard let path = ProcessInfo.processInfo.environment["VAULTA_XCUITEST_APP_PATH"] else {
+        return XCUIApplication()
+    }
+    return XCUIApplication(url: URL(fileURLWithPath: path, isDirectory: true))
+}
+
 final class VaultaUITests: XCTestCase {
     @MainActor
     func testLightWorkspace() throws {
@@ -15,7 +23,7 @@ final class VaultaUITests: XCTestCase {
     @MainActor
     private func exercise(theme: String) throws {
         continueAfterFailure = false
-        let app = XCUIApplication()
+        let app = vaultaTestApplication()
         let files = FileManager.default
         func privateDirectory(_ prefix: String) throws -> URL {
             let name = prefix + UUID().uuidString.prefix(8)

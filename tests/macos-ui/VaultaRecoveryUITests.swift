@@ -75,6 +75,16 @@ final class VaultaRecoveryUITests: XCTestCase {
             if expired { break }
             RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.1))
         }
+        // Record the accessibility shape without dumping any vault text or values.
+        if app.state == .runningForeground {
+            let titledWindows = app.windows.matching(exactTitle).count
+            let containingWindows = app.windows.containing(titleText).count
+            let actionCount = app.buttons.matching(actionName).count
+            let cancelCount = app.buttons.matching(cancelName).count
+            print("Vaulta confirmation counts: alerts=\(app.alerts.count) dialogs=\(app.dialogs.count)"
+                  + " sheets=\(app.sheets.count) titled-windows=\(titledWindows)"
+                  + " windows-containing-title=\(containingWindows) action=\(actionCount) cancel=\(cancelCount)")
+        }
         XCTFail(failure, line: line)
         return nil
     }
@@ -87,7 +97,9 @@ final class VaultaRecoveryUITests: XCTestCase {
             return value as? T
         }
 
-        let running = NSRunningApplication.runningApplications(withBundleIdentifier: "dev.vaulta.experimental.uitest")
+        let identifier = ProcessInfo.processInfo.environment["VAULTA_XCUITEST_APP_PATH"]
+            .flatMap { Bundle(path: $0)?.bundleIdentifier } ?? "dev.vaulta.experimental.uitest"
+        let running = NSRunningApplication.runningApplications(withBundleIdentifier: identifier)
             .filter { !$0.isTerminated }
         guard running.count == 1, let target = running.first,
               NSWorkspace.shared.frontmostApplication == target, !frame.isEmpty,
@@ -115,7 +127,7 @@ final class VaultaRecoveryUITests: XCTestCase {
     @MainActor
     func testFailedSaveAndBackupRecovery() throws {
         continueAfterFailure = false
-        let app = XCUIApplication()
+        let app = vaultaTestApplication()
         let files = FileManager.default
         func privateDirectory(_ prefix: String) throws -> URL {
             let name = prefix + UUID().uuidString.prefix(8)

@@ -232,6 +232,14 @@ Vaulta 0.1.0 (빌드 1, arm64)의 최적화 후보 복사본을 Developer ID App
 - 확장 단위 시험 21개에서 같은 탭 새로고침과 Basic Auth 요청 중단을 시험했다. Firefox의 패스키 프레임 시험 4개가 통과했고 Chromium 전용 기능 정책 시험 1개를 건너뛰었다. 시험용 Chromium 시작 오류로 이 Mac의 전체 Playwright 재실행은 남아 있다. [확장 시험](../apps/extension/tests)
 - 최적화 후보의 링크 기록을 조사해 Swift 빌드가 Debug용 Rust 아카이브를 선택한 것을 확인했다. 패키징에서 프로필별 아카이브를 절대 경로로 지정하고 링크 맵을 검사하도록 수정했다. 두 프로필의 앱 조립을 통과했고 후보 앱의 IPC 심볼을 Release 아카이브와 대조했다. Firefox 162.0.2의 팝업 탭을 승인 대기 중 닫자 실제 번들 호스트가 끝나고 AppKit 승인창이 화면에서 사라졌다. 합성 입력란과 금고 파일도 그대로였다. 팝업을 새로 열어 계정 조회와 채우기를 승인하자 합성 값이 채워졌다. 정식 툴바 팝업에서 직접 승인하는 시험과 새 공증 후보의 재시험은 남아 있다. [통합 CI](https://github.com/jinzer0/vaulta/actions/runs/53016977989)
 
+## 공증 빌드 11과 확장 제출 ZIP
+
+- Vaulta `0.1.0 (11)`은 소스 `bec632926137bf9f246b98fe924bfa27ef943d9f`의 최적화 빌드다. 패키징에서 `CFBundleVersion`을 `11`로 지정했다. Apple 공증 결과는 `Accepted`, 지적 사항은 0건이었다. 티켓을 붙인 ZIP을 새 폴더에 풀어 앱과 두 도구의 arm64, Hardened Runtime, 서명 타임스탬프와 CDHash를 확인했다. CDHash는 Apple 기록과 일치했고 검역 속성을 붙인 앱은 Gatekeeper와 배포 평가를 통과했다. 본체·호스트 변조와 다른 팀 ID는 거부됐다. ZIP SHA-256은 `ec9edfd5a2e5f0e7f41ef4dfdf084175b660a582de093dad17e1df4e802b7337`이다.
+- 공증 ZIP의 재추출본으로 10→11 교체와 교체 직후 검증 실패 시 빌드 10 원복을 확인했다. 연결된 표준 경로와 시험 프로세스의 IP 송신을 차단한 고정 ZIP 경로가 모두 통과했다. `Vaulta-M1-build10-11-offline-pinned-kit-91c4d14.zip`은 재포장 결과가 바이트 단위로 일치했고 재추출 후 `--check-kit --pair 10-11`을 통과했다. 키트 SHA-256은 `b0f388e433c9a3f501545ee5d8c3814673025ae5aad18316f2a306053d23da2e`다. [업데이트 검증 범위](updates.md#공증-빌드-10에서-11로-업데이트)
+- 설치된 Firefox 162.0.2의 일회용 프로필에서 공증 빌드 11과 번들 호스트를 사용했다. 확장 팝업 탭을 닫자 화면의 AppKit 승인창이 사라졌고 입력란과 금고가 그대로였다. 새 팝업에서 계정 조회와 채우기를 승인해 재사용을 확인했다. 별도 실행에서 공증 CLI에 `/dev/null`로 표준 출력을 보내면서 합성 금고 잠금을 승인했다. 실제 첨부 저장창이 닫혔고 금고 해시와 내보내기 전 상태가 유지됐다.
+- 커밋 `7698610`의 Firefox 소스 ZIP을 다시 풀고 npm 잠금 파일과 캐시로 오프라인 빌드했다. Chrome과 Firefox 제출 ZIP 각각의 7개 파일이 작업 트리에서 따로 빌드한 결과와 일치했고, 고지도 검사했다. [브라우저 설치 검증 범위](browser-matrix.md#공증-앱의-실제-승인창)
+- 브라우저 제출 ZIP과 소스 ZIP의 SHA-256을 `dist/release/extensions/m1-store-7698610/SHA256SUMS.txt`에 기록했다. Python 기본 시험 104개와 산출물 검사 4개가 통과했다. 기본 실행에서 선택 시험 6개를 건너뛰었다. 공증 빌드 11의 APFS GUI 시험은 `NOT VERIFIED`를 반환했고 시험 볼륨은 분리됐다.
+
 ## 공개 전에 남은 일
 
 1. [설계](security-design.md)와 [기술 선택](compatibility.md)의 검증 근거를 검토하고 [배포물별 재배포 조건과 고지](release.md)를 최종 확인한다. 빌드 3의 Apache-2.0 원문과 EFF 고지, macOS 의존성 292행의 고지가 해당 소스와 일치했다. `6d9c3a4`에서 Rolldown·Vite 고지를, `51f676d`에서 Public Suffix List의 플랫폼별 출처와 Go·Rust 표준 라이브러리 고지를 추가했다. 두 브라우저 빌드의 고지와 공증 빌드 4의 고지를 생성 결과와 바이트 단위로 대조했다. [확장의 Public Suffix List 원문](https://github.com/publicsuffix/list/blob/12c041cdee5e0c1f58bbb79e9b5bb8866d556023/public_suffix_list.dat) · [macOS의 Public Suffix List 원문](https://github.com/1Password/passkey-rs/blob/d619c62515ed34a62152393e2d341023726b4433/public-suffix/public_suffix_list.dat)

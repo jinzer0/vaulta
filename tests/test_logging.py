@@ -304,6 +304,42 @@ fi
                 self.assertEqual(result.stderr.splitlines(), [
                     "testDarkWorkspace() VaultaUITests.swift:59" + suffix])
 
+    def test_ui_confirmation_failure_tags_are_exact(self):
+        cases = [("testDarkWorkspace()", "Passed"), ("testLightWorkspace()", "Passed"),
+                 ("testFailedSaveAndBackupRecovery()", "Failed")]
+        report = json.dumps({"testNodes": [
+            {"nodeType": "Test Case", "name": name, "result": result}
+            for name, result in cases]})
+        allowed = [
+            ("failed - confirmation-modal-not-found", "confirmation-modal-not-found"),
+            ("failed - confirmation-modal-ambiguous", "confirmation-modal-ambiguous"),
+            ("failed - confirmation-controls-not-ready", "confirmation-controls-not-ready"),
+            ("failed - confirmation-not-frontmost", "confirmation-not-frontmost"),
+            ("failed - confirmation-not-hittable", "confirmation-not-hittable"),
+            ("XCTAssertTrue failed - confirmation-axpress-rejected", "confirmation-axpress-rejected"),
+        ]
+        other = [
+            ('Failed to click "private value" Button: Failed to get a hit point', " [hit-point]"),
+            ("failed - confirmation-modal-not-found /tmp/private", ""),
+            ("failed - private confirmation-modal-ambiguous", ""),
+            ("XCTAssertTrue failed - confirmation-axpress-rejected-private", ""),
+            ("failed - confirmation-axpress-accepted", ""),
+            ("failed - confirmation-private", ""),
+        ]
+        diagnostics = [(message, f" [{tag}]") for message, tag in allowed] + other
+        payload = "\n".join(
+            f"/tmp/private/VaultaRecoveryUITests.swift:{number}: error: "
+            f"-[VaultaUITests.VaultaRecoveryUITests testFailedSaveAndBackupRecovery] : {message}"
+            for number, (message, _) in enumerate(diagnostics, 242))
+        result = self.run_ui(payload, report)
+        self.assertEqual(result.returncode, 17)
+        self.assertEqual(result.stdout.splitlines(), [
+            "testDarkWorkspace() PASS", "testLightWorkspace() PASS",
+            "testFailedSaveAndBackupRecovery() FAIL"])
+        self.assertEqual(result.stderr.splitlines(), [
+            f"testFailedSaveAndBackupRecovery() VaultaRecoveryUITests.swift:{number}{suffix}"
+            for number, (_, suffix) in enumerate(diagnostics, 242)])
+
     def test_ui_and_core_canaries_never_reach_ci(self):
         for marker in ["SyntheticSecret91", "SyntheticMaster43", "secret-fixture",
                        "synthetic-password", "synthetic private", "otpauth-migration://"]:

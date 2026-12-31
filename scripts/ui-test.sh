@@ -58,8 +58,20 @@ for name in expected:
     print(f"{name} {'PASS' if result == 'Passed' else 'FAIL' if result == 'Failed' else 'NOT VERIFIED'}")
 if status or case_count != len(expected) or any(tests.get(name) != "Passed" for name in expected):
     # Only fixed labels may leave the diagnostic body.
-    def diagnostic(message):
-        message = message.strip().lower()
+    confirmation_failures = {
+        "failed - confirmation-modal-not-found": " [confirmation-modal-not-found]",
+        "failed - confirmation-modal-ambiguous": " [confirmation-modal-ambiguous]",
+        "failed - confirmation-controls-not-ready": " [confirmation-controls-not-ready]",
+        "failed - confirmation-not-frontmost": " [confirmation-not-frontmost]",
+        "failed - confirmation-not-hittable": " [confirmation-not-hittable]",
+        "XCTAssertTrue failed - confirmation-axpress-rejected": " [confirmation-axpress-rejected]",
+    }
+
+    def diagnostic(message, recovery):
+        message = message.strip()
+        if recovery and message in confirmation_failures:
+            return confirmation_failures[message]
+        message = message.lower()
         if message.startswith("failed to click "):
             message = message.partition(": ")[2]
         snapshot = "failed to get matching snapshot"
@@ -106,7 +118,8 @@ if status or case_count != len(expected) or any(tests.get(name) != "Passed" for 
                     continue
                 location = f"{name} {suite}.swift:{int(number)}"
                 if location not in seen:
-                    print(location + diagnostic(line[match.end():]), file=sys.stderr)
+                    recovery = suite == "VaultaRecoveryUITests" and name == expected[2]
+                    print(location + diagnostic(line[match.end():], recovery), file=sys.stderr)
                     seen.add(location)
     except OSError:
         pass

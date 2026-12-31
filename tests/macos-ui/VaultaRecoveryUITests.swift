@@ -3,7 +3,7 @@ import ApplicationServices
 import XCTest
 
 final class VaultaRecoveryUITests: XCTestCase {
-    // Let XCTest attribute click failures to the individual confirmation site.
+    // Attribute helper failures to the lookup and leave click attribution to XCTest.
     @MainActor
     private func confirmationButton(in app: XCUIApplication, title: String, action: String, cancel: String,
                                     line: UInt = #line) -> XCUIElement? {
@@ -14,30 +14,40 @@ final class VaultaRecoveryUITests: XCTestCase {
         let trusted = AXIsProcessTrusted() // Checks trust without prompting.
         let clock = ProcessInfo.processInfo
         let deadline = clock.systemUptime + 15
+        var failure: String
         while true {
             let expired = clock.systemUptime >= deadline
-            if app.state == .runningForeground, let scope = candidates.first(where: { $0.count > 0 }) {
+            if app.state != .runningForeground {
+                failure = "confirmation-not-frontmost"
+            } else if let scope = candidates.first(where: { $0.count > 0 }) {
                 guard scope.count == 1 else {
-                    XCTFail("Multiple confirmation dialogs for \(title).", line: line)
+                    XCTFail("confirmation-modal-ambiguous", line: line)
                     return nil
                 }
                 let actions = scope.element.buttons.matching(identifier: action)
                 let cancels = scope.element.buttons.matching(identifier: cancel)
                 let button = actions.firstMatch
+                failure = "confirmation-controls-not-ready"
                 if actions.count == 1, cancels.count == 1, button.isEnabled {
                     // Native alerts can reject XCTest clicks even when the button is hittable.
                     if trusted, !expired, let result = pressNativeConfirmation(action, at: button.frame) {
                         // An error can follow delivery of AXPress.
-                        XCTAssertEqual(result, .success, "AXPress failed for \(action) in \(title).", line: line)
+                        XCTAssertTrue(result == .success, "confirmation-axpress-rejected", line: line)
                         return nil
                     }
-                    if (!trusted || expired), button.isHittable, app.state == .runningForeground { return button }
+                    failure = "confirmation-not-hittable"
+                    if (!trusted || expired), button.isHittable {
+                        if app.state == .runningForeground { return button }
+                        failure = "confirmation-not-frontmost"
+                    }
                 }
+            } else {
+                failure = "confirmation-modal-not-found"
             }
             if expired { break }
             RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.1))
         }
-        XCTFail("Could not confirm \(action) in \(title).", line: line)
+        XCTFail(failure, line: line)
         return nil
     }
 
@@ -239,7 +249,8 @@ final class VaultaRecoveryUITests: XCTestCase {
         }
 
         review.click()
-        confirmationButton(in: app, title: "Discard unsaved changes?", action: "Discard", cancel: "Keep editing")?.click()
+        let discardConfirmation = confirmationButton(in: app, title: "Discard unsaved changes?", action: "Discard", cancel: "Keep editing")
+        discardConfirmation?.click()
         XCTAssertTrue(controls.matching(identifier: "Backups & recovery").firstMatch.waitForExistence(timeout: 30))
         XCTAssertTrue(controls.matching(identifier: newer).firstMatch.waitForExistence(timeout: 30))
         let row = controls.matching(identifier: target).firstMatch
@@ -249,7 +260,8 @@ final class VaultaRecoveryUITests: XCTestCase {
         XCTAssertTrue(restore.waitForExistence(timeout: 15))
         XCTAssertTrue(restore.wait(for: \.isEnabled, toEqual: true, timeout: 10))
         restore.click()
-        confirmationButton(in: app, title: "Restore the selected version?", action: "Restore", cancel: "Cancel")?.click()
+        let restoreConfirmation = confirmationButton(in: app, title: "Restore the selected version?", action: "Restore", cancel: "Cancel")
+        restoreConfirmation?.click()
         XCTAssertTrue(restore.waitForNonExistence(timeout: 30))
         XCTAssertEqual(try Data(contentsOf: first), prior)
         XCTAssertEqual(try Data(contentsOf: second), untouched)

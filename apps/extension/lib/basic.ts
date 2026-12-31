@@ -12,6 +12,9 @@ export function matchesChallenge(target: Target, challenge: Challenge) {
   try {
     const expected = new URL(target.url!)
     const requested = new URL(challenge.url)
+    const expectedPort = Number(expected.port || 443)
+    // Firefox reports -1 when the HTTPS URI uses its default port.
+    const reportedPort = challenge.challenger.port
     return (
       expected.protocol === 'https:' &&
       expected.origin === requested.origin &&
@@ -23,7 +26,7 @@ export function matchesChallenge(target: Target, challenge: Challenge) {
       !challenge.isProxy &&
       challenge.scheme.toLowerCase() === 'basic' &&
       challenge.challenger.host.toLowerCase() === expected.hostname &&
-      challenge.challenger.port === Number(expected.port || 443)
+      (reportedPort === expectedPort || (reportedPort === -1 && expectedPort === 443))
     )
   } catch {
     return false

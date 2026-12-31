@@ -64,6 +64,30 @@ test('Basic Auth requires the same origin, port, top level, tab and server', () 
     assert.equal(matchesChallenge(tab, value), expected)
   }
 })
+
+test('Firefox may omit the challenger port only for the default HTTPS port', () => {
+  const challenge = {
+    type: 'main_frame',
+    frameId: 0,
+    tabId: 7,
+    isProxy: false,
+    scheme: 'basic',
+    url: tab.url,
+    challenger: { host: 'shop.test', port: -1 },
+  }
+  assert.equal(matchesChallenge(tab, challenge), true)
+  const explicitDefault = 'https://shop.test:443/'
+  assert.equal(
+    matchesChallenge({ ...tab, url: explicitDefault }, { ...challenge, url: explicitDefault }),
+    true,
+  )
+  const nonDefault = 'https://shop.test:8443/'
+  assert.equal(
+    matchesChallenge({ ...tab, url: nonDefault }, { ...challenge, url: nonDefault }),
+    false,
+  )
+})
+
 import { matchesRule } from '../lib/policy'
 test('matching rules narrow trusted origins and never include query strings or fragments in a saved location', () => {
   const url = new URL('https://auth.shop.test/login')

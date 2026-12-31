@@ -296,6 +296,13 @@ final class VaultaRecoveryUITests: XCTestCase {
             XCTAssertEqual(try Data(contentsOf: second), untouched)
         }
 
+        // XCTest can fall back to clicking the frame center when another
+        // process covers this button. Wait for an actual hittable target.
+        guard review.wait(for: \.isHittable, toEqual: true, timeout: 15),
+              app.state == .runningForeground else {
+            XCTFail("recovery-review-not-hittable")
+            return
+        }
         review.click()
         let discardConfirmation = confirmationButton(in: app, title: "Discard unsaved changes?", action: "Discard", cancel: "Keep editing")
         discardConfirmation?.click()

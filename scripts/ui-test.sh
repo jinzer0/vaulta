@@ -104,6 +104,7 @@ if status or case_count != len(expected) or any(tests.get(name) != "Passed" for 
         "failed - confirmation-controls-not-ready": " [confirmation-controls-not-ready]",
         "failed - confirmation-not-frontmost": " [confirmation-not-frontmost]",
         "failed - confirmation-not-hittable": " [confirmation-not-hittable]",
+        "failed - recovery-review-not-hittable": " [recovery-review-not-hittable]",
         "XCTAssertTrue failed - confirmation-axpress-rejected": " [confirmation-axpress-rejected]",
     }
 

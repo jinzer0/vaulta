@@ -69,6 +69,33 @@ class NoticeTests(unittest.TestCase):
                                 notices(platform)
                             self.assertEqual(output.getvalue(), "")
 
+    def assert_re2js_unicode_notice(self, body):
+        license_text = (ROOT / "packaging/licenses/unicode-17.0.0.txt").read_text().strip()
+        label = "extension / re2js 2.13.1 / Unicode Character Database 17.0.0 (Unicode-3.0)"
+        source = "Source: https://www.unicode.org/Public/17.0.0/ucd/ReadMe.txt"
+        self.assertIn(f"{label}\nCopyright © 2025 Unicode, Inc.\n{source}\n\n{license_text}", body)
+
+    def test_re2js_unicode_notice_and_unreviewed_versions(self):
+        dependency = "re2js"
+        for version in ("2.13.1", "99.0.0"):
+            with self.subTest(version=version), TemporaryDirectory() as directory:
+                root = Path(directory)
+                source = root / "apps/extension/node_modules" / dependency
+                source.mkdir(parents=True)
+                (source / "LICENSE").write_text("RE2JS code license")
+                (source / "package.json").write_text(json.dumps({"version": version}))
+                with patch("notices.ROOT", root), patch("notices.inventory", return_value={
+                    "extension": {(f"{dependency} {version}", "MIT")},
+                }), redirect_stdout(io.StringIO()) as output:
+                    if version == "2.13.1":
+                        notices("extension")
+                        self.assertIn("RE2JS code license", output.getvalue())
+                        self.assert_re2js_unicode_notice(output.getvalue())
+                    else:
+                        with self.assertRaisesRegex(ValueError, "Review Unicode data provenance for re2js"):
+                            notices("extension")
+                        self.assertEqual(output.getvalue(), "")
+
     def test_project_license_is_apache_2_0(self):
         self.assertEqual(
             sha256((ROOT / "LICENSE").read_bytes()).hexdigest(),
@@ -113,6 +140,7 @@ class NoticeTests(unittest.TestCase):
                         text = (ROOT / "vendor/openvireo-kdbx" / filename).read_text().strip()
                         self.assertTrue(text in body, filename)
                 if "extension" in products:
+                    self.assert_re2js_unicode_notice(body)
                     modules = ROOT / "apps/extension/node_modules"
                     sources = {
                         "wxt": ROOT / "packaging/licenses/wxt-0.21.5.txt",

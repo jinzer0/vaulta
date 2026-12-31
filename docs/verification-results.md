@@ -71,6 +71,8 @@ Vaulta 0.1.0 (빌드 1, arm64)의 최적화 후보 복사본을 Developer ID App
 
 빌드 7은 대소문자 변형, 긴 내보내기 이름과 게시 직전 백업 경로 검사를 보강한 `4a81f0e`에서 빌드했다. Apple 공증 결과 `Accepted`, 지적 사항 0건이었고 세 실행 파일의 CDHash가 공증 로그와 일치했다. 티켓 첨부와 ZIP 재추출 후 Gatekeeper, 배포 평가와 변조 거부를 확인했다. 이 Mac에서 공증된 6→7 교체 및 실패 유도 후 빌드 6 원복을 확인했다. ZIP의 SHA-256은 `18c5606bab3f785a2e17be3c6c7cec79e1d626618012c2321196344470828b0d`다. [업데이트 검증](updates.md) · [소스 커밋](https://github.com/jinzer0/vaulta/commit/4a81f0e36893cfad0a6be79adec544be3e520543)
 
+빌드 6·7 시험 키트를 재추출해 고정 ZIP 해시와 스크립트를 대조했다. 빌드 7 ZIP을 변조하고 키트의 SHA-256 목록도 갱신한 경우는 고정 해시 검사에서 거부됐다. 시험 키트 SHA-256은 `6d68570083e954f8d00749bd084600599a0c61cd74aa5b57c670a8a0e9462174`다. [기기 시험 절차](device-checks.md)
+
 ## 이 Mac에서 추가 시험
 
 - **네트워크 차단 업데이트** · 공증 ZIP에서 추출한 빌드 1·2와 실제 업데이트 도구를 사용했다. 도구와 자식 프로세스의 네트워크를 차단하자 기존 빌드 1의 `stapler validate`가 CloudKit 접속 단계에서 오류 68로 종료됐다. 교체 전에 중단되어 이 조건의 업데이트와 교체 후 원복은 미검증이다. 첫 실행 여부와 별도로 판단해야 한다. Mac 전체의 연결을 끊는 시험은 수행하지 않았다.
@@ -138,6 +140,10 @@ Vaulta 0.1.0 (빌드 1, arm64)의 최적화 후보 복사본을 Developer ID App
 - **Auto-Type 전환 수정과 재시험** · 커밋 `cefccba`의 로컬 Developer ID 서명 시험본에서 승인 직전 비활성 상태였던 수신 앱이 다시 활성화됐다. 지정한 B에 사용자명 19바이트만 추가됐고 A의 기록은 그대로였다. 입력 도중 동일 프로세스의 B로 포커스를 바꿔 유지하자 A는 이미 전달된 4바이트에서 멈췄고 B에는 아무 내용도 기록되지 않았다. 수정본에서 Swift 승인·포커스·금고 잠금 시험 2건도 통과했다. 이 수정은 공증 빌드 1·2 이후의 코드다. 실제 macOS 화면 잠금과 해제는 남아 있다. [수정 커밋](https://github.com/jinzer0/vaulta/commit/cefccba6c443c002e3fb650d5b875c3a8c283a0a)
 - **공증 빌드 3의 Auto-Type** · 재추출한 배포본에서 화면 자동화로 승인한 두 번은 동작이 중단됐고 수신 기록이 0바이트였다. 사용자가 같은 합성 시험의 승인을 직접 눌렀을 때 비활성 수신 앱이 다시 활성화됐고 B에 사용자명 19바이트만 전달됐다. A는 비어 있었다. 시험 후 합성 금고를 잠그고 두 시험 앱을 종료했다.
 - **원격 일반 검증** · 첫 실행은 Rust와 Swift 시험을 지나 `release controls`에서 종료 코드 1로 실패했다. CI에서 생성된 KDBX 호환성 표 60행은 검토본과 일치했고, 같은 표를 사용해 이 Mac에서 다시 실행한 `release controls` 시험 42개는 모두 통과했다. 진단 커밋 `e4f38f9`의 일반 검증은 Rust 시험 단계에서 종료 코드 101로 실패했다. 두 원격 작업은 실패한 개별 시험 이름을 공개 로그에 남기지 않았다. [첫 일반 작업](https://github.com/jinzer0/vaulta/actions/runs/52970614714/job/164005396306) · [두 번째 일반 작업](https://github.com/jinzer0/vaulta/actions/runs/52972302771/job/164011001129)
+
+## 확장 Unicode 고지 검증
+
+RE2JS 2.13.1에 포함된 Unicode 17.0.0 테이블의 출처와 Unicode License V3를 Chrome·Firefox 제출용 ZIP 두 개에 추가했다. 두 ZIP 모두 이전 제출본과 비교해 `Third-Party-Notices.txt`만 달랐다. ZIP에서 읽은 고지가 새 생성 결과 및 보관한 라이선스 원문과 일치했다. 라이선스 및 확장 빌드 시험 12개, 확장 단위 시험 10개, Playwright 40개가 통과했다. Firefox에서 Chromium 전용 8개를 건너뛰었다. 스토어 서명 검사와 RE2JS의 상위 엔진 귀속 최종 검토는 남아 있다. [릴리스의 Unicode 생성기](https://github.com/le0pard/re2js/blob/f373c49b5f13bc93a786b0f1b2290a18848cf762/tools/scripts/genUnicodeTable.js) · [Unicode 17.0.0 고지](https://www.unicode.org/Public/17.0.0/ucd/ReadMe.txt) · [Unicode License V3](https://www.unicode.org/license.txt)
 
 ## 공개 전에 남은 일
 

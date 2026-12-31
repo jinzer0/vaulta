@@ -12,6 +12,8 @@ LICENSES_PATH = ROOT / "packaging/licenses"
 NPM_LICENSES = {"wxt 0.21.5": LICENSES_PATH / "wxt-0.21.5.txt"}
 MPL_LICENSE = LICENSES_PATH / "05b45b110f652d58d94c653992aeb3adc3a094f4.txt"
 GO_PUBLIC_SUFFIX_LICENSE = LICENSES_PATH / "golang-x-net-v0.59.0.txt"
+RE2JS_VERSION = "2.13.1"
+RE2JS_UNICODE_LICENSE = LICENSES_PATH / "unicode-17.0.0.txt"
 PSL_SOURCES = {
     # tldts commit 2dba77d4f3e4c6bfd2cba221c824248e19f1ec60, trie blob
     # 7f309562ce0fd10a514b949a5fd7f6d52fe8bda4, and its publicsuffix/list gitlink.
@@ -80,6 +82,17 @@ def notices(platform):
             fallback = NPM_LICENSES.get(package) if product == "extension" else None
             for text in texts(source, missing_license=fallback):
                 licenses[text].add(f"{product} / {package} ({expression})")
+            if platform == "extension" and name == "re2js":
+                if version != RE2JS_VERSION:
+                    raise ValueError(f"Review Unicode data provenance for {package}")
+                unicode_license = RE2JS_UNICODE_LICENSE.read_text(encoding="utf-8").strip()
+                if not unicode_license:
+                    raise ValueError("Missing Unicode license text")
+                licenses[unicode_license].add(
+                    f"{product} / {package} / Unicode Character Database 17.0.0 (Unicode-3.0)\n"
+                    "Copyright © 2025 Unicode, Inc.\n"
+                    "Source: https://www.unicode.org/Public/17.0.0/ucd/ReadMe.txt"
+                )
             if psl_url is not None:
                 mpl = MPL_LICENSE.read_text(encoding="utf-8").strip()
                 licenses[mpl].add(f"{product} / {package} / Public Suffix List (MPL-2.0)\nSource: {psl_url}")

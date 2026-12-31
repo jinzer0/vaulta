@@ -124,10 +124,10 @@ SSH 시험은 실제 OpenSSH·Git과 시험용 승인 백엔드를 사용한다.
 | 4 | G05 | 승인 범위와 만료 | [`approval_scope`][scope] 소켓 연결·세대·만료·취소에 따라 재승인 | 연결 단위 승인. 호출 앱 신원과 다른 프로세스로의 전달 확인 |
 | 4 | G06 | SSH 인증서 | [`vault_certificate_after_reopen`][vaultssh] 인증서 재열기·만료 후 원격 인증 거부. [`importMoveAndReopen`][sshui] 유효 기간과 상태 표시 대조 | 실제 인증 진행 도중 만료 확인 |
 | 4 | G07 | 연결 설정·복구 | [`connector_scopes_socket_and_reports_failure`][ssh] 자식에만 적용. [등록 취소·기존 설정 보존·무응답 SSH 중단][connectors]. [macOS Brave·Chrome 공유 등록](browser-matrix.md) 확인 | 실제 사용자 설정, 전원 단절 중 등록·해제 미확인 |
-| 4 | G13 | CLI 항목·첨부·OTP | [`approved_workflow`][cli] 조회·검색·편집·삭제·그룹·첨부·OTP·생성. [`lock_during_attachment_stream_stops_subsequent_chunks`][process] 잠금 후 전송 중단 | 실제 앱에서 최종 상태 확인과 출력 사이의 잠금 경합 재현 |
+| 4 | G13 | CLI 항목·첨부·OTP | [`approved_workflow`][cli] 조회·검색·편집·삭제·그룹·첨부·OTP·생성. [`lock_during_attachment_stream_stops_subsequent_chunks`][process] 잠금 후 전송 중단. [공증 빌드 4 CLI](verification-results.md)와 실제 서비스에서 파이프가 찬 상태로 잠금·재인증 후 기존 전송 중단 확인 | 데스크톱 잠금 창을 통한 경합 재현과 병렬 첨부 전송의 간헐적 IPC 실패 진단 |
 | 4 | G14 | CLI 생성·잠금·재인증 | [`interactive_terminal`][cli] 실제 가상 터미널에서 암호 표시 차단, Ctrl+C·D와 SIGINT·SIGTERM·SIGHUP 후 터미널 복구, 잠금·재인증 시 이전 요청 거부 | 앱 승인 창과 사용자 입력으로 실제 조작 확인 |
 | 4 | G15 | CLI 데이터 작업 | [`approved_workflow`][cli] 내보내기·병합·가져오기·분석·복원 결과, 실패 시 종료 코드와 빈 출력 확인. [공증 빌드 4](verification-results.md)에서 두 합성 금고의 병합 충돌과 다른 금고의 백업 거부, 복원·가져오기 뒤 항목과 첨부 전수 비교 | — |
-| 4 | G16 | 허용 필드만 전달 | [`interactive_terminal`][cli] `/bin/cat`에 파이프로 전달한 JSON·템플릿 바이트 대조. [`rejects_unauthorized_template_and_private_key_before_ipc`][args] 권한 밖 요청 거부 | 파이프 뒤 수신 프로그램의 신원은 앱이 확인할 수 없음 |
+| 4 | G16 | 허용 필드만 전달 | [`interactive_terminal`][cli] `/bin/cat`에 파이프로 전달한 JSON·템플릿 바이트 대조. [`rejects_unauthorized_template_and_private_key_before_ipc`][args] 권한 밖 요청 거부. [공증 빌드 4 CLI](verification-results.md)에서 선택한 사용자명만 전달하고 비밀번호는 별도 승인 뒤 전달 | 파이프 이후의 수신 프로그램과 전달된 값은 호출자가 관리 |
 | 4 | M09 | CLI 설정·진단 | [`flag_environment_and_config_precedence`][process] 옵션·환경·설정 우선순위. [`diagnostics_are_redacted_and_app_is_required`][process] 실패 출력 점검. [공증 빌드 4](verification-results.md)의 연결 불가, 승인 거부, 틀린 비밀번호에 대한 오류 출력과 수집된 통합 로그에 합성 비밀번호가 없었다. | 다른 실패 경로의 시스템 로그와 충돌 보고서 평문 검사 |
 
 [release]: ../tests/test_release.py

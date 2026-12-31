@@ -79,4 +79,6 @@ jobs:
       - name: Enable Keyboard Navigation on the disposable runner
         run: defaults write NSGlobalDomain AppleKeyboardUIMode -int 3
       - name: Check macOS UI with disposable data
+        env:
+          TEST_RUNNER_VAULTA_XCUITEST_DISPOSABLE_DESKTOP: '1'
         run: scripts/ui-test.sh

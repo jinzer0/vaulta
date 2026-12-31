@@ -87,7 +87,7 @@ struct Authenticator: View {
                         Button("Copy code", systemImage: "doc.on.doc") {
                             let id = entry.id
                             Task { _ = await model.currentOTP(id: id, copyCode: true) }
-                        }.labelsHidden().disabled(code.isEmpty)
+                        }.labelsHidden().disabled(code.isEmpty).accessibilityIdentifier("entry.otp.copy")
                         Button("Show QR", systemImage: "qrcode") { qr = true }.labelsHidden()
                     }.task(id: entry.id) {
                         while !Task.isCancelled {

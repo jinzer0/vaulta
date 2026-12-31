@@ -21,6 +21,8 @@ The two theme cases sample the empty window background, create a vault, save a l
 
 The workspace suite also checks private-record masking and persistence, folder moves and sidebar filters, Recent ordering, Trash restore and permanent deletion, generator settings and application to an entry, developer credential fields, and OTP enrollment and countdown. The runner requires a passing result for every selected case.
 
+The hosted workflow opts into the Finder-to-Vaulta shortcut and system clipboard checks on its disposable desktop. Both checks must report an explicit passing result on that workflow.
+
 Run the confirmation selection regression checks from the repository root. They use synthetic control frames and work with the macOS Command Line Tools.
 
 ```sh

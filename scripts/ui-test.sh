@@ -79,6 +79,7 @@ fi
 # Xcode diagnostics can contain test input values and screenshots.
 python3 - "$status" "$mode" <<'PY'
 import json
+import os
 import re
 import sys
 
@@ -126,7 +127,23 @@ except (OSError, ValueError, TypeError, KeyError, AttributeError):
 for name in expected:
     result = tests.get(name)
     print(f"{name} {'PASS' if result == 'Passed' else 'FAIL' if result == 'Failed' else 'NOT VERIFIED'}")
-if status or case_count != len(expected) or any(tests.get(name) != "Passed" for name in expected):
+hosted_unverified = False
+if sys.argv[2] == "workspace" and os.environ.get("TEST_RUNNER_VAULTA_XCUITEST_DISPOSABLE_DESKTOP") == "1":
+    witnesses = {
+        "Vaulta hosted global shortcut verified": ("Hosted global shortcut", "testLightWorkspace()"),
+        "Vaulta hosted OTP clipboard verified": ("Hosted OTP clipboard", "testOTPEnrollmentErrorsAndCountdown()"),
+    }
+    observed = set()
+    try:
+        with open("build.log", encoding="utf-8", errors="replace") as log:
+            observed = {line.strip() for line in log if line.strip() in witnesses}
+    except OSError:
+        pass
+    for witness, (label, case) in witnesses.items():
+        verified = witness in observed and tests.get(case) == "Passed"
+        print(f"{label} {'PASS' if verified else 'NOT VERIFIED'}")
+        hosted_unverified |= not verified
+if status or hosted_unverified or case_count != len(expected) or any(tests.get(name) != "Passed" for name in expected):
     # Only fixed labels may leave the diagnostic body.
     if automation_timeout and not any(name in tests for name in expected):
         print("XCTest timed out enabling macOS automation before tests started.", file=sys.stderr)

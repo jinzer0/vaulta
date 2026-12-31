@@ -331,7 +331,7 @@ private stderr"""
                              "testGeneratorOptionsAndApply", "testTrashRestoreAndPermanentDeletion",
                              "testDeveloperCredentialFieldsAndMasking", "testOTPEnrollmentErrorsAndCountdown")
 
-    def run_ui(self, payload, report="", status=17, disk_full=False):
+    def run_ui(self, payload, report="", status=17, disk_full=False, hosted=False):
         root = pathlib.Path(__file__).resolve().parents[1]
         with tempfile.TemporaryDirectory() as folder:
             runner = pathlib.Path(folder)
@@ -362,6 +362,9 @@ fi
             shutil.copy(scripts / "xcodebuild", bundle / "MacOS/Vaulta")
             env = dict(os.environ, PATH=f"{scripts}:{os.environ['PATH']}",
                        PAYLOAD=payload, REPORT=report, STATUS=str(status))
+            env.pop("TEST_RUNNER_VAULTA_XCUITEST_DISPOSABLE_DESKTOP", None)
+            if hosted:
+                env["TEST_RUNNER_VAULTA_XCUITEST_DISPOSABLE_DESKTOP"] = "1"
             arguments = [scripts / "ui-test.sh"]
             if disk_full:
                 env.update(EXPECT_DISK_FULL="1", VAULTA_ENOSPC_FS="APFS",
@@ -410,6 +413,23 @@ fi
         self.assertEqual(failed.returncode, 65)
         self.assertEqual(failed.stderr.splitlines(), [f"{failure}() VaultaPrivateRecordUITests.swift:59",
                                                       f"{failure}() WorkspaceTestSession.swift:30"])
+
+    def test_hosted_workspace_ui_requires_exact_desktop_witnesses(self):
+        names = ("testDarkWorkspace", "testLightWorkspace", "testFailedSaveAndBackupRecovery")
+        report = json.dumps({"testNodes": [
+            {"nodeType": "Test Case", "name": name + "()", "result": "Passed"}
+            for name in names + self.workspace_added_cases]})
+        witnesses = "Vaulta hosted global shortcut verified\nVaulta hosted OTP clipboard verified"
+
+        absent = self.run_ui(witnesses + " /tmp/private", report, status=0, hosted=True)
+        self.assertEqual(absent.returncode, 1)
+        self.assertIn("Hosted OTP clipboard NOT VERIFIED", absent.stdout)
+        self.assertNotIn("/tmp/private", absent.stdout + absent.stderr)
+
+        complete = self.run_ui(witnesses, report, status=0, hosted=True)
+        self.assertEqual(complete.returncode, 0)
+        self.assertIn("Hosted global shortcut PASS", complete.stdout)
+        self.assertIn("Hosted OTP clipboard PASS", complete.stdout)
 
     def test_ui_runner_reports_an_exact_automation_startup_timeout(self):
         message = ("The test runner failed to initialize for UI testing. "

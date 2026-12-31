@@ -1,3 +1,4 @@
+import AppKit
 import CryptoKit
 import XCTest
 
@@ -96,6 +97,55 @@ final class VaultaOTPEnrollmentUITests: XCTestCase {
             !search.exists && !app.sheets.firstMatch.exists
         }
         expectLiveOTP(in: session, phase: "after reopen")
+        expectCopyAndLockCleanup(in: session)
+    }
+
+    @MainActor
+    private func expectCopyAndLockCleanup(in session: WorkspaceTestSession) {
+        guard ProcessInfo.processInfo.environment["VAULTA_XCUITEST_DISPOSABLE_DESKTOP"] == "1" else { return }
+
+        // E07: Leave time for the click and pasteboard read within one TOTP period.
+        let copy = session.element("entry.otp.copy")
+        session.wait("Expected Copy Code to be available with time before rollover",
+                     timeout: TimeInterval(Self.period + 5)) {
+            guard copy.isHittable && copy.isEnabled else { return false }
+            let second = Int(Date().timeIntervalSince1970)
+            return Self.period - second % Self.period > 10
+        }
+
+        let board = NSPasteboard.general
+        let previousStamp = board.changeCount
+        var copied: (stamp: Int, value: String)?
+        let clock = ProcessInfo.processInfo
+        let copyStarted = clock.systemUptime
+        copy.click()
+        session.wait("Expected Copy Code to write the current eight-digit TOTP", timeout: 5) {
+            let stamp = board.changeCount
+            guard stamp != previousStamp, let value = board.string(forType: .string),
+                  board.changeCount == stamp else { return false }
+            let second = Int(Date().timeIntervalSince1970)
+            let code = Self.referenceCode(at: second, period: Self.period)
+            guard value == String(format: "%0*d", Self.digits, code) else { return false }
+            copied = (stamp, value)
+            return true
+        }
+        guard let copied else { return }
+        addTeardownBlock { @MainActor () async in
+            if board.changeCount == copied.stamp, board.string(forType: .string) == copied.value,
+               board.changeCount == copied.stamp {
+                board.clearContents()
+            }
+        }
+
+        // C08: Check the app clears its copy before the shortest clipboard expiry (10 seconds).
+        XCTAssertTrue(board.changeCount == copied.stamp, "Expected the copied OTP to remain until locking")
+        session.app.typeKey("l", modifierFlags: .command)
+        let locked = session.element("vault.locked")
+        session.wait("Expected Vaulta to lock and clear its copied OTP", timeout: 5) {
+            locked.exists && board.changeCount != copied.stamp && (board.pasteboardItems ?? []).isEmpty
+                && clock.systemUptime - copyStarted < 10
+        }
+        print("Vaulta hosted OTP clipboard verified")
     }
 
     @MainActor

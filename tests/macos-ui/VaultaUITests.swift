@@ -12,7 +12,7 @@ func vaultaTestApplication() -> XCUIApplication {
 final class VaultaUITests: XCTestCase {
     @MainActor
     func testLightWorkspace() throws {
-        try exercise(theme: "Light")
+        try exercise(theme: "Light", checkGlobalQuickSearch: true)
     }
 
     @MainActor
@@ -21,7 +21,7 @@ final class VaultaUITests: XCTestCase {
     }
 
     @MainActor
-    private func exercise(theme: String) throws {
+    private func exercise(theme: String, checkGlobalQuickSearch: Bool = false) throws {
         continueAfterFailure = false
         let app = vaultaTestApplication()
         let files = FileManager.default
@@ -289,19 +289,47 @@ final class VaultaUITests: XCTestCase {
             try assertMasked(line: line)
         }
 
-        app.typeKey("k", modifierFlags: .command)
+        // B26 runs on the GitHub-hosted test desktop.
+        let useGlobalQuickSearch = checkGlobalQuickSearch
+            && ProcessInfo.processInfo.environment["VAULTA_XCUITEST_DISPOSABLE_DESKTOP"] == "1"
+        if useGlobalQuickSearch {
+            XCTAssertFalse(element("quick.search").exists, "Quick Search was already open")
+            let workspace = NSWorkspace.shared
+            XCTAssertEqual(app.state, .runningForeground, "Vaulta must be foreground before switching to Finder")
+            let vaultaPID = try XCTUnwrap(workspace.frontmostApplication?.processIdentifier,
+                                         "Could not identify the foreground Vaulta process")
+            let finderID = "com.apple.finder"
+            let finder = XCUIApplication(bundleIdentifier: finderID)
+            finder.activate()
+            eventually("Finder did not become the foreground app") {
+                workspace.frontmostApplication?.bundleIdentifier == finderID
+            }
+
+            // Direct XCTest input to Finder so it stays foreground until the Carbon handler fires.
+            finder.typeKey(.space, modifierFlags: [.control, .option])
+            eventually("Control+Option+Space did not bring Vaulta to the foreground") {
+                workspace.frontmostApplication?.processIdentifier == vaultaPID && app.state == .runningForeground
+            }
+        } else {
+            app.typeKey("k", modifierFlags: .command)
+        }
         let search = visible("quick.search")
         let results = app.descendants(matching: .any).matching(identifier: "quick.result")
         eventually("Expected both synthetic entries before filtering") { results.count == 2 }
         // Type without clicking the search field to verify its initial keyboard focus.
-        func expectMatchingLogin(for query: String) {
-            eventually("Expected only the matching login in Quick Search") {
+        func expectMatchingLogin(for query: String, line: UInt = #line) {
+            eventually("Expected only the matching login in Quick Search", line: line) {
                 guard search.value as? String == query, results.count == 1 else { return false }
                 let match = results.firstMatch
                 return match.label.contains(title) || match.title.contains(title)
             }
         }
         app.typeText(title)
+        if useGlobalQuickSearch {
+            eventually("The global shortcut did not open Quick Search with keyboard focus") {
+                search.isHittable && search.value as? String == title
+            }
+        }
         expectMatchingLogin(for: title)
         app.typeKey("a", modifierFlags: .command)
         app.typeText(username)
@@ -331,6 +359,9 @@ final class VaultaUITests: XCTestCase {
         visible("entry.reveal").click()
         XCTAssertTrue(app.staticTexts[secret].waitForExistence(timeout: 5))
         try lock()
+        if useGlobalQuickSearch {
+            print("Vaulta hosted global shortcut verified")
+        }
     }
 
     // Sample the blank workspace, before entering any synthetic credentials.

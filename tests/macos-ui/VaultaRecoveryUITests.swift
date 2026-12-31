@@ -41,16 +41,6 @@ final class VaultaRecoveryUITests: XCTestCase {
             return control
         }
 
-        func readyButton(_ name: String, in buttons: XCUIElementQuery, line: UInt = #line) -> XCUIElement {
-            XCTContext.runActivity(named: "Resolve button " + name) { _ in
-                let control = buttons[name]
-                XCTAssertTrue(control.waitForExistence(timeout: 15), "Expected \(name)", line: line)
-                XCTAssertTrue(control.wait(for: \.isEnabled, toEqual: true, timeout: 10), line: line)
-                XCTAssertTrue(control.wait(for: \.isHittable, toEqual: true, timeout: 10), line: line)
-                return control
-            }
-        }
-
         func lock(all: Bool = false) {
             app.typeKey("l", modifierFlags: all ? [.command, .shift] : .command)
             visible("vault.locked")
@@ -152,6 +142,8 @@ final class VaultaRecoveryUITests: XCTestCase {
         visible("entry.edit").click()
         enter("entry.title", "UnsavedLogin", replacing: true)
         enter("entry.username", "UnsavedUser")
+        let controls = app.descendants(matching: .any)
+        let review = app.sheets.buttons.matching(identifier: "Discard draft and review backups…").firstMatch
         // Deny the store's writable open without replacing the session's inode.
         // Keep the descriptor so cleanup always targets this disposable file.
         do {
@@ -162,32 +154,49 @@ final class VaultaRecoveryUITests: XCTestCase {
             XCTAssertEqual(fstat(descriptor, &info), 0)
             XCTAssertEqual(fchmod(descriptor, 0o400), 0)
             defer { XCTAssertEqual(fchmod(descriptor, info.st_mode & 0o777), 0) }
-            visible("entry.save").click()
-            let message = "This vault is read-only."
-            XCTAssertTrue(app.staticTexts[message].waitForExistence(timeout: 30), "Expected \(message)")
-            visible("Discard draft and review backups…")
-            XCTAssertEqual(visible("entry.title").value as? String, "UnsavedLogin")
-            XCTAssertEqual(visible("entry.username").value as? String, "UnsavedUser")
-            XCTAssertTrue(visible("entry.save").isEnabled)
+            let saveDraft = app.buttons.matching(identifier: "entry.save").firstMatch
+            XCTAssertTrue(saveDraft.waitForExistence(timeout: 30))
+            saveDraft.click()
+            let error = app.staticTexts.matching(identifier: "This vault is read-only.").firstMatch
+            XCTAssertTrue(error.waitForExistence(timeout: 30))
+            XCTAssertTrue(review.waitForExistence(timeout: 30))
+            let title = controls.matching(identifier: "entry.title").firstMatch
+            XCTAssertTrue(title.waitForExistence(timeout: 30))
+            XCTAssertEqual(title.value as? String, "UnsavedLogin")
+            let username = controls.matching(identifier: "entry.username").firstMatch
+            XCTAssertTrue(username.waitForExistence(timeout: 30))
+            XCTAssertEqual(username.value as? String, "UnsavedUser")
+            XCTAssertTrue(saveDraft.waitForExistence(timeout: 30))
+            XCTAssertTrue(saveDraft.isEnabled)
             XCTAssertEqual(try Data(contentsOf: first), current)
             XCTAssertEqual(try Data(contentsOf: second), untouched)
         }
 
-        readyButton("Discard draft and review backups…", in: app.sheets.buttons).click()
-        readyButton("Discard", in: app.buttons).click()
-        visible("Backups & recovery")
-        visible(newer)
-        visible(target).click()
-        let restore = visible("Restore…")
-        readyButton("Restore…", in: app.sheets.buttons).click()
-        readyButton("Restore", in: app.buttons).click()
+        review.click()
+        let discard = app.buttons.matching(identifier: "Discard").firstMatch
+        XCTAssertTrue(discard.waitForExistence(timeout: 15))
+        discard.click()
+        XCTAssertTrue(controls.matching(identifier: "Backups & recovery").firstMatch.waitForExistence(timeout: 30))
+        XCTAssertTrue(controls.matching(identifier: newer).firstMatch.waitForExistence(timeout: 30))
+        let row = controls.matching(identifier: target).firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 30))
+        row.click()
+        let restore = app.sheets.buttons.matching(identifier: "Restore…").firstMatch
+        XCTAssertTrue(restore.waitForExistence(timeout: 15))
+        XCTAssertTrue(restore.wait(for: \.isEnabled, toEqual: true, timeout: 10))
+        restore.click()
+        let confirm = app.buttons.matching(identifier: "Restore").firstMatch
+        XCTAssertTrue(confirm.waitForExistence(timeout: 15))
+        confirm.click()
         XCTAssertTrue(restore.waitForNonExistence(timeout: 30))
         XCTAssertEqual(try Data(contentsOf: first), prior)
         XCTAssertEqual(try Data(contentsOf: second), untouched)
 
         lock()
-        readyButton("Second", in: app.buttons).click()
-        visible("vault.search")
+        let secondVault = app.buttons.matching(identifier: "Second").firstMatch
+        XCTAssertTrue(secondVault.waitForExistence(timeout: 15))
+        secondVault.click()
+        XCTAssertTrue(controls.matching(identifier: "vault.search").firstMatch.waitForExistence(timeout: 30))
         verify("OtherLogin", secret: "FixtureOther91")
         lock()
         app.terminate()

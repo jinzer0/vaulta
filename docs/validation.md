@@ -88,7 +88,7 @@ Playwright의 Firefox 프로젝트는 폼과 페이지 함수를 실행하고 Ch
 | 단계 | ID | 요구사항 | 확인한 범위와 근거 | 남은 확인·제한 |
 |---|---|---|---|---|
 | 3 | A10 | 로컬 페어링과 채우기 | [Chromium 통합 시험][service] 확장→호스트→서비스 페어링·검색·로그인 채우기 성공 | 네트워크 차단 상태에서 실제 Mac 앱의 승인창과 함께 재현 |
-| 3 | D01 | 브라우저별 로그인·저장 | [서명된 설치본 시험](browser-matrix.md) Firefox·Chrome·Edge·Brave·Vivaldi의 제품 호스트에서 로그인·가입·변경·OTP·재열기 확인 | 일회용 프로필과 시험용 승인 응답 사용. 브라우저 스토어 배포와 실제 앱 승인창은 미검증 |
+| 3 | D01 | 브라우저별 로그인·저장 | [서명된 설치본 시험](browser-matrix.md) Firefox·Chrome·Edge·Brave·Vivaldi의 제품 호스트에서 로그인·가입·변경·OTP·재열기 확인. [공증 빌드 5 호스트](verification-results.md)로 Chromium과 설치된 Firefox의 서비스 시험 재통과 | 일회용 프로필과 시험용 승인 응답 사용. 브라우저 스토어 배포와 실제 앱 승인창은 미검증 |
 | 3 | D03 | Native Messaging 인증 | [`browser_approval_and_revocation`][native] 미페어링·해제·이전 토큰 거부. [Chromium 통합 시험][service] 재시작 후 이전 승인 거부와 재페어링 | 실제 Mac 앱 승인창의 거부·재등록 |
 | 3 | D04 | 여러 계정 제안 | [inline chooser uses trusted keyboard selection][forms] 검색 후 두 번째 계정 선택 | 실제 금고의 동명 계정에서 올바른 항목 확인 |
 | 3 | D05 | 다단계 로그인 | [폼 시험][forms] 사용자명·비밀번호 분리 입력. [Chromium 통합 시험][service] 페이지 이동 후 같은 탭·출처에서 이전 계정이 첫 후보로 유지됨 | 선택 만료 시간 경계와 브라우저별 재현 |

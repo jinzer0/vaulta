@@ -37,6 +37,7 @@ class ReleaseTests(unittest.TestCase):
             result = subprocess.run(["scripts/check-release.sh", bad, "ABCDEFGHIJ"],
                                     cwd=ROOT, capture_output=True)
             self.assertNotEqual(0, result.returncode)
+            self.assertIn(b"bundle layout (exit 1)", result.stderr)
 
     def test_matrix_covers_all_ids_once(self):
         import re

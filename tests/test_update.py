@@ -172,6 +172,7 @@ class UpdateTests(unittest.TestCase):
         subprocess.run(check, check=True)
         result = subprocess.run([update.GATE, self.new, TEAM], capture_output=True)
         self.assertEqual(3, result.returncode, result.stderr)  # Valid signature, wrong requirement.
+        self.assertIn(b"Developer ID app signature (exit 3)", result.stderr)
         with (self.new / "Contents/Helpers/native-host").open("ab") as helper:
             helper.write(b"modified")
         self.assertNotEqual(0, subprocess.run(check, capture_output=True).returncode)

@@ -19,7 +19,7 @@ macOS 27.0 arm64에서 시험했다. 공증 빌드 3의 Auto-Type은 지정한 �
 | 단계 | ID | 요구사항 | 확인한 범위와 근거 | 남은 확인·제한 |
 |---|---|---|---|---|
 | 0 | A11 | 무료 기능과 재배포 | [무료 범위](release.md) 문서화. [고지 검사](../tests/test_notices.py)에서 앱과 확장 두 종류의 [Apache 2.0 원문](../LICENSE), 런타임 목록·라이선스와 수정 코덱 고지 확인. [공증 빌드 10 및 확장 제출 ZIP 대조](verification-results.md#확장-배포-고지-검증)에서 배포물 해시와 고지 바이트 확인 | 배포물별 재배포 조건·고지 최종 검토 |
-| 0 | M10 | 배포 검증 | [임시 서명본 변조 거부][release], [로그 검사](../tests/test_logging.py), 의존성 감사. [업데이트 시험](../tests/test_update.py)에서 실제 디렉터리 교환·복원, 정상 서명 판정은 모의 처리. [공증 빌드 검증](verification-results.md)에서 ZIP 재추출, Gatekeeper, 변조·다른 팀·같은 빌드 거부 확인. [공증 빌드 1→2부터 6→7까지](updates.md) 이 Mac에서 실제 교체와 교체 후 검사 실패 원복. 고정 ZIP의 1→2와 6→7은 업데이트 프로세스의 네트워크 차단 상태에서도 확인 | 처음 평가하는 Mac이나 VM의 오프라인 첫 실행·교체·원복, 확장 스토어 서명·롤백, [비공개 신고](../SECURITY.md) 전용 채널 확정 후 합성 신고로 접근 제한·접수·회신 검증 |
+| 0 | M10 | 배포 검증 | [임시 서명본 변조 거부][release], [로그 검사](../tests/test_logging.py), 의존성 감사. [업데이트 시험](../tests/test_update.py)에서 실제 디렉터리 교환·복원, 정상 서명 판정은 모의 처리. [공증 빌드 검증](verification-results.md)에서 ZIP 재추출, Gatekeeper, 변조·다른 팀·같은 빌드 거부 확인. [공증 빌드 1→2부터 6→7까지](updates.md) 이 Mac에서 실제 교체와 교체 후 검사 실패 원복. 고정 ZIP의 1→2와 6→7은 업데이트 프로세스의 네트워크 차단 상태에서도 확인. [공증 빌드 10→11](updates.md#공증-빌드-10에서-11로-업데이트)의 교체와 실패 후 원복은 표준 경로와 업데이트 프로세스 IP 송신 차단에서 확인 | 처음 평가하는 Mac이나 VM의 오프라인 첫 실행·교체·원복, 확장 스토어 서명·롤백, [비공개 신고](../SECURITY.md) 전용 채널 확정 후 합성 신고로 접근 제한·접수·회신 검증 |
 
 ## 1 · [금고 코어 #3](https://github.com/jinzer0/vaulta/issues/3)
 
@@ -44,7 +44,7 @@ macOS 27.0 arm64에서 시험했다. 공증 빌드 3의 Auto-Type은 지정한 �
 | 1 | H01 | 외부 앱 무손실 왕복 | [제품 왕복][external]에서 외부 입력과 편집 사본의 생성자·문서 지문 외 전체 모델 대조. 별도 합성 XML과 이력 보존, [`lossy_history_attribute_blocks_publication`][external] 유실 우려 시 사본 생성 거부 | [외부 도구 저장 시 차이](compatibility.md)는 남음. 실제 GUI, 참조 해석과 외부 OTP·패스키 사용 검증 필요 |
 | 1 | H06 | 독립 암호화 백업 | [Swift 프로세스 세 개](../tests/offline/Offline.swift)에서 암호화 내보내기 후 원본·이전 홈·백업을 제거하고 새 홈에서 비밀번호, OTP, 편집 내용, 삭제 상태와 첨부 바이트 확인 | 같은 Mac의 격리 환경. 새 Mac과 다른 OS 계정에서 복원 확인 |
 | 1 | H07 | 전체 항목과 첨부 내보내기 | [`encrypted_export_preserves_every_shared_and_same_name_attachment`][core] 원본 제거 후 휴지통 포함 항목 3건과 첨부 7건의 연결·내용·MIME 일치. 동명·공유 바이트·유니코드·빈 파일 포함 | 새 Mac에서 독립 복원 확인 |
-| 1 | H10 | 쓰기 중단·공간 부족 | [64 MiB HFS+와 128 MiB APFS](../scripts/test-disk-full.sh)에서 백업·임시 쓰기·복원 공간 부족, 원본 보존과 재시도 검사. [실제 APFS 앱 시험](verification-results.md)에서 공간 부족 오류, 원본 바이트·inode와 초안 보존, 공간 확보 후 재저장·재열기 확인. [공증 빌드 7 CLI](verification-results.md)로 실제 APFS 부족 시 저장·복원 실패와 원본 보존, 공간 확보 뒤 재시도 확인. [공증 빌드 10 GUI](verification-results.md)에서 실제 APFS 저장 실패, 원본과 초안 보존, 공간 확보 뒤 재저장과 재열기 확인 | 물리적 전원 차단은 별도 |
+| 1 | H10 | 쓰기 중단·공간 부족 | [64 MiB HFS+와 128 MiB APFS](../scripts/test-disk-full.sh)에서 백업·임시 쓰기·복원 공간 부족, 원본 보존과 재시도 검사. [실제 APFS 앱 시험](verification-results.md)에서 공간 부족 오류, 원본 바이트·inode와 초안 보존, 공간 확보 후 재저장·재열기 확인. [공증 빌드 7 CLI](verification-results.md)로 실제 APFS 부족 시 저장·복원 실패와 원본 보존, 공간 확보 뒤 재시도 확인. [공증 빌드 10과 11 GUI](verification-results.md#공증-빌드-11과-확장-제출-zip)에서 실제 APFS 저장 실패, 원본과 초안 보존, 공간 확보 뒤 재저장과 재열기 확인 | 물리적 전원 차단은 별도 |
 | 1 | H11 | 버전 보존과 복구 | [`versioned_backups_survive_failure_retry_and_restore`][store] 실패 뒤 선택 복원. [`derived_copy_never_adopts_or_becomes_another_vaults_backup`][store] 다른 금고의 백업 경로와 겹치는 사본 차단. [공증 빌드 2와 로컬 복구 XCUITest](verification-results.md)에서 선택한 암호화 백업과 복원본의 바이트 일치, 원본 보존과 잠금 후 재열기 확인. [원격 복구 XCUITest](https://github.com/jinzer0/vaulta/actions/runs/52989278193/job/164067476437)도 통과했다. [공증 빌드 9를 직접 연 시험](verification-results.md)에서 과거 백업의 바이트 일치와 두 금고의 재실행 뒤 재열기를 확인했다. | 기기 전체를 오프라인으로 전환한 상태의 복구는 A07 참조 |
 
 ## 2 · [macOS 앱 #4](https://github.com/jinzer0/vaulta/issues/4)

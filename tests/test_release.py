@@ -3,8 +3,11 @@ import hashlib
 import json
 import os
 import pathlib
+import platform
 import plistlib
+import shutil
 import subprocess
+import sys
 import tempfile
 import unittest
 
@@ -56,12 +59,44 @@ class ReleaseTests(unittest.TestCase):
             (["--stage", "--pair", "8-9", "--build", "7"], "--build must belong to the selected pair"),
             (["--stage", "--pair", "9-10", "--build", "8"], "--build must belong to the selected pair"),
             (["--stage", "--pair", "10-11", "--build", "9"], "--build must belong to the selected pair"),
+            (["--stage", "--pair", "11-12", "--build", "10"], "--build must belong to the selected pair"),
         ):
             with self.subTest(args=args):
                 result = subprocess.run(["scripts/test-device-offline.sh", *args],
                                         cwd=ROOT, capture_output=True, text=True)
                 self.assertEqual(2, result.returncode)
                 self.assertIn(message, result.stderr)
+
+    @unittest.skipUnless(sys.platform == "darwin" and platform.machine() == "arm64"
+                         and int(platform.mac_ver()[0].split(".")[0]) >= 14,
+                         "device kit preflight requires Apple Silicon macOS 14+")
+    def test_build_12_kit_rejects_replacement_with_matching_manifest(self):
+        runner = pathlib.Path("scripts/test-device-offline.sh")
+        candidate = pathlib.Path("Vaulta-0.1.0-build12-arm64.zip")
+        files = [
+            candidate,  # Check the replacement before reaching the build 11 fixture.
+            pathlib.Path("Vaulta-0.1.0-build11-arm64.zip"),
+            pathlib.Path("scripts/check-release.sh"),
+            pathlib.Path("scripts/test-signed-update.py"),
+            pathlib.Path("scripts/install-update.py"),
+        ]
+        with tempfile.TemporaryDirectory() as directory:
+            kit = pathlib.Path(directory)
+            (kit / "scripts").mkdir()
+            shutil.copy2(ROOT / runner, kit / runner)
+            for path in files:
+                (kit / path).write_bytes(b"synthetic kit file")
+                (kit / path).chmod(0o700)
+            (kit / "SHA256SUMS.txt").write_text("".join(
+                f"{hashlib.sha256((kit / path).read_bytes()).hexdigest()}  {path}\n"
+                for path in [*files, runner]
+            ))
+            result = subprocess.run(
+                [str(kit / runner), "--check-kit", "--pair", "11-12"],
+                cwd=kit, capture_output=True, text=True,
+            )
+        self.assertEqual(1, result.returncode, result.stderr)
+        self.assertIn(f"Digest differs from recorded notarized ZIP: {candidate}", result.stderr)
 
     def test_matrix_covers_all_ids_once(self):
         import re

@@ -4,13 +4,13 @@
 
 ## 서명 ZIP 두 개로 실기기 확인
 
-- [ ] Apple Silicon Mac(macOS 14 이상)에 신뢰할 수 있는 휴대용 키트를 복사한다. 기본 쌍은 `Vaulta-0.1.0-build1-arm64.zip`과 `Vaulta-0.1.0-build2-arm64.zip`이다. 빌드 11 후보는 모든 실행에 `--pair 10-11`을 붙인다. 이전 시험 키트에는 해당 옵션 `--pair 3-4`, `--pair 4-5`, `--pair 5-6`, `--pair 6-7`, `--pair 8-9`, `--pair 9-10`을 붙인다.
+- [ ] Apple Silicon Mac(macOS 14 이상)에 신뢰할 수 있는 휴대용 키트를 복사한다. 기본 쌍은 `Vaulta-0.1.0-build1-arm64.zip`과 `Vaulta-0.1.0-build2-arm64.zip`이다. 빌드 12 후보는 모든 실행에 `--pair 11-12`를 붙인다. 빌드 11 후보는 `--pair 10-11`을 붙인다. 이전 시험 키트에는 해당 옵션 `--pair 3-4`, `--pair 4-5`, `--pair 5-6`, `--pair 6-7`, `--pair 8-9`, `--pair 9-10`을 붙인다.
 - [ ] 키트 압축을 풀기 전에 `shasum -a 256 <키트 ZIP 경로>`의 결과를 제공자가 별도 신뢰 경로에 기록한 키트 해시와 대조한다. 해시가 일치한 ZIP에서 시험 스크립트를 꺼낸다.
 - [ ] 키트 루트에 선택한 ZIP 두 개와 `SHA256SUMS.txt`를 두고 `scripts/`에 실행 가능한 `test-device-offline.sh`, `check-release.sh`, `test-signed-update.py`, `install-update.py`를 둔다. `SHA256SUMS.txt`에는 선택한 ZIP 두 개와 키트에 담긴 스크립트 네 개의 해시만 기록한다.
 - [ ] 키트 루트에서 `scripts/test-device-offline.sh --check-kit`을 실행해 `VAULTA_KIT_CHECK=PASS`를 확인한다. 연결을 끊기 전에도 가능한 파일·해시·환경 점검이다.
 - [ ] Wi-Fi·유선·VPN 등 모든 연결을 끊고 시험 내내 유지한다. 기본 경로 기록은 보조 증거로 사용한다. 첫 실행은 `scripts/test-device-offline.sh --stage`에서 `VAULTA_DEVICE_STAGE=PASS`를 확인한 뒤 출력된 두 앱을 Finder에서 각각 평소처럼 열어 기록한다. 이 모드는 먼저 Gatekeeper 평가를 실행하지 않는다. Auto-Type은 선택한 쌍의 상위 빌드에서 진행한다.
 - [ ] 이어서 `scripts/test-device-offline.sh`를 실행하고 각 실행의 `/private/tmp/vaulta-device-*/result.log`를 보관한다. `VAULTA_DEVICE_GATEKEEPER=PASS`는 명령줄 실행 평가 통과를 뜻한다. 자동 업데이트와 원복은 종료 코드 0과 마지막 `VAULTA_DEVICE_OFFLINE=PASS`를 함께 확인한다. 종료 결과가 없는 실행은 미완료로 기록한다. Finder 첫 실행은 위 단계에서 따로 기록한다.
-- [ ] 연결이 있는 배포 환경에서 검증한 고정 ZIP을 사용하는 흐름은 `scripts/test-device-offline.sh --offline-pinned`로 실행한다. `VAULTA_DEVICE_PINNED_OFFLINE=PASS`와 종료 코드 0으로 실제 교체 및 원복을 판정한다. 다른 쌍은 `--pair`를 함께 지정한다. [고정 ZIP 업데이트 조건](updates.md#신뢰하는-zip-두-개로-오프라인-업데이트)
+- [ ] 연결이 있는 배포 환경에서 검증한 고정 ZIP을 사용하는 흐름은 `scripts/test-device-offline.sh --offline-pinned`로 실행한다. 빌드 12 후보의 명령은 `scripts/test-device-offline.sh --offline-pinned --pair 11-12`이며, `Vaulta-0.1.0-build12-arm64.zip`의 고정 SHA-256은 `df9cd531d4d42cfbb287f37ddbf7986c2c440ba7e8afa97967c38daf25595e4c`다. `VAULTA_DEVICE_PINNED_OFFLINE=PASS`와 종료 코드 0으로 실제 교체 및 원복을 판정한다. 다른 쌍은 `--pair`를 함께 지정한다. [고정 ZIP 업데이트 조건](updates.md#신뢰하는-zip-두-개로-오프라인-업데이트)
 - [ ] 실패한 검사의 시각·OS·빌드·이전 평가 여부·연결 상태·종료 코드와 가린 오류를 기록한다. 업데이트 검사가 실패해도 첫 실행과 UI 시험 결과는 별도로 기록한다. 검사 실패는 그대로 기록하고 정책 설정을 바꾸지 않는다.
 
 ### macOS 가상 머신에서 첫 실행 검증

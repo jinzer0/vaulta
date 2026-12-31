@@ -154,7 +154,10 @@ describe('M1 D05, D11 and D16 background regressions', () => {
       },
     },
     scripting: {
-      executeScript: async ({ args: [req] }: { args: [FormRequest | { phase: string }] }) => {
+      executeScript: async ({ args: [req] }: {
+        args: [FormRequest | { phase: string }]
+        target: { tabId: number }
+      }) => {
         if ('phase' in req) {
           if (req.phase === 'begin') {
             const options = {
@@ -291,6 +294,41 @@ describe('M1 D05, D11 and D16 background regressions', () => {
     nativeOps.length = 0
     const created = await send({ op: 'passkeyCreate', target: privateTab })
     assert.equal(nativeOps.includes('passkeyCreate'), false, 'Private passkey creation reached Native Messaging')
+    assert.ok(created.error)
+  })
+
+  test('cancels ordinary-window passkey registration when focus changes during the readiness check', async ({ mock }) => {
+    const otherTab = { ...loginTab, id: 9 }
+    const checkStarted = Promise.withResolvers<{ tabId: number; ready: boolean }>()
+    const releaseCheck = Promise.withResolvers<void>()
+    const { executeScript } = browser.scripting
+    mock.method(browser.scripting, 'executeScript', async (script: Parameters<typeof executeScript>[0]) => {
+      const frames = await executeScript(script)
+      const [request] = script.args
+      if ('phase' in request && request.phase === 'check') {
+        // Hold the page's ready result in flight while the browser changes tabs.
+        checkStarted.resolve({ tabId: script.target.tabId, ready: frames[0]?.result === 'ready' })
+        await releaseCheck.promise
+      }
+      return frames
+    })
+
+    const registration = send({ op: 'passkeyCreate', target: loginTab })
+    const check = await Promise.race([checkStarted.promise, registration.then(() => undefined)])
+    const focusedAtCheck = activeTab
+    const nativeStartedAtCheck = nativeOps.includes('passkeyCreate')
+    activeTab = otherTab
+    releaseCheck.resolve()
+    const created = await registration
+
+    assert.deepEqual(check, { tabId: loginTab.id, ready: true }, 'The approved tab must report ready')
+    assert.equal(focusedAtCheck, loginTab)
+    assert.equal(nativeStartedAtCheck, false)
+    assert.equal(
+      nativeOps.includes('passkeyCreate'),
+      false,
+      `Native passkeyCreate was called for approved tab ${loginTab.id} after focus moved to tab ${otherTab.id}`,
+    )
     assert.ok(created.error)
   })
 

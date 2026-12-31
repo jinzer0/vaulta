@@ -1,8 +1,25 @@
 import { spawn } from 'node:child_process'
+import { lookup } from 'node:dns/promises'
 import { once } from 'node:events'
-import { writeFileSync } from 'node:fs'
+import { readFileSync, writeFileSync } from 'node:fs'
+import { createInterface } from 'node:readline'
 import { strict as assert } from 'node:assert'
 import { setTimeout as sleep } from 'node:timers/promises'
+
+export function readFirefoxBiDiEndpoint(profile) {
+  let endpoint
+  try {
+    endpoint = JSON.parse(readFileSync(profile + '/WebDriverBiDiServer.json', 'utf8'))
+  } catch (error) {
+    if (error.code === 'ENOENT' || error instanceof SyntaxError) return undefined
+    throw error
+  }
+  const host = endpoint?.ws_host
+  const port = endpoint?.ws_port
+  assert.ok(['127.0.0.1', '::1', 'localhost'].includes(host), 'Expected a loopback host for BiDi')
+  assert.ok(Number.isInteger(port) && port > 0 && port <= 65535, 'Firefox reported an invalid port')
+  return 'ws://' + (host === '::1' ? '[::1]' : host) + ':' + port
+}
 
 // Use the stock browser's WebDriver BiDi server so the test exercises the
 // actual Gecko extension implementation, without a patched browser or driver.
@@ -24,15 +41,28 @@ export async function firefox({ profile, exe, extension, env, exercise, html, ho
   let socket
   const watchdog = setTimeout(() => child.kill(), 60000)
   try {
-    const addr = await new Promise((resolve, reject) => {
-      child.once('error', reject)
-      child.once('exit', () => reject(Error('Firefox startup failed')))
-      for (const out of [child.stdout, child.stderr])
-        out.on('data', (data) => {
-          const url = data.toString().match(/WebDriver BiDi listening on (ws:\/\/127\.0\.0\.1:\d+)/)
-          if (url) resolve(url[1])
-        })
-    })
+    let announced
+    for (const input of [child.stdout, child.stderr]) {
+      createInterface({ input }).on('line', (line) => {
+        const match = line.match(/^WebDriver BiDi listening on (ws:\/\/127\.0\.0\.1:\d+)\s*$/)
+        if (match) announced = match[1]
+      })
+    }
+    let addr
+    for (let attempt = 0; attempt < 200; attempt++) {
+      if (child.exitCode !== null || child.signalCode !== null) throw Error('Firefox startup failed')
+      addr = readFirefoxBiDiEndpoint(profile) ?? announced
+      if (addr) break
+      await sleep(100)
+    }
+    assert.ok(addr, 'Firefox did not report a BiDi endpoint')
+    if (new URL(addr).hostname === 'localhost') {
+      const addresses = await lookup('localhost', { all: true })
+      assert.ok(
+        addresses.length && addresses.every(({ address }) => ['127.0.0.1', '::1'].includes(address)),
+        'BiDi localhost resolution must stay on the loopback interface',
+      )
+    }
     socket = new WebSocket(addr + '/session')
     await once(socket, 'open')
     let id = 0

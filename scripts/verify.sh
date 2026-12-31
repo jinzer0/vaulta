@@ -69,7 +69,7 @@ check "Private attachment previews" scripts/test-preview.sh
 check "Swift" swift test --package-path apps/macos
 check "extension types" npm --prefix apps/extension run typecheck
 check "extension unit tests" npm --prefix apps/extension test
-check "Chrome test installer" node --test tests/browser-matrix/chrome.test.mjs
+check "browser matrix test adapters" node --test tests/browser-matrix/*.test.mjs
 check "extension bundles" npm --prefix apps/extension run build
 check "extension notices" check_extension_notices \
     apps/extension/.output/{chrome,firefox}-mv3/Third-Party-Notices.txt

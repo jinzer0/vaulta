@@ -23,6 +23,8 @@
 
 ### VoiceOver와 Auto-Type
 
+이번 M1에서는 소유자가 공증 빌드 2의 `Hidden` 표시를 확인했으며 추가 VoiceOver 음성 시험은 생략한다. [관측 기록](verification-results.md)
+
 - [ ] [VoiceOver](https://support.apple.com/guide/voiceover/vo2682/mac)를 켜고 실제 음성을 듣는다. 키보드만으로 ⌘K 빠른 검색 → 결과 선택 → 상세 → 편집 → 취소를 이동하며 포커스·레이블·오류를 확인한다. 가린 Password는 `Hidden`으로 들려야 한다. `Reveal` 전, `Hide` 후 또는 아래 승인창에서 합성 암호가 화면이나 음성으로 노출되면 실패로 기록한다.
 - [ ] TextEdit에서 빈 일반 텍스트 문서 `VA-A.txt`, `VA-B.txt`를 서로 다른 창에 열고 매회 비운다. Auto-Type이 허용된 그룹에 합성 로그인 하나를 만든다. Vaulta의 [손쉬운 사용 권한](https://support.apple.com/guide/mac-help/mh43185/mac)이 거부된 상태에서 상세 → `Auto-Type and actions` → `Find target windows`를 누른다. 권한 확인 안내가 나오고 대상 선택과 입력이 없어야 한다.
 - [ ] 시험 환경에서 Vaulta에만 권한을 허용한다. 편집에서 `Global sequence`를 `{USERNAME}{TAB}{PASSWORD}`로 두고 `Entry sequence`를 비워 저장한다. 다시 창을 찾아 `Auto-Type into…`에서 TextEdit의 PID와 A 제목을 확인해 선택한다. `Approve this action once?`에서 대상과 치환 전 순서를 확인하고 `Cancel`하면 두 문서 모두 비어 있어야 한다.

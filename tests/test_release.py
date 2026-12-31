@@ -5,6 +5,7 @@ import os
 import pathlib
 import platform
 import plistlib
+import re
 import shutil
 import subprocess
 import sys
@@ -99,7 +100,6 @@ class ReleaseTests(unittest.TestCase):
         self.assertIn(f"Digest differs from recorded notarized ZIP: {candidate}", result.stderr)
 
     def test_matrix_covers_all_ids_once(self):
-        import re
         plan = (ROOT / "docs/milestone-1.md").read_text()
         expected = []
         phase = None
@@ -121,7 +121,23 @@ class ReleaseTests(unittest.TestCase):
                      "Run scripts/verify.sh to build and check the bundles.")
 class BundleTests(unittest.TestCase):
     app = ROOT / "dist/Vaulta.app"
+    candidate = ROOT / "dist/candidate/Vaulta.app"
     output = ROOT / "apps/extension/.output"
+
+    def test_packaged_binaries_match_deployment_target(self):
+        components = ("MacOS/Vaulta", "Helpers/native-host", "Helpers/vaulta")
+        for bundle in (self.app, self.candidate):
+            with (bundle / "Contents/Info.plist").open("rb") as stream:
+                minimum = plistlib.load(stream)["LSMinimumSystemVersion"]
+            self.assertEqual(minimum, "14.0", str(bundle))
+            for component in components:
+                with self.subTest(bundle=bundle, component=component):
+                    binary = bundle / "Contents" / component
+                    architecture = subprocess.check_output(["/usr/bin/lipo", "-archs", binary], text=True)
+                    self.assertEqual(architecture.strip(), "arm64")
+                    commands = subprocess.check_output(["/usr/bin/vtool", "-show-build", binary], text=True)
+                    fields = dict(re.findall(r"(?m)^[ \t]*(platform|minos)[ \t]+(\S+)[ \t]*$", commands))
+                    self.assertEqual(fields, {"platform": "MACOS", "minos": minimum})
 
     def test_kdbx_writers_match_reviewed_matrix(self):
         writers = {"openvireo", "keepass", "keepassxcr"}

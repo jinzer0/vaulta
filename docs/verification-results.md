@@ -460,6 +460,13 @@ Vaulta 0.1.0 (빌드 1, arm64)의 최적화 후보 복사본을 Developer ID App
 - 배포 ZIP의 해시와 서명을 대조했다. 같은 번들의 CLI를 격리한 Release VaultService에 연결해 잘못된 설정과 입력, 만료된 금고 선택, 승인 및 읽기 전용 거부, 서비스 연결 실패, 틀린 비밀번호, 닫힌 출력 파이프를 재현했다. 종료 코드 2–7과 정해진 오류 문구가 일치했고 관측 가능한 표준 출력은 비어 있었다. 금고의 해시는 유지됐다.
 - 15개 CLI 프로세스와 공개 대조 표식을 낸 시험 서비스를 macOS 통합 로그에서 조회했다. 공개 표식은 수집됐고 합성 비밀 표식은 수집한 로그에서 발견되지 않았다. 합성 금고의 잠금 해제 승인 대기 중 `SIGABRT`로 중단한 시험 CLI의 PID와 macOS 충돌 보고서를 대조했다. 보고서에서 합성 비밀 표식이 발견되지 않았고 시험 보고서를 제거했다.
 
+## 배포 대상 메타데이터와 파일 사전 검증
+
+- 보관된 공증 ZIP 1–12의 SHA-256을 [기기 시험 도구](../scripts/test-device-offline.sh)에 고정한 값과 대조했다. 12개 앱의 Info.plist와 앱 본체 및 번들 도구 `native-host`·`vaulta`의 Mach-O 로드 명령을 확인했다. 세 실행 파일은 모든 빌드에서 arm64였고 Info.plist와 Mach-O의 최소 버전은 macOS 14.0이었다. macOS 14 실기기 실행은 별도다.
+- 개발용과 최적화 앱 양쪽에 같은 배포 대상 검사를 추가했다. 기존 로컬 번들은 통과했고, macOS 15.0을 최소 버전으로 링크한 합성 도우미를 넣은 시험용 사본은 해당 도우미의 불일치로 실패했다.
+- 11·12 오프라인 시험 키트의 외부 해시를 확인하고 재추출했다. `--check-kit --pair 11-12`에서 두 ZIP과 스크립트 네 개의 해시, 실행 권한 및 시험 도구를 점검했다. 빌드 12 앱 ZIP과 `51c8ad2`의 Chrome·Firefox 제출 ZIP은 번들 고지 바이트 대조를 통과했다.
+- `76ef8d7`의 일반 macOS 작업이 성공했다. Swift 57개, 배포 제어 114개, Playwright 49개와 제품 서비스 연동 7개가 통과했다. 일반 Playwright 작업은 환경 조건이 다른 시험 9개를 건너뛰었다. [일반 macOS 작업](https://github.com/jinzer0/vaulta/actions/runs/53049263962/job/164267346637)
+
 ## 공개 전에 남은 일
 
 1. [설계](security-design.md)와 [기술 선택](compatibility.md)의 검증 근거를 검토하고 [배포물별 재배포 조건과 고지](release.md)를 최종 확인한다. 빌드 3의 Apache-2.0 원문과 EFF 고지, macOS 의존성 292행의 고지가 해당 소스와 일치했다. `6d9c3a4`에서 Rolldown·Vite 고지를, `51f676d`에서 Public Suffix List의 플랫폼별 출처와 Go·Rust 표준 라이브러리 고지를 추가했다. 두 브라우저 빌드의 고지와 공증 빌드 4의 고지를 생성 결과와 바이트 단위로 대조했다. [확장의 Public Suffix List 원문](https://github.com/publicsuffix/list/blob/12c041cdee5e0c1f58bbb79e9b5bb8866d556023/public_suffix_list.dat) · [macOS의 Public Suffix List 원문](https://github.com/1Password/passkey-rs/blob/d619c62515ed34a62152393e2d341023726b4433/public-suffix/public_suffix_list.dat)

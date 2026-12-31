@@ -4,9 +4,10 @@
 
 ## 서명 ZIP 두 개로 실기기 확인
 
-- [ ] Apple Silicon Mac(macOS 14 이상)에 신뢰할 수 있는 휴대용 키트를 복사한다. 루트에 `Vaulta-0.1.0-build1-arm64.zip`, `Vaulta-0.1.0-build2-arm64.zip`, `SHA256SUMS.txt`를 두고 `scripts/`에 실행 가능한 `test-device-offline.sh`, `check-release.sh`, `test-signed-update.py`, `install-update.py`를 둔다.
+- [ ] Apple Silicon Mac(macOS 14 이상)에 신뢰할 수 있는 휴대용 키트를 복사한다. 기본 쌍은 `Vaulta-0.1.0-build1-arm64.zip`과 `Vaulta-0.1.0-build2-arm64.zip`이다. 빌드 3 → 4를 시험하려면 `Vaulta-0.1.0-build3-arm64.zip`과 `Vaulta-0.1.0-build4-arm64.zip`을 사용하고 아래 세 실행(`--check-kit`, `--stage`, 오프라인 검사)에 모두 `--pair 3-4`를 붙인다.
+- [ ] 키트 루트에 선택한 ZIP 두 개와 `SHA256SUMS.txt`를 두고 `scripts/`에 실행 가능한 `test-device-offline.sh`, `check-release.sh`, `test-signed-update.py`, `install-update.py`를 둔다. `SHA256SUMS.txt`에는 선택한 ZIP 두 개와 키트에 담긴 스크립트 네 개의 해시만 기록한다.
 - [ ] 키트 루트에서 `scripts/test-device-offline.sh --check-kit`을 실행해 `VAULTA_KIT_CHECK=PASS`를 확인한다. 연결을 끊기 전에도 가능한 파일·해시·환경 점검이다.
-- [ ] Wi-Fi·유선·VPN 등 모든 연결을 끊고 시험 내내 유지한다. 기본 경로 기록은 보조 증거로 사용한다. 첫 실행은 `scripts/test-device-offline.sh --stage`에서 `VAULTA_DEVICE_STAGE=PASS`를 확인한 뒤 출력된 두 앱을 Finder에서 각각 평소처럼 열어 기록한다. 이 모드는 먼저 Gatekeeper 평가를 실행하지 않는다. VoiceOver와 Auto-Type은 빌드 2에서 진행한다.
+- [ ] Wi-Fi·유선·VPN 등 모든 연결을 끊고 시험 내내 유지한다. 기본 경로 기록은 보조 증거로 사용한다. 첫 실행은 `scripts/test-device-offline.sh --stage`에서 `VAULTA_DEVICE_STAGE=PASS`를 확인한 뒤 출력된 두 앱을 Finder에서 각각 평소처럼 열어 기록한다. 이 모드는 먼저 Gatekeeper 평가를 실행하지 않는다. Auto-Type은 선택한 쌍의 상위 빌드(2 또는 4)에서 진행한다.
 - [ ] 이어서 `scripts/test-device-offline.sh`를 실행하고 각 실행의 `/private/tmp/vaulta-device-*/result.log`를 보관한다. `VAULTA_DEVICE_GATEKEEPER=PASS`는 명령줄 실행 평가 통과를 뜻한다. 자동 업데이트와 원복은 종료 코드 0과 마지막 `VAULTA_DEVICE_OFFLINE=PASS`를 함께 확인한다. 종료 결과가 없는 실행은 미완료로 기록한다. Finder 첫 실행은 위 단계에서 따로 기록한다.
 - [ ] 실패한 검사의 시각·OS·빌드·이전 평가 여부·연결 상태·종료 코드와 가린 오류를 기록한다. 업데이트 검사가 실패해도 첫 실행과 UI 시험 결과는 별도로 기록한다. 검사 실패는 그대로 기록하고 정책 설정을 바꾸지 않는다.
 

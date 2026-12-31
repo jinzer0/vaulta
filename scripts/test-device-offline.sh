@@ -26,11 +26,15 @@ import time
 import zipfile
 
 TEAM = "397452Z366"
-ARCHIVES = {
-    Path("Vaulta-0.1.0-build1-arm64.zip"):
-        "5bfeb844614d4e55713e3a62761be3925ebe96128544e6040507d89021a27135",
-    Path("Vaulta-0.1.0-build2-arm64.zip"):
-        "bb57aac2c22a5259fe3b339cd9ba6ef6468eb61de434768c4f4de68a1ee36ca4",
+ARCHIVE_PAIRS = {
+    "1-2": {
+        1: "5bfeb844614d4e55713e3a62761be3925ebe96128544e6040507d89021a27135",
+        2: "bb57aac2c22a5259fe3b339cd9ba6ef6468eb61de434768c4f4de68a1ee36ca4",
+    },
+    "3-4": {
+        3: "281f319c8b5e0b3e1d749854d21e46c689ea56d0cb862796b87ac7889944cfed",
+        4: "0abf4bff189c8330cc57ff2b4eaff5337c69552dfc72fd56b20599cf9af5b2ff",
+    },
 }
 GATE = Path("scripts/check-release.sh")
 UPDATE = Path("scripts/test-signed-update.py")
@@ -45,7 +49,7 @@ def require(ok, message):
         raise ValueError(message)
 
 
-def preflight(stage_only=False):
+def preflight(releases, stage_only=False):
     version = subprocess.check_output(["sw_vers", "-productVersion"], text=True).strip()
     build = subprocess.check_output(["sw_vers", "-buildVersion"], text=True).strip()
     arch = platform.machine()
@@ -60,7 +64,8 @@ def preflight(stage_only=False):
         subprocess.run(["xcrun", "--find", "stapler"], check=True, stdout=subprocess.DEVNULL)
     manifest = Path("SHA256SUMS.txt")
     require(not Path("scripts").is_symlink(), "Unexpected scripts symlink")
-    files = {str(path): path for path in [*ARCHIVES, *SCRIPTS]}
+    archive_digests = {path: digest for _, path, digest in releases}
+    files = {str(path): path for path in [*archive_digests, *SCRIPTS]}
     for path in [manifest, *files.values()]:
         require(not path.is_symlink() and path.is_file() and os.access(path, os.R_OK),
                 f"Missing or unsafe kit file: {path}")
@@ -81,8 +86,8 @@ def preflight(stage_only=False):
                 digest.update(chunk)
         actual = digest.hexdigest()
         require(actual == match[1].lower(), f"Digest mismatch: {path}")
-        if path in ARCHIVES:
-            require(actual == ARCHIVES[path], f"Digest differs from recorded notarized ZIP: {path}")
+        if path in archive_digests:
+            require(actual == archive_digests[path], f"Digest differs from recorded notarized ZIP: {path}")
         checked.add(path)
         print(f"SHA256 {actual}  {path}")
     for path in files.values():
@@ -150,9 +155,13 @@ def main():
                       help="Online-safe file, digest, host and tool checks only")
     mode.add_argument("--stage", action="store_true",
                       help="Extract quarantined apps for manual first launch without assessing them")
+    parser.add_argument("--pair", choices=ARCHIVE_PAIRS, default="1-2",
+                        help="Pinned old-new build pair (default: 1-2)")
     args = parser.parse_args()
+    releases = [(build, Path(f"Vaulta-0.1.0-build{build}-arm64.zip"), digest)
+                for build, digest in ARCHIVE_PAIRS[args.pair].items()]
     if args.check_kit:
-        preflight()
+        preflight(releases)
         print("VAULTA_KIT_CHECK=PASS")
         return
 
@@ -166,12 +175,13 @@ def main():
         print(NOTICE, file=log)
         try:
             with redirect_stdout(log):
-                preflight(stage_only=args.stage)
+                preflight(releases, stage_only=args.stage)
             phase = "initial routes"
             routes("before", log)
             phase = "ZIP extraction"
-            old, new = [extract(path, n, root, log) for n, path in enumerate(ARCHIVES, 1)]
-            paths = f"Build 1: {old}\nBuild 2: {new}"
+            apps = {build: extract(path, build, root, log) for build, path, _ in releases}
+            old, new = apps.values()
+            paths = "\n".join(f"Build {build}: {app}" for build, app in apps.items())
             print(paths, file=log, flush=True)
             print(paths, flush=True)
             if not args.stage:
@@ -181,7 +191,7 @@ def main():
                     check_launch_policy(app, log)
                 print("VAULTA_DEVICE_GATEKEEPER=PASS", file=log, flush=True)
                 print("VAULTA_DEVICE_GATEKEEPER=PASS", flush=True)
-                for build, app in enumerate((old, new), 1):
+                for build, app in apps.items():
                     phase = f"release validation for build {build}"
                     subprocess.run([GATE, app, TEAM], check=True, stdout=log,
                                    stderr=subprocess.STDOUT)

@@ -161,6 +161,16 @@ class UpdateTests(unittest.TestCase):
         self.assertFalse((self.root / "codesign.called").exists())
         self.assert_preserved()
 
+    def test_signed_smoke_can_select_one_scenario(self):
+        smoke = SCRIPT.with_name("test-signed-update.py")
+        # An invalid scenario must fail at argument parsing before opening either app.
+        result = subprocess.run([smoke, "Missing.app", "Candidate.app", TEAM,
+                                 "--scenario", "invalid"], capture_output=True, text=True)
+        self.assertEqual(2, result.returncode)
+        self.assertIn("invalid choice", result.stderr)
+        self.assertIn("upgrade", result.stderr)
+        self.assertIn("rollback", result.stderr)
+
     def test_real_codesign_rejects_ad_hoc_and_tampered_build(self):
         # Create a tiny Mach-O app without using the project build or a keychain identity.
         for name in ["Helpers/native-host", "Helpers/vaulta", "MacOS/Vaulta"]:

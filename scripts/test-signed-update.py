@@ -16,6 +16,7 @@ from unittest.mock import patch
 
 
 SCRIPT = Path(__file__).resolve().with_name("install-update.py")
+SCENARIOS = ("upgrade", "rollback")
 sys.dont_write_bytecode = True
 spec = importlib.util.spec_from_file_location("install_update", SCRIPT)
 update = importlib.util.module_from_spec(spec)
@@ -116,7 +117,7 @@ def exercise_rollback(installed, candidate, team, expected):
             "Rollback did not restore the original directory")
 
 
-def exercise(root, old, new, team):
+def exercise(root, old, new, team, scenarios):
     current, proposed = update.version(old), update.version(new)
     require(proposed[0] >= current[0] and proposed[1] > current[1],
             "Candidate needs a nondecreasing release and strictly higher build")
@@ -125,7 +126,7 @@ def exercise(root, old, new, team):
     update.copy_bundle(new, candidate)
     require(snapshot(candidate) == after, "Candidate copy differs from source")
 
-    for scenario in ("upgrade", "rollback"):
+    for scenario in scenarios:
         directory = root / scenario
         directory.mkdir()
         installed = directory / "Vaulta.app"
@@ -161,14 +162,16 @@ def main():
     parser.add_argument("original", type=Path, help="Signed and stapled lower-build .app")
     parser.add_argument("candidate", type=Path, help="Signed and stapled higher-build .app")
     parser.add_argument("team", help="Independently trusted Developer Team ID")
+    parser.add_argument("--scenario", choices=SCENARIOS, help="Run only this scenario (default: both)")
     args = parser.parse_args()
     if sys.platform != "darwin" or not re.fullmatch("[A-Z0-9]{10}", args.team):
         parser.error("Requires macOS and a ten-character Developer Team ID")
     old, new = map(update.bundle_path, (args.original, args.candidate))
     sources = {app: snapshot(app, source=True) for app in (old, new)}
+    scenarios = (args.scenario,) if args.scenario else SCENARIOS
     try:
         with tempfile.TemporaryDirectory(prefix="vaulta-signed-", dir="/private/tmp") as tmp:
-            exercise(Path(tmp).resolve(), old, new, args.team)
+            exercise(Path(tmp).resolve(), old, new, args.team, scenarios)
     finally:
         for app, original in sources.items():
             require(snapshot(app, source=True) == original, f"Source changed: {app}")

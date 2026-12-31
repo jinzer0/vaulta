@@ -37,6 +37,8 @@ scripts/install-update.py "/path/to/installed/Vaulta.app" "/path/to/candidate/Va
 scripts/test-signed-update.py "/path/to/build-1/Vaulta.app" "/path/to/build-2/Vaulta.app" "$EXPECTED_TEAM_ID"
 ```
 
+`--scenario upgrade` 또는 `--scenario rollback`을 붙이면 같은 배포 검사로 각 시나리오를 따로 실행할 수 있다. 각 실행은 자체 임시 설치 위치를 사용한다.
+
 - **정상 교체** · 실제 `install-update.py` 명령으로 빌드 1에서 빌드 2로 교체했다. 설치본의 전체 파일 내용과 권한이 공증된 빌드 2와 일치했고, Gatekeeper와 티켓 검사를 통과했다.
 - **교체 후 검사 실패** · 검증된 빌드 2가 설치 경로에 들어간 직후, 시험 코드가 해당 복사본의 `native-host` 한 바이트를 바꿨다. 실제 코드 서명 검사가 거부했고, 업데이트 도구가 같은 파일시스템의 교환을 되돌렸다. 빌드 1의 원래 설치 디렉터리 inode, 전체 파일 내용과 권한, 서명과 공증 티켓이 복원됐다.
 - **보존과 실행** · 두 시나리오에서 인접 합성 파일과 원래 배포본이 유지됐고 임시 작업 폴더는 정리됐다. 후속 실행에서 교체된 빌드 2와 복구된 빌드 1의 앱을 각각 시작했고, 각 앱의 로컬 IPC가 CLI에 잠긴 상태를 보고했다.

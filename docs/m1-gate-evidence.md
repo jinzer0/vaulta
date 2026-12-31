@@ -82,3 +82,8 @@
 ## Auto-Type 화면 잠금 재시험
 
 - 공증 빌드 10에서 실제 macOS 화면 잠금 전에 합성 입력 19자가 B에 전달됐다. 잠금 뒤 추가 입력이 없고 해제 뒤 공증 CLI에서 잠긴 금고를 확인했다. 같은 파일을 재열고 B의 연속 초점을 33.745초 관찰했다. 잠금 없는 1,200자 대조 실행은 26.738초였다. [검증 결과](verification-results.md) · [수신기와 판정 절차](../tests/macos-ui/README.md#auto-type-during-a-macos-screen-lock)
+
+## Firefox 비공개 창과 배포 고지
+
+- 설치된 Firefox 162.0.2의 정상 권한 화면에서 개발용 Vaulta의 비공개 창 사용을 허용했다. 실제 창 두 개의 개별 허용·채우기·설정 삭제를 확인했다. 스토어 서명 설치본의 검증은 계속 남아 있다. [브라우저 검증](browser-matrix.md#비공개-창)
+- 빌드 10의 plist에서 패키징 빌드 번호를 대조하고, 현재 앱·확장 ZIP 네 개를 소스와 해시로 기록했다. RE2JS 2.13.1의 패키지와 Git 태그, macOS MPL 데이터의 정확한 원문과 생성 테이블을 확인했다. [배포 고지 기록](verification-results.md#확장-배포-고지-검증)

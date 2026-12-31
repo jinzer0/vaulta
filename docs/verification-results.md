@@ -195,7 +195,20 @@ Vaulta 0.1.0 (빌드 1, arm64)의 최적화 후보 복사본을 Developer ID App
 
 별도 검토에서 공증 빌드 10 ZIP의 고지 리소스를 대조했다. 저장소 Apache-2.0 원문, 참조와 바이트가 일치하는 제품 고지 292개, EFF 고지, Rust 라이브러리 고지를 확인했다. Chrome·Firefox 제출용 ZIP은 보관한 해시와 일치했고, 각각의 7개 파일이 대응하는 로컬 빌드 출력과 일치했다. 두 확장의 고지는 저장소 생성기로 다시 생성한 결과와 일치했다. [배포 ZIP 자동 검사](release.md#무료-기능과-고지)로 세 ZIP을 다시 확인했다. 실제 스토어 서명본, 제출본별 소스 커밋 증명과 최종 재배포 검토는 남아 있다.
 
-RE2JS 2.13.1이 포함한 Unicode 17.0.0 데이터 및 Go `regexp`, Google RE2, Google RE2/J의 고지와 라이선스 원문을 Chrome·Firefox 제출용 ZIP에 포함했다. 두 ZIP의 일곱 파일을 이전 제출본과 비교해 `Third-Party-Notices.txt`만 바뀐 것을 확인했다. 재추출한 고지는 생성 결과와 바이트 단위로 일치했다. Chrome ZIP의 SHA-256은 `3d14b088095bd004831bac965152c5790eeb54e151767e00b51d49594162e7b3`, Firefox ZIP은 `077cbe60623e679955deee98d3e9bc53e12a162bb00cc270c4baef87764899cd`다. 배포 후보 앱의 고지는 공증 빌드 7의 추출본과 다시 대조했다. [고지 원문과 출처](../packaging/licenses/README.md)
+커밋 `5bf2c35`의 개발용 확장을 설치된 Firefox 162.0.2의 일회용 프로필에서 시험했다. Firefox 추가 기능 관리자의 비공개 창 권한을 정상 UI에서 허용했다. 실제 비공개 창 두 곳의 독립 승인, 합성 채우기, 로그인 저장·패스키 등록 조작 제한, 창 닫기와 연결 해제를 통과했고 임시 프로필을 삭제했다. [비공개 창 검증 범위](browser-matrix.md#비공개-창)
+
+공증 빌드 10 및 커밋 `5bf2c35`의 Chrome·Firefox 제출 ZIP 고지를 다시 대조했다. RE2JS 2.13.1의 npm 무결성 값, 설치 파일, Firefox 소스 ZIP 잠금 파일이 일치했고 npm의 소스 커밋과 상위 태그도 같았다. UniFFI 0.31.2의 로컬 크레이트 8개와 public-suffix 0.2.0의 소스 커밋은 공증 빌드의 고지에서 안내하는 커밋과 일치했다. 로그인 없이 두 Vaulta 커밋의 라이선스 원문과 확장 잠금 파일, 고지에서 안내하는 UniFFI 라이선스 원문을 받아 로컬 파일과 바이트 단위로 대조했다. [앱 라이선스](https://github.com/jinzer0/vaulta/blob/79485d812caabd532b73692f5db49c7ebd1d4450/LICENSE) · [확장 잠금 파일](https://github.com/jinzer0/vaulta/blob/5bf2c35e65848efcc6e459f2f55bd8949eb59d32/apps/extension/package-lock.json) · [의존성 소스 기록](../packaging/licenses/README.md)
+
+현재 로컬 후보와 제출용 ZIP을 아래 해시로 식별한다. 앱 빌드 10은 서명 전 패키징으로 `CFBundleVersion`에 `10`을 사용했다. 원본 `79485d8`의 plist 값은 `2`이며, 대조한 plist에서 달라진 필드는 이 값 하나였다.
+
+| ZIP | 소스 | SHA-256 |
+| --- | --- | --- |
+| macOS 공증 빌드 10 | `79485d8` | `7a43862da3d332b0a60f3f0162c54b9ac29e0d52e9d570f807f1523c1658b4b0` |
+| Chrome 제출용 | `5bf2c35` | `8a6d5ebcc0827bcfc24d13b15c3cb708ea013df753dcec70945ffc885d034aa5` |
+| Firefox 제출용 | `5bf2c35` | `1adac6250613dca50afc62fb601c0453c9ff35e4922b57ead2a221525f70bf59` |
+| Firefox 소스 | `5bf2c35` | `44c694f29d6f4de9b0038893202acca165d27e85f9d38273b411290ee64b8f3f` |
+
+이전 `m1-notices` 후보에 반영한 RE2JS 2.13.1이 포함한 Unicode 17.0.0 데이터 및 Go `regexp`, Google RE2, Google RE2/J의 고지와 라이선스 원문을 Chrome·Firefox 제출용 ZIP에 포함했다. 두 ZIP의 일곱 파일을 이전 제출본과 비교해 `Third-Party-Notices.txt`만 바뀐 것을 확인했다. 재추출한 고지는 생성 결과와 바이트 단위로 일치했다. Chrome ZIP의 SHA-256은 `3d14b088095bd004831bac965152c5790eeb54e151767e00b51d49594162e7b3`, Firefox ZIP은 `077cbe60623e679955deee98d3e9bc53e12a162bb00cc270c4baef87764899cd`다. 배포 후보 앱의 고지는 공증 빌드 7의 추출본과 다시 대조했다. [고지 원문과 출처](../packaging/licenses/README.md)
 
 라이선스 및 확장 빌드 시험 12개, 확장 단위 시험 10개, Playwright 46개가 통과했다. Firefox에서 Chromium 전용 8개를 건너뛰었다. 설치된 Firefox에서 네이티브 호스트와 `VaultService`도 연결했다. 브라우저 시험은 바이트가 동일한 이전 실행 파일에 대한 결과다. 스토어 서명과 최종 배포본 검증은 남아 있다. [브라우저 시험](browser-matrix.md)
 

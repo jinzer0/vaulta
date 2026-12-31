@@ -50,6 +50,8 @@ Firefox 매니페스트는 승인된 HTTPS 사이트 출처, 로그인 정보, �
 
 [백그라운드 자동 시험](../apps/extension/tests/policy.test.ts)은 비공개 창에서 금고 쓰기 요청이 호스트에 도달하기 전에 거부되는지, 승인한 창에서 채우기와 일반 창에서 저장이 가능한지 확인한다. [Chromium 팝업 시험](../apps/extension/tests/extension.spec.ts)은 시크릿 창 여부와 창 ID를 모의 입력해 실제 확장 UI의 조작 항목을 검사한다. 변경 후 Firefox 162.0.2 일반 창에서 공증 빌드 10 호스트와 페어링·저장·재열기·잠금이 통과했다.
 
+설치된 Firefox 162.0.2의 일회용 프로필에서 Vaulta 개발용 확장을 설치했다. 추가 기능 관리자의 비공개 창 설정이 기본 거부임을 확인한 뒤 Vaulta만 허용했다. 브라우저 API가 비공개 탭과 창으로 보고한 서로 다른 두 창에서 각각 별도로 허용해야 채우기가 가능했다. 두 창 모두 로그인 저장과 새 패스키 등록 조작이 없었고, 기존 패스키 로그인 조작은 표시됐다. 첫 창을 닫으면 그 창의 세션 설정만 삭제됐다. 새 비공개 창은 다시 기본 거부였고 연결을 해제한 뒤 페어링과 이력도 없었다. 시험 사본의 합성 HTTPS 사이트에만 자동화용 권한을 부여했고, 채우기 요청을 받은 호스트는 합성 시험용이었다. [Firefox 비공개 창 권한](https://support.mozilla.org/en-US/kb/extensions-private-browsing)
+
 ## 재현 방법
 
 macOS의 `/Applications/Firefox.app`과 저장소 내 `.tools/browser-matrix/` 아래의 `Google Chrome.app`, `Microsoft Edge.app`, `Brave Browser.app`, `Vivaldi.app` 중 시험할 것만 준비한다. 실행기는 번들 ID와 개발팀 ID를 `codesign`으로 검증하고 Gatekeeper 평가를 통과한 앱만 실행한다. 브라우저를 설치하거나 다운로드하지 않는다.

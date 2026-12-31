@@ -41,15 +41,13 @@ final class VaultaRecoveryUITests: XCTestCase {
             return control
         }
 
-        func click(_ name: String, line: UInt = #line) {
-            XCTContext.runActivity(named: "Click " + name) { _ in
-                let control = app.buttons.matching(NSPredicate(
-                    format: "label == %@ OR title == %@ OR identifier == %@", name, name, name
-                )).firstMatch
+        func readyButton(_ name: String, in buttons: XCUIElementQuery, line: UInt = #line) -> XCUIElement {
+            XCTContext.runActivity(named: "Resolve button " + name) { _ in
+                let control = buttons[name]
                 XCTAssertTrue(control.waitForExistence(timeout: 15), "Expected \(name)", line: line)
                 XCTAssertTrue(control.wait(for: \.isEnabled, toEqual: true, timeout: 10), line: line)
                 XCTAssertTrue(control.wait(for: \.isHittable, toEqual: true, timeout: 10), line: line)
-                control.click()
+                return control
             }
         }
 
@@ -175,20 +173,20 @@ final class VaultaRecoveryUITests: XCTestCase {
             XCTAssertEqual(try Data(contentsOf: second), untouched)
         }
 
-        click("Discard draft and review backups…")
-        click("Discard")
+        readyButton("Discard draft and review backups…", in: app.sheets.buttons).click()
+        readyButton("Discard", in: app.buttons).click()
         visible("Backups & recovery")
         visible(newer)
         visible(target).click()
         let restore = visible("Restore…")
-        click("Restore…")
-        click("Restore")
+        readyButton("Restore…", in: app.sheets.buttons).click()
+        readyButton("Restore", in: app.buttons).click()
         XCTAssertTrue(restore.waitForNonExistence(timeout: 30))
         XCTAssertEqual(try Data(contentsOf: first), prior)
         XCTAssertEqual(try Data(contentsOf: second), untouched)
 
         lock()
-        click("Second")
+        readyButton("Second", in: app.buttons).click()
         visible("vault.search")
         verify("OtherLogin", secret: "FixtureOther91")
         lock()

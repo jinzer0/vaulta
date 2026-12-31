@@ -46,7 +46,7 @@
 
 ### 공증 빌드 12 합성 베타 자료
 
-앱 ZIP과 함께 `Vaulta-M1-build12-synthetic-beta.zip`을 준비한다. 합성 자료 ZIP의 SHA-256은 `9b1064dfd2ff17c51c63964e47abe5fe90f8405deb9499bef545378f63b3c738`이다. 압축을 푼 뒤 `Vaulta-M1-Synthetic-Beta`에서 `shasum -a 256 -c SHA256SUMS.txt`를 실행한다. `README.md`의 두 시험 금고, PDF·TXT, 복원 절차를 사용하고 `Results.md` 사본에 관측값과 도움받은 단계를 기록한다. 다시 시작할 때는 ZIP을 새 디렉터리에 푼다. 앱과 확장 출처는 [배포 후보 기록](verification-results.md#공증-빌드-12와-확장-제출본의-재배포-고지)과 [최신 확장 제출본](verification-results.md#분할-otp-수정과-확장-제출본)에 있다.
+앱 ZIP과 함께 `Vaulta-M1-build12-synthetic-beta.zip`을 준비한다. 합성 자료 ZIP의 SHA-256은 `9b1064dfd2ff17c51c63964e47abe5fe90f8405deb9499bef545378f63b3c738`이다. 압축을 푼 뒤 `Vaulta-M1-Synthetic-Beta`에서 `shasum -a 256 -c SHA256SUMS.txt`를 실행한다. `README.md`의 두 시험 금고, PDF·TXT, 복원 절차를 사용하고 `Results.md` 사본에 관측값과 도움받은 단계를 기록한다. 다시 시작할 때는 ZIP을 새 디렉터리에 푼다. 앱과 확장 출처는 [배포 후보 기록](verification-results.md#공증-빌드-12와-확장-제출본의-재배포-고지)과 [최신 확장 제출본](verification-results.md#firefox-기본-포트-수정과-확장-제출본)에 있다.
 
 ## 시험 순서와 통과 기준
 

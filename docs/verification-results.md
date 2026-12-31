@@ -327,6 +327,7 @@ Vaulta 0.1.0 (빌드 1, arm64)의 최적화 후보 복사본을 Developer ID App
 - 정식 Firefox 162.0.2에서 포트를 명시하지 않은 HTTPS 주소는 실제 Basic 요청의 `challenger.port`를 `-1`로 보고했다. 이전 제출본은 이 요청을 무시했고 Vaulta 승인 요청도 생기지 않았다. 수정 커밋 `51c8ad2`는 같은 HTTPS 출처의 기본 포트에서만 이 값을 허용한다. 명시한 다른 포트, 탭·출처·프레임·서버 비교는 유지한다.
 - 수정 전 새 포트 회귀 시험이 실패했다. 수정 후 확장 단위 시험 23개, Playwright 시험 49개와 타입 검사가 통과했다. Playwright 시험 9개는 환경 조건에 따라 건너뛰었다. 새 Firefox 제출 ZIP으로 기본 포트의 `401`에 공증 빌드 12 호스트가 연결됐고, 시험 서비스가 승인한 뒤 인증된 `200` 응답을 한 번 받았다. 별도 비기본 포트에서 Firefox 승인·거부·취소·만료와 캐시·다른 포트 확인을 통과했다. 같은 배치의 Chrome 제출 ZIP도 승인·거부·취소와 캐시 확인을 통과했다. 일회용 프로필은 시험 사이트 권한을 미리 설정했다.
 - 수정 커밋의 Firefox 소스 ZIP을 풀어 잠금 파일로 의존성을 설치했다. Chrome·Firefox 제출본을 한 번씩 빌드하고 ZIP 무결성·고지를 검사했다. 런타임은 이전 제출본과 비교해 `background.js`가 달랐다. 소스 ZIP의 저장소 파일 49개와 커밋 기록을 원본 소스와 대조했다.
+- `be5870b`의 GitHub Actions 일반 macOS와 UI 작업이 모두 통과했다. 일반 작업에서 승인창 포커스 회귀를 포함한 Swift 57개, 배포 제어 112개, Playwright 49개와 서비스 연동 7개가 통과했다. Playwright 9개는 환경 조건에 따라 건너뛰었다. UI 작업은 다크 모드, 라이트 모드, 저장 실패 후 백업 복구 XCUITest 3개를 모두 통과했다. [일반 macOS](https://github.com/jinzer0/vaulta/actions/runs/53033491476/job/164215442773) · [macOS UI](https://github.com/jinzer0/vaulta/actions/runs/53033491476/job/164215443004)
 
 | 제출본 | SHA-256 |
 | --- | --- |
@@ -341,7 +342,7 @@ Vaulta 0.1.0 (빌드 1, arm64)의 최적화 후보 복사본을 Developer ID App
 - 공증 빌드 12의 번들 호스트·CLI와 이 Mac의 OpenSSH를 Release VaultService의 전용 Unix 소켓으로 연결했다. 프로세스의 IPv4와 IPv6 TCP 송신 차단을 확인했다. 페어링한 브라우저 채우기·CLI 조회·SSH 서명 승인이 대기 중일 때 서비스를 잠갔다가 다시 열었다. 이전 요청은 빈 출력 또는 거부로 끝났고 새 페어링이나 새 승인으로만 다시 동작했다.
 - 새 Chrome 제출 ZIP과 같은 서명 호스트의 서비스 연동 시험 7개도 통과했다. 시험 서비스에서 승인한 채우기 응답이 브라우저에 도달하기 전에 금고를 잠갔다가 다시 열었을 때 이전 응답은 폐기됐다. 실제 AppKit 승인창을 통한 이 경합은 별도 시험이다.
 - 같은 공증 CLI로 2 MiB 합성 첨부가 파이프에 출력되는 동안 격리 서비스에서 잠금·재인증을 세 번 수행했다. 이전 프로세스가 내보낸 합성 데이터는 4–8 KiB였으며 파이프와 당시 진행 중인 청크의 범위로 제한됐다. 세 번 모두 종료 코드 3으로 멈췄고, 새 승인으로 재실행하면 2 MiB 전체가 원본과 일치했다. 금고 해시는 유지됐다. 실제 앱 메뉴로 출력 중 잠그는 시험은 남아 있다.
-- `49dfdc0`의 GitHub Actions macOS UI 작업에서 `testDarkWorkspace`, `testLightWorkspace`, `testFailedSaveAndBackupRecovery`가 모두 통과했다. [macOS UI 작업](https://github.com/jinzer0/vaulta/actions/runs/53032475081/job/164212035108)
+- `49dfdc0`의 GitHub Actions 일반 macOS와 UI 작업이 모두 통과했다. UI 로그에서 `testDarkWorkspace`, `testLightWorkspace`, `testFailedSaveAndBackupRecovery`를 확인했다. [CI 실행](https://github.com/jinzer0/vaulta/actions/runs/53032475081)
 
 ## 공증 빌드 12의 Git 서명과 SSH 인증서
 

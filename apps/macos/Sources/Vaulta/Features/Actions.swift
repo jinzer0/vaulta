@@ -42,7 +42,13 @@ private struct Target: Identifiable, AutoTypeTarget {
     }
 
     func activate() -> Bool {
-        guard !app.isTerminated, app.activate(options: []) else { return false }
+        guard !app.isTerminated else { return false }
+        let frontmost = NSWorkspace.shared.frontmostApplication
+        if !app.isActive || frontmost != app {
+            guard NSApp.isActive, frontmost == .current else { return false }
+            NSApp.yieldActivation(to: app)
+            guard app.activate(from: .current, options: []) else { return false }
+        }
         AXUIElementPerformAction(window, kAXRaiseAction as CFString)
         return true
     }

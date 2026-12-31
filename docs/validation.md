@@ -91,7 +91,7 @@ Playwright의 Firefox 프로젝트는 폼과 페이지 함수를 실행하고 Ch
 | 3 | D01 | 브라우저별 로그인·저장 | [서명된 설치본 시험](browser-matrix.md) Firefox·Chrome·Edge·Brave·Vivaldi의 제품 호스트에서 로그인·가입·변경·OTP·재열기 확인. [공증 빌드 7 호스트](verification-results.md)로 Chromium과 설치된 Firefox의 서비스 시험 재통과. [공증 빌드 10의 AppKit 승인창](browser-matrix.md#공증-앱의-실제-승인창)에서 Firefox 로그인·가입 저장·재열기 확인. [공증 빌드 12](verification-results.md#공증-빌드-12와-firefox-기본-설정)에서 Firefox와 Chrome 실제 툴바의 페어링·채우기 승인과 거부·닫기 취소 통과 | 스토어 배포와 나머지 브라우저의 실제 앱 승인창 확인 |
 | 3 | D03 | Native Messaging 인증 | [`browser_approval_and_revocation`][native] 미페어링·해제·이전 토큰 거부. [Chromium 통합 시험][service] 재시작 후 이전 승인 거부와 재페어링. [공증 빌드 7 호스트](verification-results.md)로 받아 둔 정상 응답을 잠금·재인증 후 돌려줘도 입력되지 않음. [공증 빌드 10과 Firefox](browser-matrix.md#공증-앱의-실제-승인창)에서 실제 채우기 거부, 앱 잠금과 재페어링 확인 | 최종 스토어 설치본의 연결·승인·해제 확인 |
 | 3 | D04 | 여러 계정 제안 | [inline chooser uses trusted keyboard selection][forms] 검색 후 두 번째 계정 선택 | [공증 빌드 10과 정식 Chrome](browser-matrix.md#공증-앱의-실제-승인창)에서 동명 계정의 선택값 확인. 스토어 설치본 재시험 필요 |
-| 3 | D05 | 다단계 로그인 | [폼 시험][forms] 사용자명·비밀번호 분리 입력. [Chromium 통합 시험][service] 페이지 이동 후 같은 탭·출처에서 이전 계정이 첫 후보로 유지됨. [빌드 12 호스트와 정식 Chrome](verification-results.md#공증-빌드-12와-firefox-기본-설정)에서 사용자명·비밀번호가 분리된 두 페이지의 선택 계정 유지 확인. [확장 백그라운드 시험][policy] 시험 시계에서 119,999 ms까지 선택 유지, 120,000 ms에 선택만 만료 | 다른 브라우저의 실제 페이지 이동과 실시간 계정 선택 만료 |
+| 3 | D05 | 다단계 로그인 | [폼 시험][forms] 사용자명·비밀번호 분리 입력. [빌드 12 호스트와 정식 Chrome](verification-results.md#공증-빌드-12와-firefox-기본-설정)에서 두 페이지의 계정 유지, 선택 110.3초 유지와 121.2초 만료 확인. [확장 백그라운드 시험][policy] 시험 시계에서 119,999 ms까지 선택 유지, 120,000 ms에 선택만 만료 | 다른 브라우저의 실제 페이지 이동과 실시간 계정 선택 만료 |
 | 3 | D06 | 신규 저장·변경 승인 | [팝업][popup]을 열면 신규·변경 폼을 감지해 저장이나 업데이트 제안. 입력 변경 시 중단. [서비스 시험][service] 확인 후 재열기 대조. [공증 빌드 11과 Chrome](browser-matrix.md#공증-앱의-실제-승인창)에서 실제 승인 대기 중 팝업 종료 및 신규·변경 거부 시 원본 보존, 승인 후 저장 확인 | 사이트 제출 완료 여부는 감지하지 않음. 비밀번호가 그대로인 일반 로그인도 사용자명이 일치하면 업데이트를 제안할 수 있음 |
 | 3 | D07 | 생성값 삽입·저장 | [Chromium 통합 시험][service] 가입·변경 양쪽에서 생성값을 삽입하고 승인 후 별도 프로세스가 금고를 다시 열어 채운 값 대조. [공증 빌드 10과 Firefox](browser-matrix.md#공증-앱의-실제-승인창)에서 가입 생성·실제 저장 거부와 승인·금고 재열기 뒤 값 대조. 공증 빌드 11과 정식 Chrome의 실제 툴바 팝업·승인창으로 가입과 변경의 생성값을 재열기 후 대조 | 스토어 서명 설치본에서 최종 확인 |
 | 3 | D08 | 카드·신원·주소 | [Chromium 통합 시험][service] 제품 KDBX의 카드·신원·주소 항목 중 선택한 필드만 요청하고 다른 입력값 유지 | Firefox와 실제 툴바에서 같은 동작 확인 |
@@ -106,7 +106,7 @@ Playwright의 Firefox 프로젝트는 폼과 페이지 함수를 실행하고 Ch
 | 3 | D19 | 패스키 등록·로그인·삭제 | [협력 페이지와 SimpleWebAuthn 검증][rp] ES256·EdDSA 등록과 로그인, 잘못된 RP·영구 삭제 후 인증 거부 | [협력 규약](../apps/extension/tests/passkeys.md) 전용. 일반 사이트의 WebAuthn 호출 연동 미지원 |
 | 3 | D20 | 패스키 암호화 백업 | [브라우저와 서버 검증][rp] 암호화된 내보내기 파일을 새 프로세스로 열어 같은 RP에 로그인하고 PRF 결과 대조 | 새 Mac에서 외부 RP와 재현 |
 | 3 | D22 | WebAuthn PRF·알고리즘 | [`webauthn_prf_known_answers`][passkeys] 기준값 대조. [로컬 RP][rp] 미지원 알고리즘과 지원 순서 협상 및 복원 후 PRF 검증 | 외부 상호 운용 시험과 추가 표준 벡터 확인. 필수 사용자 검증 요청은 거부 |
-| 3 | E08 | 분할 OTP와 만료 | [OTP single, split and stale][forms] 한 칸·여섯 칸 입력과 만료 거부. [Chromium 통합 시험][service] 실제 금고의 OTP 채우기. [공증 빌드 12와 정식 Chrome](verification-results.md#공증-빌드-12와-firefox-기본-설정)의 실제 승인에서 만료 응답 거부, 새 코드에 대한 여섯 칸 입력, 팝업 닫기와 출처 전환에 따른 승인 취소와 미입력 확인 | 쓰기 도중 만료 경합과 다른 브라우저 재시험 |
+| 3 | E08 | 분할 OTP와 만료 | [OTP single, split and stale][forms] 한 칸·여섯 칸 입력과 만료 거부. [공증 빌드 12와 정식 Chrome](verification-results.md#공증-빌드-12와-firefox-기본-설정)의 승인 만료·팝업 닫기·출처 전환 확인. [확장 커밋 `970ff15`](verification-results.md#분할-otp-수정과-확장-제출본)에서 쓰기 도중 만료 후 값 복원과 만료 자동 제출 차단을 Chromium·Firefox 회귀 시험으로 확인 | 다른 브라우저와 스토어 설치본에서 앱 연동 재시험 |
 
 ## 4 · [개발자 도구 #6](https://github.com/jinzer0/vaulta/issues/6)
 

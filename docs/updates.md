@@ -55,6 +55,10 @@ scripts/test-signed-update.py "/path/to/build-1/Vaulta.app" "/path/to/build-2/Va
 
 공증 빌드 6→7에서도 정상 교체와 교체 직후 `native-host` 변조에 따른 빌드 6 원복을 확인했다. 교체 실패 시험에서 기존 설치의 inode·바이트·권한과 인접 금고가 복원됐고 두 원본 ZIP의 재추출본도 보존됐다.
 
+별도 시험에서는 업데이트 프로세스와 그 자식 프로세스의 네트워크만 차단했다. 빌드 6의 공증 티켓 검사에서 `stapler validate`가 종료 코드 68을 반환해 교체 전에 중단됐다. 빌드 6의 inode·바이트·권한, 빌드 7 후보와 인접 시험 파일이 보존됐다. 이 시험에서 Mac 전체의 연결은 유지됐다. 새 환경의 오프라인 설치·교체·원복에는 별도 실측이 필요하다.
+
+Apple은 첨부한 티켓을 Gatekeeper가 오프라인에서 사용할 수 있다고 설명한다. 공증 도구의 CloudKit 접근도 별도로 명시한다. 따라서 Finder 첫 실행의 Gatekeeper 판정과 현재 업데이트 도구의 `stapler validate` 결과를 각각 기록한다. [Apple 공증 절차](https://developer.apple.com/documentation/security/customizing-the-notarization-workflow) · [Apple 배포 시험 안내](https://developer.apple.com/documentation/xcode/packaging-mac-software-for-distribution)
+
 ## 네트워크가 차단된 경우
 
 같은 Mac에서 업데이트 시험 프로세스와 자식의 네트워크 접근을 차단했다. 기존 앱의 `stapler validate`가 CloudKit 조회 중 오류 68로 종료되어 교체 전에 중단됐다. 배포 검사에서 오류가 난 단계와 종료 코드를 표시한다.

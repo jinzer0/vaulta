@@ -271,11 +271,26 @@ fi
                   "-[VaultaUITests.VaultaUITests testDarkWorkspace] : ")
         passed = header.replace("testDarkWorkspace", "testLightWorkspace")
         click = 'Failed to click "private value" TextField: '
+        coordinate_click = 'Failed to click at {42.0, 18.0}: '
         for message, suffix in [
                 (click + "Failed to get matching snapshot: private query", " [snapshot]"),
                 ("Failed to get matching snapshot: No matches found for private query", " [no-match]"),
                 (click + "No matches found for Elements matching private", " [no-match]"),
                 (click + "Failed to get a hit point for private element", " [hit-point]"),
+                (click + "Unable to synthesize event <private event>, "
+                 "remote interface does not have this capability.", " [event-synthesis]"),
+                (coordinate_click + "Pointer events are not supported for this device.",
+                 " [no-ui-support]"),
+                ("Device is not configured for UI testing - use of XCUIApplication is not "
+                 "supported. This can happen when XCUIApplication is used in a unit test "
+                 "bundle instead of a UI test bundle.", " [no-ui-support]"),
+                (click + "Failed to compute hit point for private element: private reason",
+                 " [hit-point]"),
+                ("Unable to perform click on private element: visible frame is empty, "
+                 "which may happen if the element is offscreen.", " [hit-point]"),
+                (click + "Invalid event synthesis frame {{0, 0}, {0, 0}} for private element, "
+                 "please file a bug", " [hit-point]"),
+                (click + "Unexpected private diagnostic: Unable to synthesize event <private>", ""),
                 ("XCTAssertTrue failed - No matches found for private", "")]:
             with self.subTest(suffix=suffix):
                 payload = "\n".join([passed + click + "No matches found",

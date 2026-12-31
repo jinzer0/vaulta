@@ -1,7 +1,73 @@
 import AppKit
+import ApplicationServices
 import XCTest
 
 final class VaultaRecoveryUITests: XCTestCase {
+    // Let XCTest attribute click failures to the individual confirmation site.
+    @MainActor
+    private func confirmationButton(in app: XCUIApplication, title: String, action: String, cancel: String,
+                                    line: UInt = #line) -> XCUIElement? {
+        let modalScopes = [app.alerts, app.dialogs, app.sheets].flatMap { scope in
+            [scope.matching(identifier: title), scope.containing(.staticText, identifier: title)]
+        }
+        let candidates = modalScopes + [app.windows.matching(identifier: title)]
+        let trusted = AXIsProcessTrusted() // Checks trust without prompting.
+        let clock = ProcessInfo.processInfo
+        let deadline = clock.systemUptime + 15
+        while true {
+            let expired = clock.systemUptime >= deadline
+            if app.state == .runningForeground, let scope = candidates.first(where: { $0.count > 0 }) {
+                guard scope.count == 1 else {
+                    XCTFail("Multiple confirmation dialogs for \(title).", line: line)
+                    return nil
+                }
+                let actions = scope.element.buttons.matching(identifier: action)
+                let cancels = scope.element.buttons.matching(identifier: cancel)
+                let button = actions.firstMatch
+                if actions.count == 1, cancels.count == 1, button.isEnabled {
+                    // Native alerts can reject XCTest clicks even when the button is hittable.
+                    if trusted, !expired, let result = pressNativeConfirmation(action, at: button.frame) {
+                        // An error can follow delivery of AXPress.
+                        XCTAssertEqual(result, .success, "AXPress failed for \(action) in \(title).", line: line)
+                        return nil
+                    }
+                    if (!trusted || expired), button.isHittable, app.state == .runningForeground { return button }
+                }
+            }
+            if expired { break }
+            RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.1))
+        }
+        XCTFail("Could not confirm \(action) in \(title).", line: line)
+        return nil
+    }
+
+    @MainActor
+    private func pressNativeConfirmation(_ action: String, at frame: CGRect) -> AXError? {
+        func attribute<T>(_ element: AXUIElement, _ name: String) -> T? {
+            var value: CFTypeRef?
+            guard AXUIElementCopyAttributeValue(element, name as CFString, &value) == .success else { return nil }
+            return value as? T
+        }
+
+        let running = NSRunningApplication.runningApplications(withBundleIdentifier: "dev.vaulta.experimental.uitest")
+            .filter { !$0.isTerminated }
+        guard running.count == 1, let target = running.first,
+              NSWorkspace.shared.frontmostApplication == target, !frame.isEmpty,
+              frame.midX.isFinite, frame.midY.isFinite else { return nil }
+        let pid = target.processIdentifier
+        let app = AXUIElementCreateApplication(pid)
+        // Cross-check the Accessibility hit against the same exact XCTest button.
+        var hit: AXUIElement?
+        var buttonPID: pid_t = 0
+        guard AXUIElementCopyElementAtPosition(app, Float(frame.midX), Float(frame.midY), &hit) == .success,
+              let button = hit, attribute(button, kAXRoleAttribute) as String? == kAXButtonRole,
+              attribute(button, kAXTitleAttribute) as String? == action,
+              attribute(button, kAXEnabledAttribute) as Bool? == true,
+              AXUIElementGetPid(button, &buttonPID) == .success, buttonPID == pid,
+              !target.isTerminated, NSWorkspace.shared.frontmostApplication?.processIdentifier == pid else { return nil }
+        return AXUIElementPerformAction(button, kAXPressAction as CFString)
+    }
+
     @MainActor
     func testFailedSaveAndBackupRecovery() throws {
         continueAfterFailure = false
@@ -173,9 +239,7 @@ final class VaultaRecoveryUITests: XCTestCase {
         }
 
         review.click()
-        let discard = app.buttons.matching(identifier: "Discard").firstMatch
-        XCTAssertTrue(discard.waitForExistence(timeout: 15))
-        discard.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).click()
+        confirmationButton(in: app, title: "Discard unsaved changes?", action: "Discard", cancel: "Keep editing")?.click()
         XCTAssertTrue(controls.matching(identifier: "Backups & recovery").firstMatch.waitForExistence(timeout: 30))
         XCTAssertTrue(controls.matching(identifier: newer).firstMatch.waitForExistence(timeout: 30))
         let row = controls.matching(identifier: target).firstMatch
@@ -185,9 +249,7 @@ final class VaultaRecoveryUITests: XCTestCase {
         XCTAssertTrue(restore.waitForExistence(timeout: 15))
         XCTAssertTrue(restore.wait(for: \.isEnabled, toEqual: true, timeout: 10))
         restore.click()
-        let confirm = app.buttons.matching(identifier: "Restore").firstMatch
-        XCTAssertTrue(confirm.waitForExistence(timeout: 15))
-        confirm.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).click()
+        confirmationButton(in: app, title: "Restore the selected version?", action: "Restore", cancel: "Cancel")?.click()
         XCTAssertTrue(restore.waitForNonExistence(timeout: 30))
         XCTAssertEqual(try Data(contentsOf: first), prior)
         XCTAssertEqual(try Data(contentsOf: second), untouched)

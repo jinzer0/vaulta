@@ -69,7 +69,23 @@ if status or case_count != len(expected) or any(tests.get(name) != "Passed" for 
             return " [snapshot]"
         if message.startswith("no matches found"):
             return " [no-match]"
-        if message.startswith("failed to get a hit point"):
+        # Match fixed XCTest action reasons. The element and event descriptions are private.
+        if message.startswith("unable to synthesize event "):
+            return " [event-synthesis]"
+        if message.startswith((
+            "pointer events are not supported for this device.",
+            "device is not configured for ui testing - use of xcuiapplication is not supported.",
+        )):
+            return " [no-ui-support]"
+        if message.startswith((
+            "failed to get a hit point",
+            "failed to compute hit point for ",
+            "invalid event synthesis frame ",
+        )):
+            return " [hit-point]"
+        if message.startswith("unable to perform click on ") and message.endswith(
+            ": visible frame is empty, which may happen if the element is offscreen."
+        ):
             return " [hit-point]"
         return ""
 

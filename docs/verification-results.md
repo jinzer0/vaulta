@@ -124,7 +124,7 @@ Vaulta 0.1.0 (빌드 1, arm64)의 최적화 후보 복사본을 Developer ID App
 - **실제 APFS 공간 부족 GUI 시험 통과** · XCTest의 자체 임시 홈에서 신호를 주고받고 외부 프로세스가 전용 128 MiB APFS 볼륨에서 실제 `ENOSPC`를 확인했다. 앱은 공간 확보 후 다시 저장하라는 메시지를 표시했다. 실패 전후 암호화 파일의 바이트와 inode가 같았고 편집 초안이 유지됐다. 공간 확보 후 재저장, 잠금, 금고 재열기와 저장한 항목 검색을 모두 확인했다. 시험 종료 코드는 0이었다. 입력 소스를 원래대로 돌리고 전용 볼륨을 분리했다.
 - **공간 부족 GUI 회귀 시험 자동화** · `febbc22`에서 `scripts/test-disk-full.sh --apfs --ui`를 추가했다. 최종 코드를 이 Mac에서 실행해 `testRealAPFSSpaceFailureAndRetry()`가 통과했고, 확인한 시험 이미지만 분리한 뒤 입력 소스를 복원했다. 기본 HFS+ 시험과 로그·볼륨 연결 시험 16개도 통과했다. 기본 UI 실행은 기존 세 케이스를 선택한다.
 - **원격 XCUITest 3개 통과** · `f8ce784`의 macOS 15·Xcode 26.3에서 실제 라이트, 다크, 저장 실패와 백업 복구 시험을 모두 통과했다. XCTest 없이 실행하는 확인창 선택 회귀 시험도 통과했다. [UI 작업](https://github.com/jinzer0/vaulta/actions/runs/52989278193/job/164067476437)
-- **공증 빌드 7의 APFS UI 시험 준비** · `scripts/test-disk-full.sh --apfs --ui --exact-app`으로 서명된 앱을 번들 URL로 열도록 했다. Xcode의 `build-for-testing`으로 해당 시험을 컴파일했다. 전용 APFS 이미지를 붙인 별도 시험에서 Xcode 실행을 기록용 스텁으로 바꾸고 실제 공증 번들 경로, APFS 장치와 지정한 한 시험의 인자 전달, 이미지 분리 및 앱 서명 유지를 확인했다. 같은 Mac에서 실제 APFS·HFS+의 비GUI 저장·재시도·원복도 통과했다. 공증 앱의 GUI 실행은 실기기 시험에 남아 있다. [시험 명령](../tests/macos-ui/README.md)
+- **공증 빌드 7의 APFS UI 시험 준비** · `scripts/test-disk-full.sh --apfs --ui --exact-app 경로`로 서명된 앱을 번들 URL로 열도록 했다. Xcode의 `build-for-testing`으로 해당 시험을 컴파일했다. 전용 APFS 이미지를 붙인 별도 시험에서 Xcode 실행을 기록용 스텁으로 바꾸고 실제 공증 번들 경로, APFS 장치와 지정한 한 시험의 인자 전달, 이미지 분리 및 앱 서명 유지를 확인했다. 같은 Mac에서 실제 APFS·HFS+의 비GUI 저장·재시도·원복도 통과했다. 공증 앱의 GUI 실행은 실기기 시험에 남아 있다. [시험 명령](../tests/macos-ui/README.md)
 - **APFS GUI 시험을 추가한 뒤 원격 XCUITest 재통과** · `c71f877`에서 기본 UI 작업은 실제 라이트, 다크, 저장 실패와 백업 복구 시험 세 건을 다시 통과했다. 확인창 선택 회귀 시험도 통과했다. APFS 공간 부족 GUI 시험은 앞서 이 Mac의 별도 실행으로 확인했다. [UI 작업](https://github.com/jinzer0/vaulta/actions/runs/52992546353/job/164078527808)
 - **같은 커밋의 일반 CI 통과** · `c71f877`의 일반 작업을 완료한 로그에서 APFS·HFS+ 공간 부족, 루프백 Git, KDBX 호환성, 오프라인 Swift 세션, 배포 검사, 브라우저 호스트 통합, Rust 의존성 검사와 전체 완료 문구를 확인했다. [일반 작업](https://github.com/jinzer0/vaulta/actions/runs/52992546353/job/164078527203)
 - **배포 로그 변경 뒤 원격 재검증** · `b4b48ec`의 UI 작업은 다시 통과했다. 일반 작업은 `loopback Git` 단계에서 종료 코드 101로 실패했다. 완료된 로그의 허용 목록에서 `vault_git_remote`를 확인했고 세부 원인은 아직 확인 중이다. [전체 실행](https://github.com/jinzer0/vaulta/actions/runs/52992977929)
@@ -167,6 +167,8 @@ Vaulta 0.1.0 (빌드 1, arm64)의 최적화 후보 복사본을 Developer ID App
 RE2JS 2.13.1이 포함한 Unicode 17.0.0 데이터 및 Go `regexp`, Google RE2, Google RE2/J의 고지와 라이선스 원문을 Chrome·Firefox 제출용 ZIP에 포함했다. 두 ZIP의 일곱 파일을 이전 제출본과 비교해 `Third-Party-Notices.txt`만 바뀐 것을 확인했다. 재추출한 고지는 생성 결과와 바이트 단위로 일치했다. Chrome ZIP의 SHA-256은 `3d14b088095bd004831bac965152c5790eeb54e151767e00b51d49594162e7b3`, Firefox ZIP은 `077cbe60623e679955deee98d3e9bc53e12a162bb00cc270c4baef87764899cd`다. 배포 후보 앱의 고지는 공증 빌드 7의 추출본과 다시 대조했다. [고지 원문과 출처](../packaging/licenses/README.md)
 
 라이선스 및 확장 빌드 시험 12개, 확장 단위 시험 10개, Playwright 46개가 통과했다. Firefox에서 Chromium 전용 8개를 건너뛰었다. 설치된 Firefox에서 네이티브 호스트와 `VaultService`도 연결했다. 브라우저 시험은 바이트가 동일한 이전 실행 파일에 대한 결과다. 스토어 서명과 최종 배포본 검증은 남아 있다. [브라우저 시험](browser-matrix.md)
+
+빌드한 개발용 macOS 앱과 Chrome·Firefox 확장, 외부 도구를 포함한 KDBX 비교표로 Python 검증 85개 전체가 통과했다. 이 실행에서 배포물 고지와 런타임 의존성, 등록·해제, 다른 팀과 변조 거부 검사를 포함했다. 공증 빌드 1·2 키트의 파일과 해시는 이 Mac의 Command Line Tools에서 확인했으며 `python3`과 `stapler`를 찾았다. [시험 결과와 한계](device-checks.md)
 
 ## 공개 전에 남은 일
 

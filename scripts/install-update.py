@@ -9,6 +9,7 @@ from pathlib import Path
 import plistlib
 import re
 import shutil
+import signal
 import stat
 import subprocess
 import sys
@@ -90,7 +91,7 @@ def lock_directory(directory):
         os.close(parent)
 
 
-def install(installed, candidate, team):
+def install(installed, candidate, team, *, check_interrupted=lambda: None):
     installed = bundle_path(installed)
     candidate = bundle_path(candidate)
     if (installed.samefile(candidate)
@@ -100,6 +101,7 @@ def install(installed, candidate, team):
     with lock_directory(installed.parent):
         check_tree(installed)
         verify(installed, team)
+        check_interrupted()
         current, build = version(installed)
         check_tree(candidate)
         work = Path(tempfile.mkdtemp(prefix=".vaulta-update-", dir=installed.parent))
@@ -112,6 +114,7 @@ def install(installed, candidate, team):
             proposed, next_build = version(staged)
             if proposed < current or next_build <= build:
                 raise ValueError("Update would downgrade or replay a build")
+            check_interrupted()
             # From this point a signal must never cause cleanup of the old app.
             cleanup = False
             try:
@@ -120,7 +123,10 @@ def install(installed, candidate, team):
                 cleanup = True
                 raise
             try:
+                check_interrupted()
                 verify(installed, team)
+                # A successful final interruption check commits the verified candidate.
+                check_interrupted()
             except BaseException:
                 try:
                     swap(installed, staged)
@@ -137,14 +143,35 @@ def install(installed, candidate, team):
                     print(f"Manual cleanup required at {work}", file=sys.stderr)
 
 
-if __name__ == "__main__":
+def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("installed", type=Path)
     parser.add_argument("candidate", type=Path)
     parser.add_argument("team", help="Expected Developer Team ID from a trusted source")
     args = parser.parse_args()
+    interrupted_by = None
+
+    def defer_interruption(signum, _frame):
+        nonlocal interrupted_by
+        # Raise only at checkpoints, when the current location of each app is known.
+        if interrupted_by is None:
+            interrupted_by = signum
+
+    def check_interrupted():
+        if interrupted_by is not None:
+            raise SystemExit(128 + interrupted_by)
+
+    signal.signal(signal.SIGINT, defer_interruption)
+    signal.signal(signal.SIGTERM, defer_interruption)
     try:
-        install(args.installed, args.candidate, args.team)
+        install(args.installed, args.candidate, args.team, check_interrupted=check_interrupted)
+    except SystemExit:
+        print(f"Update interrupted by {signal.Signals(interrupted_by).name}", file=sys.stderr)
+        raise
     except (OSError, RuntimeError, ValueError, plistlib.InvalidFileException,
             subprocess.CalledProcessError) as error:
         sys.exit(f"Update failed: {error}")
+
+
+if __name__ == "__main__":
+    main()

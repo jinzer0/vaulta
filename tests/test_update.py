@@ -7,6 +7,7 @@ import os
 from pathlib import Path
 import plistlib
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
@@ -132,6 +133,24 @@ class UpdateTests(unittest.TestCase):
             with self.assertRaises(KeyboardInterrupt):
                 self.apply()
         self.assert_preserved()
+
+    def test_sigterm_during_post_swap_verification_restores_old_app(self):
+        script = self.root / SCRIPT.name
+        shutil.copy2(SCRIPT, script)
+        gate = script.with_name("check-release.sh")
+        gate.write_text("""#!/bin/sh
+if [ "$(cat "$1/Contents/MacOS/Vaulta")" = 10 ] && [ "$1" = "$VAULTA_TEST_INSTALLED" ]; then
+    kill -TERM "$PPID"
+fi
+""")
+        gate.chmod(0o700)
+        result = subprocess.run(
+            [script, self.old, self.new, TEAM],
+            env=dict(os.environ, VAULTA_TEST_INSTALLED=str(self.old)),
+            capture_output=True, timeout=10,
+        )
+        self.assert_preserved()
+        self.assertEqual(128 + signal.SIGTERM, result.returncode, result.stderr)
 
     def test_cleanup_failure_retains_verified_update_and_reports_previous_app(self):
         diagnostics = io.StringIO()

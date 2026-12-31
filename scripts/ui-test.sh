@@ -13,7 +13,7 @@ app="$PWD/dist/Vaulta.app"
 codesign --verify --strict --deep "$app"
 work=$(mktemp -d /private/tmp/vaulta-test.XXXXXXXX)
 trap 'rm -r -- "$work"' EXIT
-cp tests/macos-ui/{project.yml,VaultaUITests.swift,VaultaRecoveryUITests.swift} "$work/"
+cp tests/macos-ui/{project.yml,VaultaUITests.swift,VaultaRecoveryUITests.swift,ConfirmationSelection.swift} "$work/"
 ditto "$app" "$work/Vaulta.app"
 cp "$app/Contents/Info.plist" "$work/UIInfo.plist"
 plutil -replace CFBundleIdentifier -string '$(PRODUCT_BUNDLE_IDENTIFIER)' "$work/UIInfo.plist"

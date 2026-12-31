@@ -15,7 +15,7 @@ The script verifies the signature of `dist/Vaulta.app`, copies the packaged exec
 
 The two theme cases sample the empty window background, create a vault, save a login, check masking, lock, restart and reopen. They test keyboard focus from quick search to the matched detail and editor, secure text entry, and locking after revealing a test value. The recovery case tests a write-permission failure, preservation of the unsaved edit, restoration of an earlier encrypted snapshot and reopening both vaults. Actual VoiceOver speech, cross-app keyboard shortcuts, the system clipboard and production signing require separate checks.
 
-Run the confirmation selection regression checks from the repository root with full Xcode selected. They use synthetic control frames and require no app launch.
+Run the confirmation selection regression checks from the repository root. They use synthetic control frames and work with the macOS Command Line Tools.
 
 ```sh
 bash tests/macos-ui/check-confirmation.sh

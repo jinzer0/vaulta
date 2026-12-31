@@ -31,7 +31,7 @@ targets:
   VaultaUITests:
     type: bundle.ui-testing
     platform: macOS
-    sources: [VaultaUITests.swift, VaultaRecoveryUITests.swift]
+    sources: [VaultaUITests.swift, VaultaRecoveryUITests.swift, ConfirmationSelection.swift]
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: dev.vaulta.experimental.uitests

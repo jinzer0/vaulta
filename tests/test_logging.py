@@ -263,6 +263,32 @@ fi
                     "testDarkWorkspace() VaultaUITests.swift:42",
                     "testFailedSaveAndBackupRecovery() VaultaRecoveryUITests.swift:79"])
 
+    def test_ui_click_diagnostics_at_shared_helper(self):
+        report = json.dumps({"testNodes": [
+            {"nodeType": "Test Case", "name": "testDarkWorkspace()", "result": "Failed"},
+            {"nodeType": "Test Case", "name": "testLightWorkspace()", "result": "Passed"}]})
+        header = ("/tmp/private/VaultaUITests.swift:59: error: "
+                  "-[VaultaUITests.VaultaUITests testDarkWorkspace] : ")
+        passed = header.replace("testDarkWorkspace", "testLightWorkspace")
+        click = 'Failed to click "private value" TextField: '
+        for message, suffix in [
+                (click + "Failed to get matching snapshot: private query", " [snapshot]"),
+                ("Failed to get matching snapshot: No matches found for private query", " [no-match]"),
+                (click + "No matches found for Elements matching private", " [no-match]"),
+                (click + "Failed to get a hit point for private element", " [hit-point]"),
+                ("XCTAssertTrue failed - No matches found for private", "")]:
+            with self.subTest(suffix=suffix):
+                payload = "\n".join([passed + click + "No matches found",
+                                     header + message, header + message,
+                                     "Failed to get a hit point /tmp/private"])
+                result = self.run_ui(payload, report)
+                self.assertEqual(result.returncode, 17)
+                self.assertEqual(result.stdout.splitlines(), [
+                    "testDarkWorkspace() FAIL", "testLightWorkspace() PASS",
+                    "testFailedSaveAndBackupRecovery() NOT VERIFIED"])
+                self.assertEqual(result.stderr.splitlines(), [
+                    "testDarkWorkspace() VaultaUITests.swift:59" + suffix])
+
     def test_ui_and_core_canaries_never_reach_ci(self):
         for marker in ["SyntheticSecret91", "SyntheticMaster43", "secret-fixture",
                        "synthetic-password", "synthetic private", "otpauth-migration://"]:

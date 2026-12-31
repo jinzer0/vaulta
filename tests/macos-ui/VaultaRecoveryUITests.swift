@@ -41,30 +41,20 @@ final class VaultaRecoveryUITests: XCTestCase {
             return control
         }
 
-        func click(_ english: String, _ korean: String? = nil, in query: XCUIElementQuery? = nil,
-                   line: UInt = #line) {
-            let names = [english, korean].compactMap { $0 }
-            let control = (query ?? app.buttons).matching(NSPredicate(
-                format: "label IN %@ OR title IN %@ OR identifier IN %@", names, names, names
-            )).firstMatch
-            XCTAssertTrue(control.waitForExistence(timeout: 15), "Expected \(english)", line: line)
-            XCTAssertTrue(control.wait(for: \.isEnabled, toEqual: true, timeout: 10), line: line)
-            control.click()
-        }
-
-        func fileCommand(_ english: String, _ korean: String, line: UInt = #line) {
-            click("File", "파일", in: app.menuBars.menuBarItems, line: line)
-            click(english, korean, in: app.menuBars.menuItems, line: line)
+        func click(_ name: String, line: UInt = #line) {
+            XCTContext.runActivity(named: "Click " + name) { _ in
+                let control = app.buttons.matching(NSPredicate(
+                    format: "label == %@ OR title == %@ OR identifier == %@", name, name, name
+                )).firstMatch
+                XCTAssertTrue(control.waitForExistence(timeout: 15), "Expected \(name)", line: line)
+                XCTAssertTrue(control.wait(for: \.isEnabled, toEqual: true, timeout: 10), line: line)
+                XCTAssertTrue(control.wait(for: \.isHittable, toEqual: true, timeout: 10), line: line)
+                control.click()
+            }
         }
 
         func lock(all: Bool = false) {
-            click("Vault", "금고", in: app.menuBars.menuBarItems)
-            let items = app.menuBars.menuItems
-            if all {
-                click("Lock All", "모두 잠그기", in: items)
-            } else {
-                click("Lock Vault", "금고 잠그기", in: items)
-            }
+            app.typeKey("l", modifierFlags: all ? [.command, .shift] : .command)
             visible("vault.locked")
         }
 
@@ -86,23 +76,17 @@ final class VaultaRecoveryUITests: XCTestCase {
         }
 
         func unlock(_ file: URL, master: String, creating: Bool = false) {
-            if element("vault.search").exists {
-                if creating {
-                    fileCommand("Create Vault…", "금고 생성…")
-                } else {
-                    fileCommand("Open Vault…", "금고 열기…")
-                }
-            } else if creating {
-                click("Create vault…", "새 금고…")
+            if creating {
+                app.typeKey("n", modifierFlags: [.command, .shift])
             } else {
-                click("Open vault…", "금고 열기…")
+                app.typeKey("o", modifierFlags: .command)
             }
             enter("vault.path", file.path, replacing: true)
             XCTAssertEqual(visible("vault.path").value as? String, file.path)
             enter("vault.password", master)
             if creating { enter("vault.repeat", master) }
             let submit = visible("vault.submit")
-            submit.click()
+            app.typeKey(.return, modifierFlags: [])
             // The previous vault's search field may still exist behind this sheet.
             XCTAssertTrue(submit.waitForNonExistence(timeout: 30))
             visible("vault.search")
@@ -112,18 +96,18 @@ final class VaultaRecoveryUITests: XCTestCase {
             if editing {
                 visible("entry.edit").click()
             } else {
-                click("New Entry", "새 항목")
+                app.typeKey("n", modifierFlags: .command)
             }
             enter("entry.title", title, replacing: editing)
             enter("entry.password", secret, replacing: editing)
             let save = visible("entry.save")
-            save.click()
+            app.typeKey("s", modifierFlags: .command)
             XCTAssertTrue(save.waitForNonExistence(timeout: 30))
             visible("entry.edit")
         }
 
         func verify(_ title: String, secret: String) {
-            click("Quick Search", "빠른 검색")
+            app.typeKey("k", modifierFlags: .command)
             enter("quick.search", title)
             visible("quick.result").click()
             XCTAssertTrue(element("quick.search").waitForNonExistence(timeout: 10))
@@ -135,7 +119,7 @@ final class VaultaRecoveryUITests: XCTestCase {
             visible("entry.edit").click()
             let field = visible("entry.title")
             XCTAssertEqual(field.value as? String, title)
-            click("Cancel", "취소")
+            app.typeKey(.escape, modifierFlags: [])
             XCTAssertTrue(field.waitForNonExistence(timeout: 10))
         }
 

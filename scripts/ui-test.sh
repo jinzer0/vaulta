@@ -57,7 +57,22 @@ for name in expected:
     result = tests.get(name)
     print(f"{name} {'PASS' if result == 'Passed' else 'FAIL' if result == 'Failed' else 'NOT VERIFIED'}")
 if status or case_count != len(expected) or any(tests.get(name) != "Passed" for name in expected):
-    # Match only XCTest's location and method header. Never print log lines.
+    # Only fixed labels may leave the diagnostic body.
+    def diagnostic(message):
+        message = message.strip().lower()
+        if message.startswith("failed to click "):
+            message = message.partition(": ")[2]
+        snapshot = "failed to get matching snapshot"
+        if message.startswith(snapshot + ": no matches found"):
+            return " [no-match]"
+        if message.startswith(snapshot):
+            return " [snapshot]"
+        if message.startswith("no matches found"):
+            return " [no-match]"
+        if message.startswith("failed to get a hit point"):
+            return " [hit-point]"
+        return ""
+
     site = re.compile(
         r"(?:/[^\r\n]*/)?(Vaulta(?:Recovery)?UITests)\.swift:([1-9][0-9]{0,5}): "
         r"error: -\[VaultaUITests\.\1 ([A-Za-z0-9_]+)\] :"
@@ -75,7 +90,7 @@ if status or case_count != len(expected) or any(tests.get(name) != "Passed" for 
                     continue
                 location = f"{name} {suite}.swift:{int(number)}"
                 if location not in seen:
-                    print(location, file=sys.stderr)
+                    print(location + diagnostic(line[match.end():]), file=sys.stderr)
                     seen.add(location)
     except OSError:
         pass

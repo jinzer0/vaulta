@@ -32,3 +32,24 @@ scripts/test-disk-full.sh --apfs --ui
 ```
 
 The command mounts a private 128 MiB APFS image, fills it until writes return `ENOSPC`, and checks that a GUI save preserves the encrypted file and draft. It frees the space, retries the save, and reopens the vault to check the saved entry. The command detaches the image after the test. To test a notarized candidate directly, quit Vaulta and pass the extracted bundle with `scripts/test-disk-full.sh --apfs --ui --exact-app /path/to/Vaulta.app`. The runner opens that bundle by URL and verifies its signature before and after the test.
+
+## Auto-Type during a macOS screen lock
+
+Use a disposable desktop and a verified signed candidate. Keep the candidate and its bundled CLI from the same extracted app. Give only the candidate Accessibility permission. Create an isolated Vaulta profile and a short private IPC directory, as the exact-app UI runner does. In that profile, open a synthetic test vault containing one Auto-Type login whose username is exactly 1,200 lowercase `x` characters. Use the entry sequence `{USERNAME}`.
+
+Compile the receiver from the repository root. Set `app` and `runtime` to the candidate's absolute bundle path and the IPC directory of the isolated Vaulta session.
+
+```sh
+scratch=$(mktemp -d /private/tmp/va-lock.XXXXXXXX)
+xcrun swiftc -target arm64-apple-macos14.0 tests/macos-ui/AutoTypeReceiver.swift -o "$scratch/receiver"
+codesign --verify --deep --strict "$app"
+"$scratch/receiver" "$app/Contents/Helpers/vaulta" "$runtime" "$scratch/baseline.tsv" 1200
+```
+
+In the candidate, approve Auto-Type into `Vaulta Auto-Type Target B`. Let the entire username arrive, then click both receiver windows' close buttons. Rerun the receiver with `"$scratch/trial.tsv"` in place of the baseline path. Approve the same action and lock the Mac once after some characters have reached B. Unlock the Mac, wait for a `vault-locked` row after `screen-unlocked`, then open the same synthetic vault file again. Return focus to B and leave it there for the baseline duration plus one second so the first and last samples span the measured interval. Click both receiver windows' close buttons before checking the traces.
+
+```sh
+python3 tests/macos-ui/check-autotype.py "$scratch/baseline.tsv" "$scratch/trial.tsv" B 1200
+```
+
+The check requires partial input before a real lock and unlock, a locked vault observed by the bundled CLI after screen unlock, a single vault open afterward, and continuous focus with fresh status samples for the baseline duration. The test operator confirms the lock screen and the reopened file path. The trace timestamps the system notification as received by the recorder. Any input after lock, a second target receiving input, or an unexpected edit invalidates the result. The receiver keeps counts and event times and rejects input outside the synthetic sequence. Leave focus on the receiver while measuring. Archive the count-only traces and delete the synthetic vault and profile after the trial.

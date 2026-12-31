@@ -114,9 +114,12 @@ fn backup_dir(path: &Path) -> PathBuf {
 
 fn check_new_vault_destination(path: &Path) -> Result<()> {
     // Independent vaults must not share a retention queue or be pruned as a snapshot.
-    if version(path).is_some()
+    if path
+        .file_name()
+        .is_some_and(|name| version(Path::new(&name.to_ascii_lowercase())).is_some())
         && path.parent().and_then(Path::file_name).is_some_and(|n| {
-            let name = n.as_encoded_bytes();
+            let lower = n.to_ascii_lowercase();
+            let name = lower.as_encoded_bytes();
             name.starts_with(b".") && name.ends_with(BACKUP_SUFFIX.as_bytes())
         })
     {
@@ -124,7 +127,12 @@ fn check_new_vault_destination(path: &Path) -> Result<()> {
     }
     match backup_dir(path).symlink_metadata() {
         Ok(_) => Err(Error::AlreadyExists),
-        Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(()),
+        Err(e)
+            if e.kind() == io::ErrorKind::NotFound
+                || e.raw_os_error() == Some(libc::ENAMETOOLONG) =>
+        {
+            Ok(())
+        }
         Err(e) => Err(e.into()),
     }
 }
@@ -258,17 +266,21 @@ fn publish_new<G>(
     point: Point,
     guard: impl FnOnce() -> Option<G>,
 ) -> Result<File> {
-    publish_staged(path, bytes, stage(path, bytes, point)?, guard)
+    publish_staged(path, bytes, stage(path, bytes, point)?, point, guard)
 }
 
 fn publish_staged<G>(
     path: &Path,
     bytes: &[u8],
     temp: NamedTempFile,
+    point: Point,
     guard: impl FnOnce() -> Option<G>,
 ) -> Result<File> {
     verify_copy(temp.path(), bytes, |_| true)?;
     let permit = guard().ok_or(Error::Interrupted)?;
+    if point != Point::BackupWrite {
+        check_new_vault_destination(path)?;
+    }
     let file = temp.persist_noclobber(path).map_err(|e| e.error)?;
     drop(permit);
     sync_parent(path).map_err(|_| Error::Durability)?;
@@ -345,7 +357,7 @@ impl Store {
         let _source = AdvisoryLock::shared(source)?;
         drop(self.current()?);
         check_new_vault_destination(&destination)?;
-        publish_staged(&destination, bytes, temp, guard)?;
+        publish_staged(&destination, bytes, temp, Point::StageWrite, guard)?;
         Ok(())
     }
 

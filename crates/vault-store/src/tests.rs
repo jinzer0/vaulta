@@ -483,3 +483,51 @@ fn publishing_a_vault_cannot_create_a_managed_snapshot() {
     assert_eq!(fs::read(snapshot).unwrap(), b"original");
     assert_eq!(fs::read(source_path).unwrap(), b"newer");
 }
+
+#[test]
+fn publishing_a_vault_reserves_snapshot_name_case_variants() {
+    let (dir, _, mut source) = fixture();
+    source.save(b"newer", valid).unwrap();
+    let snapshot = source.backups().unwrap().remove(0);
+    let mixed_case_dir = dir.path().join(".other.kdbx.Vaulta-Backups");
+    fs::create_dir(&mixed_case_dir).unwrap();
+    for path in [
+        snapshot.with_file_name("Snapshot-00000000000000000002.KDBX"),
+        mixed_case_dir.join("snapshot-00000000000000000002.kdbx"),
+    ] {
+        assert!(matches!(
+            Store::create(&path, b"unrelated"),
+            Err(Error::InvalidPath)
+        ));
+        assert_eq!(source.export(&path), Err(Error::InvalidPath));
+        assert_eq!(
+            source.copy_guarded(&path, b"unrelated", || Some(())),
+            Err(Error::InvalidPath)
+        );
+        assert!(!path.exists());
+    }
+    source.save(b"latest", valid).unwrap();
+    assert_eq!(source.backups().unwrap().len(), 2);
+}
+
+#[test]
+fn publishing_a_vault_checks_backup_ownership_at_commit() {
+    let (dir, _, source) = fixture();
+    let destination = dir.path().join("other.kdbx");
+    assert_eq!(
+        source.export_guarded(&destination, || {
+            fs::create_dir(backup_dir(&destination)).unwrap();
+            Some(())
+        }),
+        Err(Error::AlreadyExists)
+    );
+    assert!(!destination.exists());
+}
+
+#[test]
+fn publishing_a_vault_accepts_long_filenames_without_a_possible_backup() {
+    let (dir, _, source) = fixture();
+    let destination = dir.path().join(format!("{}.kdbx", "a".repeat(240)));
+    source.export(&destination).unwrap();
+    assert_eq!(fs::read(&destination).unwrap(), b"original");
+}

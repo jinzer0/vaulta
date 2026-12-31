@@ -21,6 +21,24 @@ private final class ScreenNotifications: DistributedNotificationCenter, @uncheck
     override func removeObserver(_ observer: Any) { local.removeObserver(observer) }
 }
 
+@MainActor private final class ScreenLockTarget: AutoTypeTarget {
+    let label = "Synthetic Auto-Type target"
+    let focused = true
+    private let screen: NotificationCenter
+    private(set) var characters = [String]()
+
+    init(screen: NotificationCenter) { self.screen = screen }
+
+    func activate() -> Bool { true }
+
+    func send(key: UInt16, text: String) throws {
+        characters.append(text)
+        if characters.count == 1 {
+            screen.post(name: .init("com.apple.screenIsLocked"), object: nil)
+        }
+    }
+}
+
 enum LockTrigger: CaseIterable {
     case screenLock, sleep, displaySleep, inactiveSession, termination, windowClose, timeout
 }
@@ -62,7 +80,7 @@ enum LockTrigger: CaseIterable {
     let other = try #require(model.active)
     try await model.open(path: path, password: "synthetic", create: true)
     let active = try #require(model.active)
-    var entry = Entry(title: "Synthetic", password: "private", urls: ["https://example.invalid"])
+    var entry = Entry(title: "Synthetic", username: "user", password: "private", urls: ["https://example.invalid"])
     entry[feature: "Rewrite"] = "{URL}/login"
     model.beginEditing(entry)
     await model.save()
@@ -76,7 +94,10 @@ enum LockTrigger: CaseIterable {
     switch trigger {
     case .screenLock:
         #expect(screen.delivery == .deliverImmediately)
-        screen.local.post(name: .init("com.apple.screenIsLocked"), object: nil)
+        let target = ScreenLockTarget(screen: screen.local)
+        let running = try ActionReview(model, .type(target, "{USERNAME}{TAB}{PASSWORD}"))
+        await #expect(throws: Failure.self) { try await running.approve() }
+        #expect(target.characters == ["u"])
     case .sleep: workspace.post(name: NSWorkspace.willSleepNotification, object: nil)
     case .displaySleep: workspace.post(name: NSWorkspace.screensDidSleepNotification, object: nil)
     case .inactiveSession: workspace.post(name: NSWorkspace.sessionDidResignActiveNotification, object: nil)

@@ -116,7 +116,7 @@ struct Groups: View {
             Picker("Folder", selection: $source) {
                 Text("New folder").tag("")
                 ForEach(model.groups.filter { !$0.path.isEmpty }) { Text($0.path).tag($0.path) }
-            }.onChange(of: source) {
+            }.accessibilityIdentifier("vault.groups.source").onChange(of: source) {
                 let current = model.groups.first { $0.path == source }
                 search = current?.search
                 autoType = current?.autoType
@@ -138,6 +138,7 @@ struct Groups: View {
             MessageStrip(model: model)
             HStack {
                 Button("Cancel") { model.panel = nil }.keyboardShortcut(.cancelAction)
+                    .accessibilityIdentifier("vault.groups.cancel")
                 Spacer()
                 Button(moving ? "Move folder" : "Save folder") {
                     Task {

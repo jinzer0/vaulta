@@ -110,13 +110,19 @@ final class VaultaClassificationUITests: XCTestCase {
 
         func clickSidebar(_ id: String, line: UInt = #line) throws {
             let item = control(id)
+            let match = identifier(id)
             let filters = NSPredicate(format: "identifier BEGINSWITH %@", "vault.filter.")
             let scrollers = [window.scrollViews, window.outlines, window.tables].map {
                 $0.containing(filters).firstMatch
             }
             func target() -> XCUIElement? {
+                if id == "vault.filter.groups.manage" {
+                    let buttons = [window.buttons.matching(match).firstMatch, item.buttons.firstMatch,
+                                   window.buttons.containing(match).firstMatch]
+                    return buttons.first { hit($0) && $0.isEnabled }
+                }
                 if hit(item) { return item }
-                if id != "vault.filter.groups.manage", let row = nativeRow(id), hit(row) { return row }
+                if let row = nativeRow(id), hit(row) { return row }
                 return nil
             }
             session.wait("Expected the sidebar controls", file: #filePath, line: line) {
@@ -372,18 +378,37 @@ final class VaultaClassificationUITests: XCTestCase {
         try selectSidebar("vault.filter.group.\(target)", showing: [bravo])
         try selectSidebar(all, showing: byRecent)
         try clickSidebar("vault.filter.groups.manage")
-        let groups = app.sheets.containing(named("Folders")).firstMatch
-        let picker = groups.popUpButtons.firstMatch
-        try click(picker, "Expected the folder picker")
-        try chooseMenuItem(source)
+
+        let groups = app.sheets.containing(identifier("vault.groups.cancel")).firstMatch
+        session.wait("The Folder Manager sheet did not open after clicking Manage") { groups.exists }
+
+        let sourcePicker = identifier("vault.groups.source")
+        let anchoredPicker = groups.descendants(matching: .any).matching(sourcePicker).firstMatch
+        // Depending on the SwiftUI accessibility tree, the identifier can be on the control or its container.
+        let pickerCandidates = [
+            groups.popUpButtons.matching(sourcePicker).firstMatch, anchoredPicker.popUpButtons.firstMatch,
+            groups.menuButtons.matching(sourcePicker).firstMatch, anchoredPicker.menuButtons.firstMatch,
+            groups.buttons.matching(sourcePicker).firstMatch, anchoredPicker.buttons.firstMatch,
+            anchoredPicker,
+        ]
+        let picker = try requireTarget("The Folder Manager source picker did not become clickable") {
+            pickerCandidates.first { hit($0) && $0.isEnabled }
+        }
+        picker.click()
+
+        let sourceOption = app.menuItems.matching(named(source)).firstMatch
+        session.wait("The Folder Manager picker did not offer the source folder") { sourceOption.exists }
+        sourceOption.click()
         let path = field("Full path", placeholder: "Parent/Child", in: groups)
+        session.wait("The Folder Manager path field did not become editable") { hit(path) && path.isEnabled }
         session.wait("The selected source folder did not populate its path") {
-            hit(path) && path.value as? String == source
+            path.exists && path.value as? String == source
         }
         session.type(destination, into: path, replacing: true)
         expectFieldValue(destination, in: path, "The folder manager path did not accept the move destination")
         let move = groups.buttons.matching(named("Move folder")).firstMatch
-        try click(move, "Expected the Move folder action")
+        session.wait("Editing the path did not enable the Move folder action") { hit(move) && move.isEnabled }
+        move.click()
         let destinationID = "vault.filter.group.\(destination)"
         let destinationItem = control(destinationID)
         let sourceItem = control("vault.filter.group.\(source)")

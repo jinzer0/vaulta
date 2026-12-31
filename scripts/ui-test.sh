@@ -21,7 +21,7 @@ if [[ ${1:-} == --disk-full ]]; then
     export TEST_RUNNER_VAULTA_ENOSPC_DEVICE="$VAULTA_ENOSPC_DEVICE"
     selection=(-only-testing:VaultaUITests/VaultaDiskFullUITests/testRealAPFSSpaceFailureAndRetry)
 fi
-if [[ $# == 2 && $1 == --exact-app ]]; then
+if [[ ${1:-} == --exact-app && ( $# == 2 || ( $mode == workspace && $# == 3 && $3 == --recovery-only ) ) ]]; then
     case "$2" in
         /*) app=$2 ;;
         *) app="$PWD/$2" ;;
@@ -37,8 +37,12 @@ if [[ $# == 2 && $1 == --exact-app ]]; then
     fi
     exact_app=1
     export TEST_RUNNER_VAULTA_XCUITEST_APP_PATH="$app"
+    if [[ $# == 3 ]]; then
+        mode=recovery-only
+        selection=(-only-testing:VaultaUITests/VaultaRecoveryUITests/testFailedSaveAndBackupRecovery)
+    fi
 elif [[ $# != 0 ]]; then
-    echo "Usage: scripts/ui-test.sh [--disk-full] [--exact-app PATH]" >&2
+    echo "Usage: scripts/ui-test.sh [--disk-full [--exact-app PATH] | --exact-app PATH [--recovery-only]]" >&2
     exit 2
 fi
 if ! xcrun --find xcodebuild >/dev/null 2>&1 || ! xcodebuild -version >/dev/null 2>&1; then
@@ -77,8 +81,11 @@ import re
 import sys
 
 recovery_case = "testFailedSaveAndBackupRecovery()"
-expected = (("testRealAPFSSpaceFailureAndRetry()",) if sys.argv[2] == "disk-full" else
-            ("testDarkWorkspace()", "testLightWorkspace()", recovery_case))
+expected = {
+    "disk-full": ("testRealAPFSSpaceFailureAndRetry()",),
+    "recovery-only": (recovery_case,),
+    "workspace": ("testDarkWorkspace()", "testLightWorkspace()", recovery_case),
+}[sys.argv[2]]
 status = int(sys.argv[1])
 tests = {}
 case_count = 0

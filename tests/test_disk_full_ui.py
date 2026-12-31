@@ -56,6 +56,22 @@ class DiskFullCLITests(unittest.TestCase):
         self.assertEqual(result.returncode, 2, result.stderr)
         self.assertIn("Provide an existing Vaulta.app with --exact-app.", result.stderr)
 
+    def test_recovery_only_validates_the_exact_bundle(self):
+        result = self.run_cli("ui-test.sh", "--exact-app", self.missing_app, "--recovery-only")
+
+        self.assertEqual(result.returncode, 2, result.stderr)
+        self.assertIn("Provide an existing Vaulta.app with --exact-app.", result.stderr)
+
+    def test_disk_full_and_recovery_only_cannot_share_a_run(self):
+        result = self.run_cli(
+            "ui-test.sh", "--disk-full", "--exact-app", self.missing_app, "--recovery-only",
+            VAULTA_ENOSPC_FS="APFS", VAULTA_ENOSPC_RUN="AbCd012345",
+            VAULTA_ENOSPC_DEVICE="/dev/disk77s1",
+        )
+
+        self.assertEqual(result.returncode, 2, result.stderr)
+        self.assertIn("Usage: scripts/ui-test.sh", result.stderr)
+
     @unittest.skipIf(os.geteuid() == 0, "The disk-full CLI requires a regular user.")
     def test_disk_full_driver_rejects_invalid_arguments_before_image_setup(self):
         for args in (

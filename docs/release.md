@@ -50,7 +50,7 @@ MACPASS_APP=/Applications/MacPass.app scripts/verify.sh
 
 브라우저 시험은 [확장 시험 안내](../apps/extension/README.md)를 참고한다. Chromium에서 실제 호스트와 Swift 서비스까지 연결하는 `e2e:service`는 승인 응답을 합성 시험 코드가 처리한다. [브라우저별 설치본 시험](browser-matrix.md)은 별도로 실행한다. 정식 Chrome의 개발용 확장 설치와 Brave의 공유 등록은 일회용 홈에서만 시험했다.
 
-[XCUITest](../tests/macos-ui/README.md)는 로그인된 시험 데스크톱에서 전체 Xcode와 XcodeGen을 준비하고 ABC 또는 U.S. 입력 소스로 `scripts/ui-test.sh`를 실행한다. [CI 워크플로](../.github/workflows/verify.yml)는 GitHub의 Apple Silicon `macos-15` 이미지에서 Python 3.13과 Xcode 26.3을 사용하도록 설정했다. 원격 CI는 실행하지 않았다. Xcode 27.3과 XcodeGen 2.49.1로 이 Mac에서 실행한 시험의 범위와 결과는 [로컬 검증 결과](verification-results.md)에 기록한다.
+[XCUITest](../tests/macos-ui/README.md)는 로그인된 시험 데스크톱에서 전체 Xcode와 XcodeGen을 준비하고 ABC 또는 U.S. 입력 소스로 `scripts/ui-test.sh`를 실행한다. [CI 워크플로](../.github/workflows/verify.yml)는 GitHub의 Apple Silicon `macos-15` 이미지에서 Python 3.13과 Xcode 26.3을 사용한다. 전체 검증과 UI 시험은 독립된 작업이다. Xcode 27.3과 XcodeGen 2.49.1로 이 Mac에서 실행한 시험은 [검증 결과](verification-results.md)에 기록한다. [GitHub Actions 실행](https://github.com/jinzer0/vaulta/actions/runs/52970614714)
 
 ## 무료 기능과 고지
 
@@ -65,6 +65,6 @@ M1의 로컬 금고, OTP, 생성기, 문서·첨부, 개발자 도구 및 확장
 [Phase 0–5 소유자 승인](milestone-1.md)과 별도로 다음 조건을 모두 충족하고 출시 승인을 받아야 한다.
 
 - [83개 요구사항](validation.md)과 [보안 설계](security-design.md)의 검증 결과, 원격 CI 실행 결과, 독립 보안 검토와 발견 사항 수정·재시험 기록, 합성 데이터 사용자 베타 증거가 필요하다. 배포물별 재배포 조건과 고지 검토를 마친다. 단계별 이슈에는 비밀정보를 제외한 커밋·환경·예상값·실측값·제한만 남긴다.
-- [실기기 시험지](device-checks.md)에 따라 새 Mac에서 네트워크 차단, 두 금고 분리와 복구, 디스크 부족, 잠금 중단, VoiceOver, 브라우저별 설치·해제와 업데이트 실패 후 원상 복귀를 재현한다. `scripts/test-disk-full.sh`는 64 MiB 임시 HFS+ 이미지와 `--apfs`로 지정한 128 MiB APFS 이미지에서 저장 계층의 공간 부족과 복구를 시험한다.
-- [Apple 공증 절차](https://developer.apple.com/documentation/security/notarizing-macos-software-before-distribution)에 따라 앱과 도구를 Developer ID로 서명하고 공증한 후보에 `scripts/check-release.sh /path/to/Vaulta.app EXPECTED_TEAM_ID`를 실행한다. [업데이트와 원복 절차](updates.md)로 두 빌드의 서명, 버전 및 교체 직후의 검증 실패를 시험한다. 이 Mac에서 공증된 빌드 1→2 교체, 검증 실패 후 원복과 재실행을 확인했다. 별도 Mac의 오프라인 재현은 남아 있다. 개발용 서명은 거부한다. 확장은 각 브라우저의 배포 서명과 변조 거부를 별도 확인한다. 이 저장소는 실제 인증서나 공증 자격증명을 포함하지 않는다.
+- [실기기 시험지](device-checks.md)에 따라 네트워크 차단, 두 금고 분리와 복구, 디스크 부족, 잠금 중단, 브라우저별 설치·해제와 업데이트 실패 후 원상 복귀를 재현한다. 소유자는 공증 빌드 2에서 `Hidden` 표시를 확인한 뒤 추가 VoiceOver 음성 시험을 생략하기로 했다. `scripts/test-disk-full.sh`와 `--apfs`는 임시 HFS+와 APFS에서 저장 계층을 시험한다. `--apfs --ui`는 128 MiB APFS 이미지에서 실제 앱의 저장 오류와 재시도를 시험한다. [검증 기록](verification-results.md)
+- [Apple 공증 절차](https://developer.apple.com/documentation/security/notarizing-macos-software-before-distribution)에 따라 앱과 도구를 Developer ID로 서명하고 공증한 후보에 `scripts/check-release.sh /path/to/Vaulta.app EXPECTED_TEAM_ID`를 실행한다. [업데이트와 원복 절차](updates.md)로 두 빌드의 서명, 버전 및 교체 직후의 검증 실패를 시험한다. 이 Mac에서 공증 빌드 1→2, 2→3, 3→4의 교체와 원복을 확인했다. 빌드 4는 ZIP 재추출 후 Gatekeeper 평가와 직접 실행 시험을 통과했다. 서명이 처음 평가되는 오프라인 Mac 또는 macOS VM의 Finder 첫 실행과 업데이트·원복은 확인이 필요하다. 개발용 서명은 거부한다. 확장은 각 브라우저의 배포 서명과 변조 거부를 별도 확인한다. 이 저장소는 실제 인증서나 공증 자격증명을 포함하지 않는다. [검증 기록](verification-results.md)
 - [비공개 신고 안내](../SECURITY.md)를 따른다. 소유자 결정에 따라 GitHub 비공개 취약점 신고 기능은 활성화하지 않는다. 전용 비공개 채널은 아직 미확정이며 신고 검증은 보류 중이다. 공개 이슈에는 채널 마련 요청만 남긴다. 채널 확정 후 합성 신고로 신고자와 권한 있는 담당자만 대화에 접근할 수 있는지, 접수와 회신이 모두 가능한지 확인한다.

@@ -10,7 +10,7 @@
 - 시험 이름을 누르면 검사 조건을 담은 소스가 열린다. 일반 Rust 시험은 루트에서 `cargo test --locked --workspace 시험명`으로 실행한다. 앱 빌드 후 `swift test --package-path apps/macos --filter 시험명`, 확장 빌드 후 `npm --prefix apps/extension run e2e -- --grep "시험명 일부"`로 개별 실행한다. 확장 단위 시험은 `npm --prefix apps/extension test`로 실행한다.
 - [XCUITest](../tests/macos-ui/README.md)는 전체 Xcode와 로그인된 시험 데스크톱에서 `scripts/ui-test.sh`로 실행한다. Swift 모델 시험과 GUI 시험 결과를 따로 기록한다. [실기기 시험지](device-checks.md)와 [출시 점검](release.md)에 따라 이슈별로 커밋, OS·앱 버전, 시나리오, 예상값과 관측값, 민감정보를 제거한 증거 링크와 제한을 남긴다.
 
-macOS 27.0 arm64에서 초기 소스 사본과 이후 통합한 작업 트리로 시험했다. [검증 결과](verification-results.md)에 실행 범위, 건너뛴 시험, 의존성 경고와 공증 빌드의 오프라인 업데이트 실패를 기록했다. 원격 CI, Mac 전체의 연결을 끊은 상태에서 첫 실행, 실제 VoiceOver 음성과 Auto-Type 키 입력 확인은 남아 있다.
+macOS 27.0 arm64에서 초기 소스 사본과 이후 통합한 작업 트리로 시험했다. [검증 결과](verification-results.md)에 실행 범위, 건너뛴 시험, 의존성 경고와 공증 빌드의 오프라인 업데이트 실패를 기록했다. Mac 전체의 연결을 끊은 상태에서 첫 실행과 실제 Auto-Type 키 입력 확인은 남아 있다. [GitHub Actions 실행](https://github.com/jinzer0/vaulta/actions/runs/52970614714)에서 원격 CI를 시작했다.
 
 ## 0 · [설계와 배포 정책 #2](https://github.com/jinzer0/vaulta/issues/2)
 
@@ -19,7 +19,7 @@ macOS 27.0 arm64에서 초기 소스 사본과 이후 통합한 작업 트리로
 | 단계 | ID | 요구사항 | 확인한 범위와 근거 | 남은 확인·제한 |
 |---|---|---|---|---|
 | 0 | A11 | 무료 기능과 재배포 | [무료 범위](release.md) 문서화. [고지 검사](../tests/test_notices.py)에서 앱과 확장 두 종류의 [Apache 2.0 원문](../LICENSE), 런타임 목록·라이선스와 수정 코덱 고지 확인 | 배포물별 재배포 조건·고지 최종 검토 |
-| 0 | M10 | 배포 검증 | [임시 서명본 변조 거부][release], [로그 검사](../tests/test_logging.py), 의존성 감사. [업데이트 시험](../tests/test_update.py)에서 실제 디렉터리 교환·복원, 정상 서명 판정은 모의 처리. [빌드 1 배포 검증](verification-results.md)에서 공증된 ZIP 재추출, Gatekeeper, 변조·다른 팀·같은 빌드 거부 확인. [공증 빌드 1→2 교체](updates.md)와 교체 후 실제 서명 오류 시 빌드 1 원복·재실행 확인 | 별도 Mac의 오프라인 재현과 확장 서명·롤백, [비공개 신고](../SECURITY.md) 전용 채널 확정 후 합성 신고로 접근 제한·접수·회신 검증 |
+| 0 | M10 | 배포 검증 | [임시 서명본 변조 거부][release], [로그 검사](../tests/test_logging.py), 의존성 감사. [업데이트 시험](../tests/test_update.py)에서 실제 디렉터리 교환·복원, 정상 서명 판정은 모의 처리. [공증 빌드 검증](verification-results.md)에서 ZIP 재추출, Gatekeeper, 변조·다른 팀·같은 빌드 거부 확인. [공증 빌드 1→2, 2→3, 3→4](updates.md)에서 이 Mac의 실제 교체와 서명 검사 실패 후 원복 확인 | 처음 평가하는 Mac이나 VM의 오프라인 첫 실행·교체·원복, 확장 스토어 서명·롤백, [비공개 신고](../SECURITY.md) 전용 채널 확정 후 합성 신고로 접근 제한·접수·회신 검증 |
 
 ## 1 · [금고 코어 #3](https://github.com/jinzer0/vaulta/issues/3)
 
@@ -44,12 +44,12 @@ macOS 27.0 arm64에서 초기 소스 사본과 이후 통합한 작업 트리로
 | 1 | H01 | 외부 앱 무손실 왕복 | [제품 왕복][external]에서 외부 입력과 편집 사본의 생성자·문서 지문 외 전체 모델 대조. 별도 합성 XML과 이력 보존, [`lossy_history_attribute_blocks_publication`][external] 유실 우려 시 사본 생성 거부 | [외부 도구 저장 시 차이](compatibility.md)는 남음. 실제 GUI, 참조 해석과 외부 OTP·패스키 사용 검증 필요 |
 | 1 | H06 | 독립 암호화 백업 | [Swift 프로세스 세 개](../tests/offline/Offline.swift)에서 암호화 내보내기 후 원본·이전 홈·백업을 제거하고 새 홈에서 비밀번호, OTP, 편집 내용, 삭제 상태와 첨부 바이트 확인 | 같은 Mac의 격리 환경. 새 Mac과 다른 OS 계정에서 복원 확인 |
 | 1 | H07 | 전체 항목과 첨부 내보내기 | [`encrypted_export_preserves_every_shared_and_same_name_attachment`][core] 원본 제거 후 휴지통 포함 항목 3건과 첨부 7건의 연결·내용·MIME 일치. 동명·공유 바이트·유니코드·빈 파일 포함 | 새 Mac에서 독립 복원 확인 |
-| 1 | H10 | 쓰기 중단·공간 부족 | [64 MiB HFS+와 128 MiB APFS](../scripts/test-disk-full.sh)에서 백업·임시 쓰기·복원 공간 부족, 원본 보존과 재시도 검사. [공증 빌드 2](verification-results.md)에서 쓰기 권한 실패 후 초안 유지와 복원 확인 | 실제 공간 부족을 GUI에서 유도하는 전체 흐름 |
-| 1 | H11 | 버전 보존과 복구 | [`versioned_backups_survive_failure_retry_and_restore`][store] 실패 뒤 선택 복원. [`derived_copy_never_adopts_or_becomes_another_vaults_backup`][store] 다른 금고의 백업 경로와 겹치는 사본 차단. [공증 빌드 2](verification-results.md)에서 선택한 암호화 백업과 복원본의 바이트 일치, 원본 보존과 잠금 후 재열기 확인 | 추가한 복구 XCUITest의 전체 자동 실행 확인 |
+| 1 | H10 | 쓰기 중단·공간 부족 | [64 MiB HFS+와 128 MiB APFS](../scripts/test-disk-full.sh)에서 백업·임시 쓰기·복원 공간 부족, 원본 보존과 재시도 검사. [실제 APFS 앱 시험](verification-results.md)에서 공간 부족 오류, 원본 바이트·inode와 초안 보존, 공간 확보 후 재저장·재열기 확인 | — |
+| 1 | H11 | 버전 보존과 복구 | [`versioned_backups_survive_failure_retry_and_restore`][store] 실패 뒤 선택 복원. [`derived_copy_never_adopts_or_becomes_another_vaults_backup`][store] 다른 금고의 백업 경로와 겹치는 사본 차단. [공증 빌드 2와 로컬 복구 XCUITest](verification-results.md)에서 선택한 암호화 백업과 복원본의 바이트 일치, 원본 보존과 잠금 후 재열기 확인. [원격 복구 XCUITest](https://github.com/jinzer0/vaulta/actions/runs/52989278193/job/164067476437)도 통과했다. | — |
 
 ## 2 · [macOS 앱 #4](https://github.com/jinzer0/vaulta/issues/4)
 
-[앱 실행](../apps/macos/Sources/Vaulta/App.swift) 시 격리된 IPC·SSH 연결이 시작되는 것을 확인했다. 금고 조작은 [앱 모델](../apps/macos/Sources/Vaulta/Model.swift)에서 시험했다. 최초 라이트·다크 XCUITest 두 건은 Xcode 27.3과 XcodeGen 2.49.1에서 통과했다. 키보드 검사를 추가한 두 케이스와 새 복구 케이스는 입력 단계에서 중단됐다. [실행 기록](verification-results.md)
+[앱 실행](../apps/macos/Sources/Vaulta/App.swift) 시 격리된 IPC·SSH 연결이 시작되는 것을 확인했다. 금고 조작은 [앱 모델](../apps/macos/Sources/Vaulta/Model.swift)에서 시험했다. 로컬 Xcode 27.3에서 라이트·다크와 백업 복구 시험을 확인했다. GitHub Actions의 macOS 15와 Xcode 26.3에서 라이트·다크·백업 복구 XCUITest 세 개와 확인창 선택 회귀 시험이 모두 통과했다. [로컬 실행 기록](verification-results.md) · [원격 UI 작업](https://github.com/jinzer0/vaulta/actions/runs/52989278193/job/164067476437)
 
 | 단계 | ID | 요구사항 | 확인한 범위와 근거 | 남은 확인·제한 |
 |---|---|---|---|---|
@@ -60,7 +60,7 @@ macOS 27.0 arm64에서 초기 소스 사본과 이후 통합한 작업 트리로
 | 2 | B09 | 태그·즐겨찾기 | [`privateRecordsAndFiltersReopen`][workspace] 태그와 즐겨찾기 추가·제거 후 재열어 필터별 ID 대조 | 실제 사이드바와 목록 갱신 확인 |
 | 2 | B10 | 최근 사용·정렬 | [`recentSelectionAndStableSort`][workspace] 항목 선택 직후 사용 시각과 최근 목록 갱신, 시각 동률과 사용자명 정렬 확인 | 실제 화면에서 정렬 변경 확인 |
 | 2 | B15 | 휴지통·영구 삭제 | [`trashDecisionSurvivesReopen`][workspace] 미확인 삭제 거부와 확인 후 재열기·조회 거부. [`group_inheritance_trash_and_failed_save`][core] 복원 | 실제 확인창 취소와 포커스 확인 |
-| 2 | B25 | 화면 모드·접근성 | [SwiftUI 접근성 시험][appkit] 밝은 모드와 어두운 모드에서 빈 화면·사이드바·보안 입력·표시 전환·잠금·저장 실패와 복원 안내 확인. [XCUITest][ui] 실제 창의 라이트·다크 표시, 잠금 단축키와 검색 흐름 검증 | VoiceOver 음성 출력과 전체 키보드 탐색 미확인 |
+| 2 | B25 | 화면 모드·접근성 | [SwiftUI 접근성 시험][appkit] 밝은 모드와 어두운 모드에서 빈 화면·사이드바·보안 입력·표시 전환·잠금·저장 실패와 복원 안내 확인. [원격 XCUITest](https://github.com/jinzer0/vaulta/actions/runs/52975993455/job/164023258448) 실제 창의 라이트·다크 표시, 빠른 검색, Tab·Space 편집 열기, Escape 취소 뒤 포커스 복귀, 잠금 검증. [공증 빌드 2](verification-results.md)에서 VoiceOver를 켜고 가려진 비밀번호가 `Hidden`으로 표시되는 것을 소유자와 함께 확인했다. | 소유자 결정으로 추가 VoiceOver 음성 시험 생략. 다른 화면의 키보드 탐색은 미확인 |
 | 2 | B26 | 빠른 검색 | [`pendingQueryCannotOpenPreviousMatch`][swift] 이전 결과 차단. [AppKit 접근성 동작][appkit]으로 상세 선택과 포커스 요청 확인. [공증 빌드 2](verification-results.md)에서 ⌘K, Enter와 상세 포커스 이동 확인 | 다른 앱에서 실제 전역 ⌃⌥Space 호출 확인 |
 | 2 | E01 | 비밀번호 규칙 | [`generator_constraints_and_entropy`][codes] 길이·문자군·제외 검증. [`invalid_generator_settings_fail_closed`][codes] 불가능한 조합 거부 | 잘못된 설정의 화면 안내 |
 | 2 | E02 | Diceware 문구 | [`generator_constraints_and_entropy`][codes] 단어 수·구분자·대소문자 반복 대조 | 선택값과 실제 편집기에 적용한 값 비교 |
@@ -116,7 +116,7 @@ SSH 시험은 실제 OpenSSH·Git과 시험용 승인 백엔드를 사용한다.
 |---|---|---|---|---|
 | 4 | B05 | SSH 전용 항목 | [`importMoveAndReopen`][sshui] 화면 밖에서 OpenSSH 키를 가져와 그룹 이동·저장·잠금·재열기 후 개인키 가림 확인 | 파일 선택을 주입하고 초안에서 그룹을 지정. 실제 선택과 드래그 미검증 |
 | 4 | B27 | 치환·URL·명령 승인 | [`resolvedActionsRequireOneApprovalEach`][actions] 실제 로컬 명령을 승인 후 한 번만 실행. 취소·재사용·재열기 후 거부. URL은 시험용 열기 함수로 대조 | 실제 승인 창과 브라우저 열기 확인 |
-| 4 | D17 | 전역·항목별 Auto-Type | [`autoTypeStopsOnFocusLossAndVaultLock`][actions] 기록용 대상에서 전역·사용자 지정 입력 도중 포커스 변경과 금고 잠금 시 중단 확인 | 실제 접근성 권한·대상 창·키 입력 경로 확인. 한 프로세스의 동명 창은 선택에서 제외 |
+| 4 | D17 | 전역·항목별 Auto-Type | [`autoTypeStopsOnFocusLossAndVaultLock`][actions] 기록용 대상에서 전역·사용자 지정 입력 도중 포커스 변경과 금고 잠금 시 중단 확인. [실기기 기록](verification-results.md)에서 활성 수신 앱으로 전역·항목별 전송, 승인 취소, 로컬 서명 수정본의 포커스 이탈 시 중단을 확인했다. 공증 빌드 3의 직접 승인에서 비활성 앱을 다시 활성화해 지정 창에만 입력했다. | 빌드 3의 화면 자동화 승인은 중단됐다. 실제 macOS 화면 잠금·해제 중 입력 중단과 재개 방지 확인 |
 | 4 | G01 | OpenSSH 가져오기 | [`encrypted_openssh_import`][ssh] 암호 오류 거부. [`importMoveAndReopen`][sshui] 원본 제거 후 공개키 복사값과 표시 지문 대조 | 전용 클립보드와 시험용 파일 선택 사용 |
 | 4 | G02 | SSH 키 생성 | [`openssh_keys_and_git`][ssh] Ed25519·RSA·ECDSA의 공개키·지문·서명을 OpenSSH로 검증 | 배포 대상 Mac별 기본 OpenSSH와 재확인 |
 | 4 | G03 | 키 열거·서명 통제 | [`vault_signing_and_lock`][vaultssh] 제품 서비스와 ssh-add로 키 목록·승인 대기 중 잠금 확인. 재인증 후 이전 승인 거부 | 실제 승인 창 조작과 동시에 잠금 확인 |

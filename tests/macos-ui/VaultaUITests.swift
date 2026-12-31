@@ -77,27 +77,59 @@ final class VaultaUITests: XCTestCase {
         }
 
         func labelled(_ label: String) -> NSPredicate {
-            NSPredicate(format: "identifier == %@ OR label == %@ OR placeholderValue == %@", label, label, label)
+            NSPredicate(format: "identifier == %@ OR label == %@ OR title == %@ OR placeholderValue == %@",
+                        label, label, label, label)
         }
 
-        func urlFields() -> XCUIElementQuery { app.textFields.matching(labelled("URLs")) }
+        let editor = app.sheets.containing(.button, identifier: "entry.save").firstMatch
+        let addURLButton = editor.buttons.matching(labelled("URLs")).firstMatch
 
-        func addURL(_ value: String, at index: Int, line: UInt = #line) {
-            let add = app.buttons["URLs"]
-            XCTAssertTrue(add.waitForExistence(timeout: 5), "Missing add URL button", line: line)
-            add.click()
-            let field = urlFields().element(boundBy: index)
-            XCTAssertTrue(field.waitForExistence(timeout: 5), "Missing URL field", line: line)
-            type(value, into: field)
+        func scrollToEditorControl(_ condition: () -> Bool) {
+            let form = editor.scrollViews.firstMatch
+            for _ in 0..<5 {
+                if condition() || !form.exists { return }
+                form.scroll(byDeltaX: 0, deltaY: -120)
+            }
         }
 
-        func notesField(line: UInt = #line) -> XCUIElement {
-            let reveal = app.buttons["Reveal and edit notes"]
-            if reveal.exists { reveal.click() }
-            let textView = app.textViews.matching(labelled("Notes")).firstMatch
-            let textField = app.textFields.matching(labelled("Notes")).firstMatch
-            eventually("Missing editable notes", line: line) { textView.exists || textField.exists }
-            return textView.exists ? textView : textField
+        func urlFields(expected: Int) -> [XCUIElement] {
+            let named = editor.textFields.matching(labelled("URLs")).allElementsBoundByIndex
+            if named.count == expected { return named }
+            let password = editor.secureTextFields["entry.password"]
+            guard password.exists && addURLButton.exists else { return named }
+            // SwiftUI may expose an empty URL input without its placeholder as an AX label.
+            let lower = password.frame.midY
+            let upper = addURLButton.frame.midY
+            let between = editor.textFields.allElementsBoundByIndex.filter {
+                $0.frame.midY > lower && $0.frame.midY < upper
+            }.sorted { $0.frame.midY < $1.frame.midY }
+            return between.count == expected ? between : named
+        }
+
+        func addURL(_ value: String, at index: Int) {
+            scrollToEditorControl { addURLButton.isHittable }
+            eventually("Missing add URL button") { addURLButton.isHittable }
+            addURLButton.click()
+            let expected = index + 1
+            func newFieldIsVisible() -> Bool {
+                let fields = urlFields(expected: expected)
+                return fields.count == expected && fields[index].isHittable
+            }
+            scrollToEditorControl(newFieldIsVisible)
+            eventually("Missing new URL field", newFieldIsVisible)
+            type(value, into: urlFields(expected: expected)[index])
+        }
+
+        func notesField() -> XCUIElement {
+            let reveal = editor.buttons["Reveal and edit notes"]
+            let textView = editor.textViews.matching(labelled("Notes")).firstMatch
+            let textField = editor.textFields.matching(labelled("Notes")).firstMatch
+            let multiline = editor.textViews.firstMatch
+            scrollToEditorControl { reveal.isHittable || textView.isHittable || textField.isHittable || multiline.isHittable }
+            if reveal.isHittable { reveal.click() }
+            eventually("Missing editable notes") { textView.isHittable || textField.isHittable || multiline.isHittable }
+            if textView.isHittable { return textView }
+            return textField.isHittable ? textField : multiline
         }
 
         func eventually(_ message: String, line: UInt = #line, _ condition: () -> Bool) {
@@ -203,9 +235,10 @@ final class VaultaUITests: XCTestCase {
         type(title, into: visible("entry.title"), replacing: true)
         type(username, into: visible("entry.username"), replacing: true)
         type(secret, into: visible("entry.password"), replacing: true)
-        XCTAssertEqual(urlFields().allElementsBoundByIndex.map { $0.value as? String ?? "" }, originalURLs)
-        for (index, url) in urls.enumerated() {
-            type(url, into: urlFields().element(boundBy: index), replacing: true)
+        let beforeEdit = urlFields(expected: originalURLs.count)
+        XCTAssertEqual(beforeEdit.map { $0.value as? String ?? "" }, originalURLs)
+        for (field, url) in zip(beforeEdit, urls) {
+            type(url, into: field, replacing: true)
         }
         type(notes, into: notesField(), replacing: true)
         app.typeKey("s", modifierFlags: .command)
@@ -263,7 +296,7 @@ final class VaultaUITests: XCTestCase {
         let password = visible("entry.password")
         XCTAssertEqual(password.elementType, .secureTextField)
         XCTAssertFalse((password.value as? String ?? "").contains(secret))
-        XCTAssertEqual(urlFields().allElementsBoundByIndex.map { $0.value as? String ?? "" }, urls)
+        XCTAssertEqual(urlFields(expected: urls.count).map { $0.value as? String ?? "" }, urls)
         XCTAssertEqual(notesField().value as? String, notes)
         app.typeKey(.escape, modifierFlags: [])
         waitForEditorDismissal()

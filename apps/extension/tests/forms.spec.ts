@@ -98,6 +98,98 @@ test('OTP single, split and stale', async ({ page }) => {
   }
 })
 
+for (const expiryField of [1, 6]) {
+  test(`split OTP rolls back when the deadline is reached on field ${expiryField}`, async ({ page }) => {
+    const priorValues = ['9', '', '8', '7', '', '0']
+    const code = '123456'
+    const deadline = 1000
+    await page.setContent(
+      '<form method=post>' +
+        '<input autocomplete=one-time-code maxlength=1>'.repeat(priorValues.length) +
+        '</form>',
+    )
+    await page.evaluate(
+      ({ priorValues, expiryField, code, deadline }) => {
+        const form = document.querySelector('form')!
+        const inputs = form.querySelectorAll('input')
+        inputs.forEach((input, i) => {
+          input.value = priorValues[i]!
+        })
+        for (const type of ['input', 'change', 'submit']) {
+          form.addEventListener(type, (event) => {
+            event.preventDefault()
+            form.dataset.events = (form.dataset.events ?? '') + event.type + ' '
+          })
+        }
+        const watched = inputs[expiryField - 1]!
+        let now = deadline - 1
+        // Advance within the synchronous batch as soon as the chosen field has changed.
+        Date.now = () => {
+          if (watched.value === code[expiryField - 1]) now = deadline
+          return now
+        }
+      },
+      { priorValues, expiryField, code, deadline },
+    )
+    const req = { url, mode: 'otp' as const }
+    const plan = await page.evaluate(formAction, req)
+    expect(plan?.fields).toEqual(['otp'])
+
+    const result = await page.evaluate(formAction, {
+      ...req,
+      nonce: plan?.nonce,
+      values: { otp: code },
+      deadline,
+      submit: true,
+    })
+    const fieldValues = await page.locator('input').evaluateAll((inputs) =>
+      inputs.map((input) => (input as HTMLInputElement).value),
+    )
+    const events = await page.locator('form').getAttribute('data-events')
+    expect({ result, fieldValues, events }).toEqual({
+      result: null,
+      fieldValues: priorValues,
+      events: null,
+    })
+  })
+}
+
+test('OTP expiry during input notification skips automatic submission', async ({ page }) => {
+  const deadline = 1000
+  await page.setContent(
+    '<form method=post>' + '<input autocomplete=one-time-code maxlength=1>'.repeat(6) + '</form>',
+  )
+  await page.evaluate((deadline) => {
+    const form = document.querySelector('form')!
+    let now = deadline - 1
+    Date.now = () => now
+    form.addEventListener(
+      'input',
+      () => { now = deadline },
+      { once: true },
+    )
+    form.addEventListener('submit', (event) => {
+      event.preventDefault()
+      form.dataset.submitted = 'yes'
+    })
+  }, deadline)
+  const request = { url, mode: 'otp' as const }
+  const plan = await page.evaluate(formAction, request)
+  const result = await page.evaluate(formAction, {
+    ...request,
+    nonce: plan?.nonce,
+    values: { otp: '012345' },
+    deadline,
+    submit: true,
+  })
+  expect(result?.fields).toEqual(['otp'])
+  const fieldValues = await page.locator('input').evaluateAll((inputs) =>
+    inputs.map((input) => (input as HTMLInputElement).value).join(''),
+  )
+  expect(fieldValues).toBe('012345')
+  expect(await page.locator('form').getAttribute('data-submitted')).toBeNull()
+})
+
 test('split sign-in and explicit field mappings', async ({ page }) => {
   for (const [html, key] of [
     ['<input autocomplete=username>', 'username'],

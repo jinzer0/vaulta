@@ -240,11 +240,22 @@ export async function formAction(req: FormRequest): Promise<Plan | null> {
     )
   )
     return null
-  for (const { node, value } of entries) {
-    if (req.mode === 'otp' && !(Date.now() < (req.deadline ?? 0))) return null
-    node.value = value
+  const deadline = req.mode === 'otp' ? (req.deadline ?? 0) : undefined
+  const otpExpired = () => deadline !== undefined && !(Date.now() < deadline)
+  if (otpExpired()) return null
+  const previousValues = deadline === undefined ? null : entries.map(({ node }) => node.value)
+
+  // Keep OTP writes provisional until the values and deadline have been checked.
+  for (const { node, value } of entries) node.value = value
+  if (entries.some(({ node, value }) => node.value !== value) || otpExpired()) {
+    if (previousValues) {
+      entries.forEach(({ node }, i) => {
+        const previous = previousValues[i]!
+        if (node.value !== previous) node.value = previous
+      })
+    }
+    return null
   }
-  if (entries.some(({ node, value }) => node.value !== value)) return null
   for (const { node } of entries) {
     node.dispatchEvent(new Event('input', { bubbles: true }))
     node.dispatchEvent(new Event('change', { bubbles: true }))
@@ -255,7 +266,8 @@ export async function formAction(req: FormRequest): Promise<Plan | null> {
     destination() === approved &&
     entries.every(({ node, value }) => node.value === value) &&
     (req.mode === 'login' || req.mode === 'otp') &&
-    form.getAttribute('method')?.toLowerCase() === 'post'
+    form.getAttribute('method')?.toLowerCase() === 'post' &&
+    !otpExpired()
   ) {
     HTMLFormElement.prototype.requestSubmit.call(form)
   }

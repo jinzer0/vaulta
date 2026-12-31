@@ -32,6 +32,18 @@ open dist/Vaulta.app
 4. CLI는 앱의 `Contents/Helpers/vaulta`에서 실행한다. 브라우저 등록과 SSH 환경 도구에는 Python 3이 필요하다. SSH는 `crates/ssh-agent/bin/vaulta-ssh-env --status`로 확인하고 `--` 뒤에 시험 명령을 넣어 해당 자식 프로세스에만 적용한다. 셸 설정은 변경하지 않는다.
 5. 삭제 전 로그인 시 시작을 해제하고 연결을 제거한다. 앱을 잠그고 종료한 뒤 번들을 제거한다. 금고와 백업은 자동 삭제되지 않는다. `~/.vaulta`의 설정과 IPC 파일, 내보낸 사본과 클립보드를 별도로 확인한다.
 
+공증 ZIP으로 배포한 앱을 연결할 때는 해당 버전의 소스 ZIP에서 등록 스크립트를 사용한다. 설치한 Vaulta 번들의 절대 경로를 지정하고 등록 확인과 제거에도 같은 호스트 경로를 사용한다. 아래 명령은 Vaulta를 `/Applications`에 둔 Firefox 예다. Brave를 쓰면 브라우저 이름을 `brave`로 바꾸고 세 명령에 각각 `--share-with-chrome`을 붙인다.
+
+```sh
+export VAULTA_NATIVE_HOST="/Applications/Vaulta.app/Contents/Helpers/native-host"
+scripts/install-native.sh firefox install
+scripts/install-native.sh firefox status
+# 연결 해제 후 실행
+scripts/install-native.sh firefox remove
+```
+
+호스트 경로를 생략하면 스크립트는 소스 트리의 `dist/Vaulta.app`에서 개발용 호스트를 찾는다. `status`는 매니페스트와 실행 파일 존재를 검사한다. 브라우저에서 페어링과 승인 요청을 확인하는 절차는 [브라우저 검증](browser-matrix.md)에 있다.
+
 ## 자동 검증
 
 ```sh

@@ -305,6 +305,14 @@ Vaulta 0.1.0 (빌드 1, arm64)의 최적화 후보 복사본을 Developer ID App
 | Firefox 제출용 | `a789d1a3d3874f5c5d1aae9c9e2e89085f40553e9841d5f362a77af2211b5c02` |
 | Firefox 소스 | `7b5129bd29fc02618c82e429fe5dcae8a557a7ef6d178c21aef1a0a94f70f06a` |
 
+## 공증 빌드 12의 배포 등록과 CLI 첨부 복원
+
+- 앱 ZIP과 대응하는 소스 ZIP을 새 디렉터리에 풀고 두 ZIP의 해시와 무결성을 확인했다. 재추출한 앱의 Developer ID 서명과 공증 티켓, Gatekeeper 평가가 통과했다. 앱과 두 번들 도구는 모두 arm64이며 Mach-O의 배포 대상은 macOS 14.0이었다. 실행 시험 환경은 macOS 27.0이었다.
+- 소스 ZIP의 등록 스크립트와 공증 앱의 호스트를 새 시험 홈에 연결했다. Firefox·Chromium·Edge·Vivaldi·Chrome에서 등록과 상태 확인, 같은 등록의 재실행, 내용이 다른 등록 파일의 보존, 제거를 확인했다. Brave의 Chrome 공유 경로도 양쪽 소유권으로 시험했고 시험용 등록은 모두 제거했다. [서명된 배포본 등록 절차](release.md#연결과-제거)
+- 공증 CLI를 IP 송신을 차단한 Release VaultService에 연결했다. 10 MiB보다 1바이트 큰 입력은 승인 요청 생성 전 종료 코드 2와 빈 표준 출력으로 거부됐다. 암호화 금고와 활성 세션이 유지됐다. 정확히 10 MiB인 합성 첨부는 승인 후 저장했고 읽어낸 바이트가 모두 일치했다.
+- 같은 CLI가 내보낸 권한 `0600`의 암호화 파일에서 합성 평문 표식이 검출되지 않았다. 작성한 시험 프로세스를 종료하고 원본 금고와 이전 시험 홈을 제거했다. 별도 홈의 두 번째 네트워크 차단 서비스에서 내보낸 파일을 열고 같은 항목과 첨부의 10 MiB 전부를 대조했다. 앱 승인창과 다른 macOS 사용자 계정에서의 복원은 별도 시험이다.
+- Firefox 162.0.2 헤드리스 모드에서 최신 제출 ZIP을 푼 개발용 팝업과 공증 빌드 12의 서명 호스트를 연결했다. 카드·신원·주소별로 대상이 둘이면 요청이 중단됐고 승인 요청이 남지 않았다. 대상이 하나면 시험 서비스가 승인문에 선택 필드만 포함됐음을 확인했고 그 한 칸에만 입력됐다. 금고 해시는 유지됐다. 기존 실행기가 기다리던 BiDi 주소 문구를 감지하지 못해 60초 뒤 시험이 중단됐다. 프로필의 BiDi 주소 파일도 읽도록 수정하고 루프백 주소와 포트 검증을 추가했다. [Firefox 시험 실행기](../tests/browser-matrix/firefox.mjs)
+
 ## 공개 전에 남은 일
 
 1. [설계](security-design.md)와 [기술 선택](compatibility.md)의 검증 근거를 검토하고 [배포물별 재배포 조건과 고지](release.md)를 최종 확인한다. 빌드 3의 Apache-2.0 원문과 EFF 고지, macOS 의존성 292행의 고지가 해당 소스와 일치했다. `6d9c3a4`에서 Rolldown·Vite 고지를, `51f676d`에서 Public Suffix List의 플랫폼별 출처와 Go·Rust 표준 라이브러리 고지를 추가했다. 두 브라우저 빌드의 고지와 공증 빌드 4의 고지를 생성 결과와 바이트 단위로 대조했다. [확장의 Public Suffix List 원문](https://github.com/publicsuffix/list/blob/12c041cdee5e0c1f58bbb79e9b5bb8866d556023/public_suffix_list.dat) · [macOS의 Public Suffix List 원문](https://github.com/1Password/passkey-rs/blob/d619c62515ed34a62152393e2d341023726b4433/public-suffix/public_suffix_list.dat)

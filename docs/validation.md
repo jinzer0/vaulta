@@ -10,7 +10,7 @@
 - 시험 이름을 누르면 검사 조건을 담은 소스가 열린다. 일반 Rust 시험은 루트에서 `cargo test --locked --workspace 시험명`으로 실행한다. 앱 빌드 후 `swift test --package-path apps/macos --filter 시험명`, 확장 빌드 후 `npm --prefix apps/extension run e2e -- --grep "시험명 일부"`로 개별 실행한다. 확장 단위 시험은 `npm --prefix apps/extension test`로 실행한다.
 - [XCUITest](../tests/macos-ui/README.md)는 전체 Xcode와 로그인된 시험 데스크톱에서 `scripts/ui-test.sh`로 실행한다. Swift 모델 시험과 GUI 시험 결과를 따로 기록한다. [실기기 시험지](device-checks.md)와 [출시 점검](release.md)에 따라 이슈별로 커밋, OS·앱 버전, 시나리오, 예상값과 관측값, 민감정보를 제거한 증거 링크와 제한을 남긴다.
 
-macOS 27.0 arm64에서 시험했다. 공증 빌드 3의 Auto-Type은 지정한 창에 실제로 입력했다. 실제 화면 잠금과 해제 뒤 입력이 재개되는지 확인해야 한다. 공증 빌드 1→2와 6→7은 업데이트 프로세스의 네트워크를 차단한 상태에서 고정 ZIP으로 교체·원복했다. 이 빌드를 처음 평가하는 Mac에서 기기 전체를 오프라인으로 두고 Finder 첫 실행·교체·원복을 확인해야 한다. [검증 결과](verification-results.md) · [일반 macOS 및 UI 통과 기록](https://github.com/jinzer0/vaulta/actions/runs/52999609467)
+macOS 27.0 arm64에서 시험했다. 공증 빌드 10은 실제 화면 잠금 중 Auto-Type 입력의 중단과 해제 뒤 미재개를 통과했다. 공증 빌드 11→12는 업데이트 프로세스의 IP 송신을 차단한 상태에서 교체와 원복을 통과했다. 처음 평가하는 Mac에서 기기 전체를 오프라인으로 둔 Finder 첫 실행·교체·원복이 남아 있다. [검증 결과](verification-results.md) · [최신 일반 macOS 및 UI 작업](https://github.com/jinzer0/vaulta/actions/runs/53029363657)
 
 ## 0 · [설계와 배포 정책 #2](https://github.com/jinzer0/vaulta/issues/2)
 
@@ -19,7 +19,7 @@ macOS 27.0 arm64에서 시험했다. 공증 빌드 3의 Auto-Type은 지정한 �
 | 단계 | ID | 요구사항 | 확인한 범위와 근거 | 남은 확인·제한 |
 |---|---|---|---|---|
 | 0 | A11 | 무료 기능과 재배포 | [무료 범위](release.md) 문서화. [고지 검사](../tests/test_notices.py)에서 앱과 확장 두 종류의 [Apache 2.0 원문](../LICENSE), 런타임 목록·라이선스와 수정 코덱 고지 확인. [공증 빌드 12와 확장 제출 ZIP](verification-results.md#공증-빌드-12와-확장-제출본의-재배포-고지)의 고지·소스 커밋·잠금 파일 대조. 빌드 12의 생성 바인딩을 포함한 소스 ZIP 재추출 검증 | 배포 채널의 소스 접근, 최종 재배포 검토 |
-| 0 | M10 | 배포 검증 | [임시 서명본 변조 거부][release], [로그 검사](../tests/test_logging.py), 의존성 감사. [업데이트 시험](../tests/test_update.py)에서 실제 디렉터리 교환·복원, 정상 서명 판정은 모의 처리. [공증 빌드 검증](verification-results.md)에서 ZIP 재추출, Gatekeeper, 변조·다른 팀·같은 빌드 거부 확인. [공증 빌드 1→2부터 6→7까지](updates.md) 이 Mac에서 실제 교체와 교체 후 검사 실패 원복. 고정 ZIP의 1→2와 6→7은 업데이트 프로세스의 네트워크 차단 상태에서도 확인. [공증 빌드 10→11](updates.md#공증-빌드-10에서-11로-업데이트)의 교체와 실패 후 원복은 표준 경로와 업데이트 프로세스 IP 송신 차단에서 확인 | 처음 평가하는 Mac이나 VM의 오프라인 첫 실행·교체·원복, 확장 스토어 서명·롤백, [비공개 신고](../SECURITY.md) 전용 채널 확정 후 합성 신고로 접근 제한·접수·회신 검증 |
+| 0 | M10 | 배포 검증 | [임시 서명본 변조 거부][release], [로그 검사](../tests/test_logging.py), 의존성 감사. [업데이트 시험](../tests/test_update.py)에서 실제 디렉터리 교환·복원, 정상 서명 판정은 모의 처리. [공증 빌드 검증](verification-results.md)에서 ZIP 재추출, Gatekeeper, 변조·다른 팀·같은 빌드 거부 확인. [공증 빌드 1→2부터 6→7까지](updates.md) 이 Mac에서 실제 교체와 교체 후 검사 실패 원복. 고정 ZIP의 1→2와 6→7은 업데이트 프로세스의 네트워크 차단 상태에서도 확인. [공증 빌드 10→11](updates.md#공증-빌드-10에서-11로-업데이트)의 교체와 실패 후 원복은 표준 경로와 업데이트 프로세스 IP 송신 차단에서 확인. [공증 빌드 12 재추출](verification-results.md#공증-빌드-12의-배포-등록과-cli-첨부-복원)로 앱과 두 도구의 arm64·macOS 14.0 지정, 서명과 티켓·Gatekeeper 확인. [11→12](updates.md#공증-빌드-11에서-12로-업데이트)는 표준 경로와 업데이트 프로세스 IP 송신 차단 상태에서 교체와 원복 확인. | 처음 평가하는 Mac이나 VM의 오프라인 첫 실행·교체·원복, 확장 스토어 서명·롤백, [비공개 신고](../SECURITY.md) 전용 채널 확정 후 합성 신고로 접근 제한·접수·회신 검증 |
 
 ## 1 · [금고 코어 #3](https://github.com/jinzer0/vaulta/issues/3)
 
@@ -42,7 +42,7 @@ macOS 27.0 arm64에서 시험했다. 공증 빌드 3의 Auto-Type은 지정한 �
 | 1 | F01 | 복수 첨부 암호화 | [`offlineAttachmentRoundTripAndApproval`][feature] 복수 원본의 평문이 파일에 없고 재열기 후 내용 일치 | 각 자료의 원본 바이트열을 검사한 범위에 한정 |
 | 1 | F02 | 첨부 복원·손상 거부 | [`offlineAttachmentRoundTripAndApproval`][feature] PDF·TXT·PNG·바이너리 이름·MIME·길이·내보낸 바이트 일치. [손상된 첨부 읽기 거부][codec] | 손상된 파일을 열 때 화면 경고와 내보내기 차단 확인 |
 | 1 | H01 | 외부 앱 무손실 왕복 | [제품 왕복][external]에서 외부 입력과 편집 사본의 생성자·문서 지문 외 전체 모델 대조. 별도 합성 XML과 이력 보존, [`lossy_history_attribute_blocks_publication`][external] 유실 우려 시 사본 생성 거부 | [외부 도구 저장 시 차이](compatibility.md)는 남음. 실제 GUI, 참조 해석과 외부 OTP·패스키 사용 검증 필요 |
-| 1 | H06 | 독립 암호화 백업 | [Swift 프로세스 세 개](../tests/offline/Offline.swift)에서 암호화 내보내기 후 원본·이전 홈·백업을 제거하고 새 홈에서 비밀번호, OTP, 편집 내용, 삭제 상태와 첨부 바이트 확인 | 같은 Mac의 격리 환경. 새 Mac과 다른 OS 계정에서 복원 확인 |
+| 1 | H06 | 독립 암호화 백업 | [Swift 프로세스 세 개](../tests/offline/Offline.swift)에서 암호화 내보내기 후 원본·이전 홈·백업을 제거하고 새 홈에서 비밀번호, OTP, 편집 내용, 삭제 상태와 첨부 바이트 확인. [공증 빌드 12 CLI](verification-results.md#공증-빌드-12의-배포-등록과-cli-첨부-복원)로 원본 홈 제거 후 별도 시험 홈에서 암호화 내보내기를 다시 열어 10 MiB 첨부 전체 대조. | 같은 Mac의 격리 환경. 새 Mac과 다른 OS 계정에서 복원 확인 |
 | 1 | H07 | 전체 항목과 첨부 내보내기 | [`encrypted_export_preserves_every_shared_and_same_name_attachment`][core] 원본 제거 후 휴지통 포함 항목 3건과 첨부 7건의 연결·내용·MIME 일치. 동명·공유 바이트·유니코드·빈 파일 포함 | 새 Mac에서 독립 복원 확인 |
 | 1 | H10 | 쓰기 중단·공간 부족 | [64 MiB HFS+와 128 MiB APFS](../scripts/test-disk-full.sh)에서 백업·임시 쓰기·복원 공간 부족, 원본 보존과 재시도 검사. [실제 APFS 앱 시험](verification-results.md)에서 공간 부족 오류, 원본 바이트·inode와 초안 보존, 공간 확보 후 재저장·재열기 확인. [공증 빌드 7 CLI](verification-results.md)로 실제 APFS 부족 시 저장·복원 실패와 원본 보존, 공간 확보 뒤 재시도 확인. [공증 빌드 10과 11 GUI](verification-results.md#공증-빌드-11과-확장-제출-zip)에서 실제 APFS 저장 실패, 원본과 초안 보존, 공간 확보 뒤 재저장과 재열기 확인 | 물리적 전원 차단은 별도 |
 | 1 | H11 | 버전 보존과 복구 | [`versioned_backups_survive_failure_retry_and_restore`][store] 실패 뒤 선택 복원. [`derived_copy_never_adopts_or_becomes_another_vaults_backup`][store] 다른 금고의 백업 경로와 겹치는 사본 차단. [공증 빌드 12](verification-results.md#공증-빌드-12와-firefox-기본-설정)에서 과거 백업의 바이트 일치, 다른 열린 금고 보존, 앱 재실행 뒤 두 금고 재열기를 확인했다. [원격 복구 XCUITest](https://github.com/jinzer0/vaulta/actions/runs/53025408986/job/164188582066)도 통과했다. | 기기 전체를 오프라인으로 전환한 상태의 복구는 A07 참조 |
@@ -53,7 +53,7 @@ macOS 27.0 arm64에서 시험했다. 공증 빌드 3의 Auto-Type은 지정한 �
 
 | 단계 | ID | 요구사항 | 확인한 범위와 근거 | 남은 확인·제한 |
 |---|---|---|---|---|
-| 2 | A07 | Mac에서 오프라인 금고 사용 | [`offlineVault`][swift]와 [`twoVaultFailedSaveAndRecovery`][workspace] 두 금고 중 하나에 쓰기 충돌을 유도해 백업 복원. 다른 금고의 파일·세션·값 유지. [XCUITest][ui] 실제 창에서 생성·저장·잠금·재실행·검색 | 네트워크 차단 후 GUI 재실행과 오류·복원 화면 확인 |
+| 2 | A07 | Mac에서 오프라인 금고 사용 | [`offlineVault`][swift]와 [`twoVaultFailedSaveAndRecovery`][workspace] 두 금고 중 하나에 쓰기 충돌을 유도해 백업 복원. 다른 금고의 파일·세션·값 유지. [XCUITest][ui] 실제 창에서 생성·저장·잠금·재실행·검색. [공증 빌드 12](verification-results.md#공증-빌드-12와-firefox-기본-설정)에서 앱 프로세스 IP 송신을 차단한 채 쓰기 실패, 백업 복원, 앱 재실행과 두 금고 재열기 확인. | 기기 전체 오프라인 및 처음 평가하는 환경에서 GUI 재실행과 오류·복원 화면 확인 |
 | 2 | B01 | 로그인 편집 | [`offlineVault`][swift] 사용자명 검색, 비밀번호·여러 URL·메모 재열기 일치. [`staleDraftDoesNotOverwriteNewerCredential`][swift] 오래된 초안 거부 | 기존 로그인 수정 뒤 GUI에서 모든 필드 재확인 |
 | 2 | B02 | 보안 메모·일반 비밀 | [`privateRecordsAndFiltersReopen`][workspace] 보안 메모와 일반 비밀을 편집·재열기 후 원문·보호 필드 대조. 요약에서 비밀값 제외와 상세 기본 마스킹 정책 확인 | 실제 화면과 접근성 표시 확인 |
 | 2 | B08 | 중첩 그룹 이동 | [`movedEntryRespectsInheritedPoliciesAfterReopen`][workspace] 그룹 이동 후 재열어 하위 항목의 경로와 검색·자동 입력 제한 상속 확인 | 사이드바에서 이동 직후 선택 상태 확인 |
@@ -72,7 +72,7 @@ macOS 27.0 arm64에서 시험했다. 공증 빌드 3의 Auto-Type은 지정한 �
 | 2 | E10 | OTP QR 내보내기·이전 | [`desktopOTPMigrationAndReopen`][otpui] Core Image와 Vision으로 합성 다중 계정 이전 QR의 PNG·JPEG 왕복. [`migration_is_all_or_nothing`][codes] 일부 오류 시 전체 거부 | Google Authenticator 실기기에서 발급한 이전 QR 대조 |
 | 2 | E11 | 단독·로그인 연결 OTP | [`desktopOTPMigrationAndReopen`][otpui] 금고 재열기 후 단독 OTP와 로그인 연결 항목 대조. [`featureChecksKDBX`][feature] OTP와 복구 자료 동시 보존 | 실제 로그인 화면에서 복구 자료 접근 확인 |
 | 2 | F03 | TXT·PDF 미리보기 | [앱의 미리보기 코드](../scripts/test-preview.sh)를 파일 쓰기·통신 차단 상태에서 실행해 TXT 원문과 PDF 두 페이지의 렌더링 결과 대조. [공증 빌드 11 앱](verification-results.md#공증-빌드-11과-확장-제출-zip)에서 TXT·두 페이지 PDF, 잠금 시 미리보기 닫힘, 시험 홈·임시 폴더·앱 로그에서 합성 표식 부재 확인 | 시스템 섬네일·Spotlight·충돌 보고서의 평문 잔류 검사 |
-| 2 | F04 | 오프라인 첨부와 한도 | [`attachmentTransferPreflight`][transfers] 로컬 파일별 10 MiB, 일괄 20 MiB 한도와 원격 입력 거부. 암호화 금고에서 오프라인 열기 | 원격 다운로드 차단. 실제 네트워크 볼륨·클라우드 자리표시자 시험 |
+| 2 | F04 | 오프라인 첨부와 한도 | [`attachmentTransferPreflight`][transfers] 로컬 파일별 10 MiB, 일괄 20 MiB 한도와 원격 입력 거부. 암호화 금고에서 오프라인 열기. [공증 CLI 12](verification-results.md#공증-빌드-12의-배포-등록과-cli-첨부-복원)에서 10 MiB 입력 승인·첨부 복원, 10 MiB + 1바이트 거부와 원본 보존 확인. | 원격 다운로드 차단. 실제 네트워크 볼륨·클라우드 자리표시자 시험 |
 | 2 | F05 | 끌어놓기·내보내기 | [`attachmentTransferCancellationAndSession`][transfers] 로컬 전송 중 취소와 세션 변경 시 반영 차단. [`offlineAttachmentRoundTripAndApproval`][feature] 승인 후 권한 0600 내보내기. [공증 빌드 11의 실제 저장창](verification-results.md#공증-빌드-11과-확장-제출-zip)에서 경고 취소, 지정 위치에 원본 바이트와 권한 0600 확인 | 실제 로컬 드롭·취소·재시도 확인 |
 | 2 | F06 | 코드 사용·재발급 | [`loginRecoveryHistoryAndCopy`][workspace] TXT 코드 목록, 개별 사용 상태와 재발급 이력 대조 | 서비스별 입력과 붙여넣기 조작 확인 |
 | 2 | F07 | 복구 키·문구 | [`loginRecoveryHistoryAndCopy`][workspace] 복구 키와 서로 다른 언어의 문구 순서·공백 유지 | 실제 단어별 공개 버튼과 가림 상태 확인 |
@@ -94,7 +94,7 @@ Playwright의 Firefox 프로젝트는 폼과 페이지 함수를 실행하고 Ch
 | 3 | D05 | 다단계 로그인 | [폼 시험][forms] 사용자명·비밀번호 분리 입력. [빌드 12 호스트와 정식 Chrome](verification-results.md#공증-빌드-12와-firefox-기본-설정)에서 두 페이지의 계정 유지, 선택 110.3초 유지와 121.2초 만료 확인. [확장 백그라운드 시험][policy] 시험 시계에서 119,999 ms까지 선택 유지, 120,000 ms에 선택만 만료 | 다른 브라우저의 실제 페이지 이동과 실시간 계정 선택 만료 |
 | 3 | D06 | 신규 저장·변경 승인 | [팝업][popup]을 열면 신규·변경 폼을 감지해 저장이나 업데이트 제안. 입력 변경 시 중단. [서비스 시험][service] 확인 후 재열기 대조. [공증 빌드 11과 Chrome](browser-matrix.md#공증-앱의-실제-승인창)에서 실제 승인 대기 중 팝업 종료 및 신규·변경 거부 시 원본 보존, 승인 후 저장 확인 | 사이트 제출 완료 여부는 감지하지 않음. 비밀번호가 그대로인 일반 로그인도 사용자명이 일치하면 업데이트를 제안할 수 있음 |
 | 3 | D07 | 생성값 삽입·저장 | [Chromium 통합 시험][service] 가입·변경 양쪽에서 생성값을 삽입하고 승인 후 별도 프로세스가 금고를 다시 열어 채운 값 대조. [공증 빌드 10과 Firefox](browser-matrix.md#공증-앱의-실제-승인창)에서 가입 생성·실제 저장 거부와 승인·금고 재열기 뒤 값 대조. 공증 빌드 11과 정식 Chrome의 실제 툴바 팝업·승인창으로 가입과 변경의 생성값을 재열기 후 대조 | 스토어 서명 설치본에서 최종 확인 |
-| 3 | D08 | 카드·신원·주소 | [Chromium 통합 시험][service] 제품 KDBX의 카드·신원·주소 항목 중 선택한 필드만 요청하고 다른 입력값 유지 | Firefox와 실제 툴바에서 같은 동작 확인 |
+| 3 | D08 | 카드·신원·주소 | [Chromium 통합 시험][service] 제품 KDBX의 카드·신원·주소 항목 중 선택한 필드만 요청하고 다른 입력값 유지. [Firefox와 빌드 12 서명 호스트](browser-matrix.md#공증-앱의-실제-승인창)에서 선택 필드의 입력과 중복 대상 거부 확인 | Firefox 실제 툴바·앱 승인창과 스토어 설치본으로 재시험 |
 | 3 | D09 | 사용자 필드 연결 | [Chromium 통합 시험][service] autocomplete·ID·이름으로 지정한 입력에만 채우고 중복 이름 거부 | 작업별 매핑 방식. 실제 사이트에서 복잡한 폼 확인 |
 | 3 | D10 | HTTP Basic 인증 | [native messaging handshake][basic] 시험 호스트로 루프백 HTTPS 인증. [Basic Auth 검사][policy] 포트·탭·출처 불일치 거부 | 실제 권한창 취소·일회 승인 만료와 브라우저 캐시 확인 |
 | 3 | D11 | 사이트 규칙 | [matching rules narrow trusted origins][policy] 도메인·호스트·정확한 URL·정규식의 일치와 불일치 대조. [확장 백그라운드 시험][policy] 같은 HTTPS 출처에서 제한 경로가 다르면 항목 제안·금고 검색·폼 검사가 없음을 확인 | 실제 팝업에서 규칙 변경과 제안 숨김 확인 |
@@ -123,7 +123,7 @@ SSH 시험은 실제 OpenSSH·Git과 시험용 승인 백엔드를 사용한다.
 | 4 | G04 | Git 인증·커밋 서명 | [`vault_git_remote`][vaultssh] CLI로 만든 금고의 키로 Git 커밋 서명·검증, 루프백 원격 HEAD 대조와 잠금·재인증 확인 | 승인 API를 시험 프로세스가 호출함. 실제 데스크톱 창 확인 |
 | 4 | G05 | 승인 범위와 만료 | [`approval_scope`][scope] 소켓 연결·세대·만료·취소에 따라 재승인. [공증 빌드 12](verification-results.md#공증-빌드-12와-firefox-기본-설정)의 실제 승인창에서 다른 OpenSSH 연결의 재승인, 288초 재사용·5분 경과 후 만료, 잠금과 재인증 후 재승인을 확인 | 연결 단위 승인. 앱 단위 신원 확인 범위는 미검증 |
 | 4 | G06 | SSH 인증서 | [`vault_certificate_after_reopen`][vaultssh] 인증서 재열기·만료 후 원격 인증 거부. [`importMoveAndReopen`][sshui] 유효 기간과 상태 표시 대조 | 실제 인증 진행 도중 만료 확인 |
-| 4 | G07 | 연결 설정·복구 | [`connector_scopes_socket_and_reports_failure`][ssh] 자식에만 적용. [등록 취소·기존 설정 보존·무응답 SSH 중단][connectors]. [macOS Brave·Chrome 공유 등록](browser-matrix.md) 확인 | 실제 사용자 설정, 전원 단절 중 등록·해제 미확인 |
+| 4 | G07 | 연결 설정·복구 | [`connector_scopes_socket_and_reports_failure`][ssh] 자식에만 적용. [등록 취소·기존 설정 보존·무응답 SSH 중단][connectors]. [macOS Brave·Chrome 공유 등록](browser-matrix.md) 확인. [빌드 12 배포 ZIP과 소스 ZIP](verification-results.md#공증-빌드-12의-배포-등록과-cli-첨부-복원)에서 명시한 서명 호스트로 새 시험 홈에 등록·상태 확인·제거. 다섯 등록 경로와 Brave 공유 소유권 검사. | 실제 사용자 설정, 전원 단절 중 등록·해제 미확인 |
 | 4 | G13 | CLI 항목·첨부·OTP | [`approved_workflow`][cli] 조회·검색·편집·삭제·그룹·첨부·OTP·생성. [`lock_during_attachment_stream_stops_subsequent_chunks`][process] 잠금 후 전송 중단. macOS IPC 타임아웃 설정 경합을 수정했다. [공증 빌드 5 CLI](verification-results.md)로 잠금·재인증 후 기존 출력의 중단과 새로 승인한 첨부 전송 15건의 바이트 일치를 확인했다. | 데스크톱 잠금 창을 통한 경합 재현 |
 | 4 | G14 | CLI 생성·잠금·재인증 | [`interactive_terminal`][cli] 실제 가상 터미널에서 암호 표시 차단, Ctrl+C·D와 SIGINT·SIGTERM·SIGHUP 후 터미널 복구, 잠금·재인증 시 이전 요청 거부. [공증 빌드 7의 실제 가상 터미널](verification-results.md)에서 단말 상태 복구, 재인증과 이전 선택 거부도 확인. [공증 빌드 11 CLI와 격리 서비스](verification-results.md#공증-빌드-11과-확장-제출-zip)에서 실제 가상 터미널 18개 판정 통과. [공증 빌드 12의 실제 승인창](verification-results.md#공증-빌드-12와-firefox-기본-설정)에서 생성·재인증, 메뉴에서 전체 잠금 후 대기 조회 취소, 이전 핸들 거부와 새 승인 재검증 | — |
 | 4 | G15 | CLI 데이터 작업 | [`approved_workflow`][cli] 내보내기·병합·가져오기·분석·복원 결과, 실패 시 종료 코드와 빈 출력 확인. [공증 빌드 4](verification-results.md)에서 두 합성 금고의 병합 충돌과 다른 금고의 백업 거부, 복원·가져오기 뒤 항목과 첨부 전수 비교 | — |

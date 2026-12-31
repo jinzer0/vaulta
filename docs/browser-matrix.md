@@ -48,6 +48,8 @@ Firefox 162.0.2의 실제 탐색 툴바로 공증 빌드 11을 추가 시험했�
 
 빌드 12의 후속 시험에서는 팝업 자동 닫힘 설정을 따로 지정하지 않은 새 프로필에서 페어링과 채우기를 각각 취소·거부·승인했다. 페어링 중 팝업을 닫으면 네이티브 호스트와 승인창이 종료됐고, 거부하면 새 페어링 승인 전까지 연결되지 않았다. [Firefox 기본값 결과](verification-results.md#공증-빌드-12와-firefox-기본-설정)
 
+같은 Firefox의 일회용 헤드리스 프로필에서 최신 Firefox 제출 ZIP, 공증 빌드 12의 서명 호스트와 Release VaultService를 연결했다. 카드·신원·주소의 선택한 필드만 새 값으로 채웠고 다른 필드는 유지했다. 세 종류 모두 두 입력란에 같은 대상 이름이 있으면 요청을 중단했다. 시험은 팝업을 비활성 탭에 열었고 Swift 시험 서비스가 승인 범위를 확인했다. [배포 후보 검증](verification-results.md#공증-빌드-12의-배포-등록과-cli-첨부-복원)
+
 공증 빌드 12와 정식 Chrome 159.0.8154.113을 일회용 프로필에서 다시 시험했다. Chrome이 실제로 연 툴바 팝업에서 대기 중 채우기를 취소했고, 팝업 컨텍스트와 해당 호스트의 종료를 따로 관측했다. 실제 앱의 승인창에서 채우기를 거부하면 입력란이 비어 있었고, 새로 허용한 선택 계정만 채워졌다. 개발용 사본으로 확인했으며 스토어 서명본 시험은 남아 있다. [빌드 12 결과](verification-results.md#공증-빌드-12와-firefox-기본-설정)
 
 ## 합성 호스트 시험과 공통 한계
@@ -89,7 +91,7 @@ cargo build --locked -p native-host
 
 node scripts/browser-matrix.mjs --service firefox chrome edge brave vivaldi
 node scripts/browser-matrix.mjs firefox chrome edge brave vivaldi
-node --test tests/browser-matrix/chrome.test.mjs
+node --test tests/browser-matrix/*.test.mjs
 
 # Chrome 단독 재현
 node scripts/browser-matrix.mjs --service chrome

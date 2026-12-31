@@ -60,7 +60,7 @@ def notices(platform):
             key = package["name"] + " v" + package["version"]
             if paths.setdefault(key, folder) != folder:
                 raise ValueError(f"Ambiguous source for {key}")
-    for product, packages in sorted(inventory().items()):
+    for product, packages in sorted(inventory(platform).items()):
         if product == "extension-build" or (product == "extension") != (platform == "extension"):
             continue
         for package, expression in sorted(packages):

@@ -5,7 +5,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "wxt build && wxt build -b firefox",
+    "build": "sh ../../scripts/build-extension.sh",
     "typecheck": "wxt prepare && tsc --noEmit",
     "test": "tsx --test tests/*.test.ts",
     "e2e": "playwright test",

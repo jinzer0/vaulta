@@ -21,8 +21,7 @@ ROOT = Path(__file__).resolve().parents[1]
 EXTENSION_RUNTIME_FROM_BUILD = {"wxt", "@wxt-dev/browser", "rolldown", "vite"}
 
 
-def inventory():
-    result = defaultdict(set)
+def cargo_inventory(result):
     for product in ("vault-ffi", "native-host", "vault-cli"):
         tree = subprocess.check_output(
             ["cargo", "tree", "--locked", "--target", "aarch64-apple-darwin",
@@ -43,6 +42,17 @@ def inventory():
                     raise ValueError(f"Unexpected dependency path for {label}")
                 name = label
             result[product].add((name, license_id))
+
+
+def inventory(platform=None):
+    """Return the inventory for one platform or all artifacts by default."""
+    if platform not in (None, "macos", "extension"):
+        raise ValueError("Unknown dependency inventory platform")
+    result = defaultdict(set)
+    if platform != "extension":
+        cargo_inventory(result)
+    if platform == "macos":
+        return result
     lock = json.loads((ROOT / "apps/extension/package-lock.json").read_text())
     for path, pkg in lock["packages"].items():
         if not path:

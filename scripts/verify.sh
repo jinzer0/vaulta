@@ -32,6 +32,9 @@ report() {
     shift
     python3 "$@" > "$destination" && python3 scripts/check-logs.py "$destination"
 }
+check_extension_notices() {
+    [[ -s "$1" && -s "$2" ]] && cmp -s "$1" "$2" && python3 scripts/check-logs.py "$@"
+}
 check "format" cargo fmt --all --check
 check "experiment format" cargo fmt --manifest-path experiments/kdbx/Cargo.toml --check
 check "Clippy" cargo clippy --locked --workspace --all-targets -- -D warnings
@@ -64,10 +67,8 @@ check "extension types" npm --prefix apps/extension run typecheck
 check "extension unit tests" npm --prefix apps/extension test
 check "Chrome test installer" node --test tests/browser-matrix/chrome.test.mjs
 check "extension bundles" npm --prefix apps/extension run build
-check "extension notices" report "$work/Third-Party-Notices.txt" scripts/notices.py extension
-for bundle in apps/extension/.output/{chrome,firefox}-mv3; do
-    cp "$work/Third-Party-Notices.txt" "$bundle/"
-done
+check "extension notices" check_extension_notices \
+    apps/extension/.output/{chrome,firefox}-mv3/Third-Party-Notices.txt
 check "release controls" env VAULTA_CHECK_BUNDLES=1 VAULTA_CHECK_MATRIX="$work/matrix.log" \
     python3 -m unittest discover -s tests
 check "Playwright" npm --prefix apps/extension run e2e

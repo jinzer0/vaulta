@@ -5,7 +5,7 @@ Do not use an everyday browser profile or vault.
 
 ## Build and test
 
-Use Node 24, npm, and OpenSSL on macOS or Linux.
+Use Node 24, npm, Python 3.9 or later, and OpenSSL on macOS or Linux.
 
 ```sh
 npm ci
@@ -16,6 +16,11 @@ npx playwright install chromium firefox
 npm run e2e
 npm audit
 ```
+
+`npm run build` writes `.output/chrome-mv3` and `.output/firefox-mv3`,
+each with `LICENSE` and `Third-Party-Notices.txt`. It verifies the installed
+dependency versions and reviewed notices before building. The browser build
+requires no Rust toolchain.
 
 The WXT dependency tree pins domutils 4.1.2 for htmlparser2 to avoid older
 advisories. Revisit this override on WXT upgrades.

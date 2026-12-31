@@ -158,9 +158,10 @@ fn call(dir: &Path, req: Value) -> io::Result<Value> {
         .verify_slice(&read_key(&mut s)?)
         .map_err(|_| deny())?;
     let data = Zeroizing::new(serde_json::to_vec(&req)?);
+    // A fast response can close the peer before a later timeout update.
+    s.set_read_timeout(Some(Duration::from_secs(65)))?;
     s.write_all(&mac(&key, b"client", &a, &b, &data).finalize().into_bytes())?;
     write_frame(&mut s, &data)?;
-    s.set_read_timeout(Some(Duration::from_secs(65)))?;
     Ok(serde_json::from_slice(&frame(&mut s)?)?)
 }
 

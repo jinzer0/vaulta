@@ -19,6 +19,28 @@ fn authenticated_roundtrip() {
     drop(server);
     assert!(call(&dir, json!({})).is_err());
 }
+
+#[cfg(target_os = "macos")]
+#[test]
+fn immediate_status_replies_during_parallel_connections() {
+    thread::scope(|scope| {
+        for _ in 0..3 {
+            scope.spawn(|| {
+                let temp = tempfile::tempdir_in("/tmp").unwrap();
+                let dir = temp.path().join("private");
+                let status = json!({"ok":true});
+                let _server = Server::bind(&dir, |_, _, reply| {
+                    reply.send(json!({"ok":true}));
+                })
+                .unwrap();
+                for _ in 0..2048 {
+                    assert_eq!(call(&dir, json!({"op":"status"})).unwrap(), status);
+                }
+            });
+        }
+    });
+}
+
 #[test]
 fn insecure_directory_denied() {
     let temp = tempfile::tempdir().unwrap();

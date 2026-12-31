@@ -1,0 +1,51 @@
+# M1 출시 조건 점검
+
+**공개 출시 보류.** 2027-01-01 KST 점검 대상은 M1 소스 `2ac1df2249ab2dee3f7f2aef0bc13fcdd71777ca`와 공증 배포 후보 Vaulta `0.1.0 (7)`이다. 빌드 7의 소스는 `4a81f0e36893cfad0a6be79adec544be3e520543`이다. 이후 M1에는 시험, 배포 도구 및 문서 변경이 있으므로 후보 ZIP의 서명과 최신 소스의 CI 결과를 각각 기록한다. [검증 대장](validation.md) · [기존 검증 결과](verification-results.md) · [출시 조건](release.md)
+
+## 83개 요구사항과 CI
+
+| 단계 | GitHub 이슈 | 대장과 일치한 ID |
+| --- | --- | ---: |
+| 0 · 설계·배포 | [#2](https://github.com/jinzer0/vaulta/issues/2) | 2 |
+| 1 · 금고 코어 | [#3](https://github.com/jinzer0/vaulta/issues/3) | 19 |
+| 2 · macOS 앱 | [#4](https://github.com/jinzer0/vaulta/issues/4) | 27 |
+| 3 · 브라우저 | [#5](https://github.com/jinzer0/vaulta/issues/5) | 20 |
+| 4 · 개발자 도구 | [#6](https://github.com/jinzer0/vaulta/issues/6) | 15 |
+
+대장과 이슈 체크리스트의 `(단계, ID)` 83쌍이 중복·누락 없이 일치했다. 점검 시 [로드맵 #1](https://github.com/jinzer0/vaulta/issues/1)과 #2–#6은 열려 있었고 83개 체크박스가 미선택이었다. [M1 마일스톤](https://github.com/jinzer0/vaulta/milestone/1)은 열린 이슈 5개, 닫힌 이슈 0개였고 GitHub 릴리스 목록은 비어 있었다. 대장에서 H10·H11·G15 세 행의 제한 열은 `—`이고 80개 행에는 제한 또는 남은 확인이 기록되어 있다. Phase 5는 M2에 속한다.
+
+- 01:59 KST 조회에서 원격 `ci/m1-xcuitest-20261231`의 HEAD는 점검 대상과 같았다. `macos`는 검증 의존성 설치, `macos-ui`는 합성 데이터 XCUITest 단계에 있었다. 완료 후 같은 `headSha`의 두 작업 결론과 실패·건너뜀을 확인한다. [정확한 HEAD 실행](https://github.com/jinzer0/vaulta/actions/runs/53003744634)
+- `e41490cab6d64391a4bac1042752370063329ec6`과 빌드 7 소스 `4a81f0e`의 일반·UI 작업은 모두 성공했다. 최신 HEAD의 잠금·재인증 뒤 지연된 브라우저 응답과 SSH 서명 거부는 기존 로컬 결과에 기록되어 있다. [이전 통합 CI](https://github.com/jinzer0/vaulta/actions/runs/52999609467) · [빌드 7 소스 CI](https://github.com/jinzer0/vaulta/actions/runs/52998273260) · [잠금 회귀 시험 결과](verification-results.md#병렬-재검증)
+- 공유 M1 브랜치의 최신 관측값 `b5bb669ba71ae2f97d05dd73b167a8a42ba5aea5`는 점검 대상의 후속 커밋이다. 공증 앱 APFS 공간 부족 UI 시험 도구와 기록을 추가했고 패키지·고지·대장 입력에는 변경이 없었다. 이 커밋의 기록에는 시험 컴파일, 스텁으로 확인한 인자·장치 연결 및 정리, 비GUI 저장·재시도·원복 통과가 있다. 실제 공증 앱 APFS UI 결과와 이 후속 커밋의 원격 CI는 별도 증거가 필요하다.
+
+## 보관된 패키지와 로컬 재현
+
+| 파일 | 재계산한 SHA-256 |
+| --- | --- |
+| `Vaulta-0.1.0-build6-arm64.zip` | `660b97193aef4570cdb934fa9e58ac0f721739f3127f0903e5ae8893df5ef184` |
+| `Vaulta-0.1.0-build7-arm64.zip` | `18c5606bab3f785a2e17be3c6c7cec79e1d626618012c2321196344470828b0d` |
+| `Vaulta-M1-build6-7-device-kit.zip` | `6d68570083e954f8d00749bd084600599a0c61cd74aa5b57c670a8a0e9462174` |
+| `Vaulta-M1-build6-7-offline-pinned-kit.zip` | `09d2d28514dd77df31652051bd65fa898724b2933e24257ac8147575cfb9315a` |
+| `Vaulta-0.1.0-chrome-unsigned.zip` | `3d14b088095bd004831bac965152c5790eeb54e151767e00b51d49594162e7b3` |
+| `Vaulta-0.1.0-firefox-unsigned.zip` | `077cbe60623e679955deee98d3e9bc53e12a162bb00cc270c4baef87764899cd` |
+
+- **macOS** · 공증 ZIP 1–7의 해시를 소스의 고정값 7개와 대조했다. 빌드 7을 `ditto -x -k`로 격리 경로에 풀어 앱과 두 도구의 엄격한 Developer ID 서명, Hardened Runtime 및 타임스탬프를 확인했다. 세 arm64 CDHash가 보관된 Apple 로그와 일치했고 결과는 `Accepted`, 지적 사항 0건이었다. `stapler validate`와 이 Mac에서의 Gatekeeper 평가가 성공했다. 앱과 브라우저를 실행하지 않았다. [기기 시험 절차](device-checks.md) · [공증 결과](verification-results.md#macos-배포-후보-서명과-공증)
+- **키트** · 두 키트를 각각 풀어 `scripts/test-device-offline.sh --pair 6-7 --check-kit`에서 `VAULTA_KIT_CHECK=PASS`를 확인했다. `offline-pinned-kit`의 스크립트 네 개는 점검 소스와 일치했다. 이전 키트는 네 개 중 `check-release.sh`만 일치했다. 이 명령의 통과 범위는 해시, 실행 권한과 도구 준비다. [업데이트와 원복](updates.md)
+- **Chrome·Firefox ZIP** · 보관본 `dist/release/extensions/m1-notices/`의 두 ZIP을 표의 해시와 대조했다. 상위 폴더와 `unicode-17-notices/`에도 이름이 같은 이전 ZIP이 있고, 각각 최신본과 `Third-Party-Notices.txt`만 다르다. 최신 ZIP의 CRC와 항목 경로를 검사하고 잠금 파일이 같은 기존 Node 의존성 사본으로 임시 소스에서 다시 빌드했다. 각 ZIP의 파일 7개가 새 빌드와 바이트 단위로 일치했다. 두 매니페스트는 Vaulta `0.1.0`, MV3이고 고정 호스트 권한을 선언하지 않는다. Chrome의 매니페스트 키에서 계산한 `nogghgfkkepcmjpkgckkhjnofnnknmpg`와 Firefox의 `vaulta@vaulta.local`은 호스트 등록과 IPC에 지정된 ID와 일치했다. Firefox 매니페스트의 최소 버전은 140.0이다. [확장 매니페스트](../apps/extension/wxt.config.ts) · [로컬 호스트 등록](../scripts/install-native.sh)
+- **라이선스** · 앱과 두 ZIP의 `LICENSE`가 저장소의 Apache-2.0 원문과 일치했다. macOS 앱의 고지는 Rust 1.101.0의 고정 의존성 목록을 사용한 `scripts/notices.py macos` 출력 및 세 제품의 292개 목록 항목과 일치했다. Rust 표준 라이브러리 HTML도 툴체인 원본과 일치했다. 앱 고지에서 EFF, 벤더링한 코덱, UniFFI, Public Suffix List와 Go `publicsuffix` 항목을 확인했다. 확장 고지는 두 브라우저에서 동일하며 Public Suffix List, Unicode 17.0.0, Go `regexp`, RE2 및 RE2/J의 원문을 포함했다. [고지의 고정 출처](../packaging/licenses/README.md)
+- **실행 결과** · macOS 27.0 (26A425) arm64, Node 24.24.0과 npm 12.2.3에서 `npm run build`, `npm run typecheck`, 단위 시험 10개, Chrome 로더 모의 시험 5개, 고지·패키징 시험 12개가 통과했다. 고지 시험에 `VAULTA_CHECK_BUNDLES=1`을 적용해 두 확장 출력과 추출한 빌드 7을 함께 검사했다. `shasum -a 256`으로 보관 ZIP을 다시 읽어 해시를 계산했다. 확장 재현 비교 범위는 ZIP 안의 파일 바이트이며 앱은 기존 공증 ZIP을 사용했다.
+
+## 브라우저 시험 근거와 출시를 막는 조건
+
+기존 기록에는 Playwright 46건 통과 및 Firefox의 Chromium 전용 8건 건너뜀, 빌드 7의 서명 `native-host`를 쓴 Chromium 서비스 시험과 설치된 Firefox의 임시 확장 시험이 있다. 이들은 일회용 프로필, 개발용 확장, 시험용 승인 코드와 일부 시험용 도메인 권한을 사용했다. 이 점검에서 확인한 이전 `4a2b0c6` Playwright 결과 파일은 성공이었다. 별도의 단일 서비스 시험 로그는 브라우저 시작 단계에서 실패했다. 최신 소스의 서비스 시험 결과는 기존 검증 문서의 기록과 위의 정확한 CI 실행으로 추적한다. [기존 브라우저 시험 범위](browser-matrix.md) · [검증 결과](verification-results.md#확장-배포-고지-검증)
+
+| 조건 | 남은 입력과 완료 증거 |
+| --- | --- |
+| A11 · 배포물 재배포 조건 | 최종 배포 파일과 SHA-256, 포함된 코드·생성물과 데이터의 목록을 확정한다. MPL 적용 소스에 대해 해당 버전에 맞는 소스와 수신자 안내를 확인하고, RE2JS 상위 포트의 정확한 개정 미확인 부분을 포함해 고지 검토 결과에 소유자 승인을 남긴다. [배포물별 검토](release.md#무료-기능과-고지) · [Mozilla MPL 안내](https://www.mozilla.org/en-US/MPL/2.0/FAQ/) |
+| M10 · 스토어 서명과 설치, #5 · 브라우저 연결 | 소유자가 승인한 Chrome Web Store 항목 ID와 배포 채널, AMO 채널과 소스 제출용 재현 절차, 스토어 제공 설치본 및 업데이트·원복에 쓸 버전이 필요하다. Chrome 스토어 ID가 로컬 ID와 다르면 배포 전에 매니페스트 키, 호스트 등록 및 IPC 허용 목록을 맞춘 뒤 해당 앱·확장을 재검증한다. Mozilla 서명 XPI는 AMO 공개 배포와 자체 배포 여부도 기록한다. 깨끗한 일반 브라우저 프로필에서 정상 설치와 서명, 변조 거부, 업데이트·원복, 실제 앱 승인창을 거친 페어링·채우기·저장·잠금·연결 해제를 버전 및 해시와 함께 확인한다. [Chrome ID](https://developer.chrome.com/docs/extensions/reference/manifest/key) · [Chrome 원복](https://developer.chrome.com/docs/webstore/rollback) · [Firefox 서명](https://extensionworkshop.com/documentation/publish/signing-and-distribution-overview/) · [AMO 소스 제출](https://extensionworkshop.com/documentation/publish/source-code-submission/) |
+| M10 · 실제 오프라인 macOS, A07·H06·D17 · 기기 흐름 | 빌드 6·7을 평가한 적 없는 Apple Silicon Mac이나 새 VM과 네트워크 차단이 필요하다. 고정 ZIP 키트로 Finder 첫 실행과 교체·원복을 별도 복제본에 기록한다. 실제 화면과 독립된 사용자 환경에서 금고 재실행·복원, 시스템 잠금 중 Auto-Type 및 연결 동작을 확인한다. 이전 프로세스 제한 시험에서 일반 업데이트는 `stapler` 오류 68로 교체 전에 중단됐고 고정 ZIP 경로의 교체·원복은 통과했다. [기기 검사](device-checks.md) · [검증 범위](updates.md) |
+| M10 · 비공개 신고 | 소유자가 전용 채널과 담당자를 확정해야 한다. GitHub 조회에서 비공개 취약점 신고가 비활성화된 것을 확인했다. 전용 채널에서 합성 신고로 신고자·담당자만 접근할 수 있는지, 접수와 회신이 되는지 확인한다. [신고 정책](../SECURITY.md) |
+| 합성 데이터 사용자 베타 | 소유자가 승인한 시험 참여자, 후보 버전과 합성 금고·사이트·작업 시나리오가 필요하다. 참여자가 직접 실행한 환경·결과, 실패와 재시험을 가려 기록한다. 이 점검의 모의 승인 및 자동 브라우저 시험과 별도의 출시 증거다. [베타 출시 조건](release.md#공개를-막는-조건) |
+| 독립 보안 검토 및 재시험 | 구현과 독립된 검토자, 검토 범위, 정확한 커밋·배포물 및 비공개 결과 전달 경로가 필요하다. 발견 사항, 수정 커밋과 독립 재시험 결과를 기록한다. [보안 설계](security-design.md) · [로드맵의 M1 출시 조건](https://github.com/jinzer0/vaulta/issues/1) |
+
+최종 승인에는 정확한 후보의 CI와 위 증거를 연결하고, [검증 대장](validation.md)의 남은 기기 검사를 소유자가 판정한 결과가 필요하다. 이 보고서는 식별 가능한 시험 데이터나 원본 로그를 포함하지 않는다.

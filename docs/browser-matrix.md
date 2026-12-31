@@ -44,6 +44,12 @@ Firefox 매니페스트는 승인된 HTTPS 사이트 출처, 로그인 정보, �
 
 시험용 Firefox 162.0.2의 임시 프로필에서 이 매니페스트와 공증 빌드 10의 네이티브 호스트를 연결했다. 페어링·저장·재열기·잠금 시험이 통과했다. Mozilla가 서명한 설치본의 설치·업데이트 동의 화면은 별도 검증 항목이다.
 
+## 비공개 창
+
+창과 사이트별로 허용하면 채우기와 기존 패스키 로그인을 사용할 수 있다. 로그인 저장과 새 패스키 등록은 일반 창에서 한다. 비공개 창의 사이트 설정은 메모리에 유지되며 창을 닫으면 삭제된다. [Mozilla 비공개 탐색 정책](https://extensionworkshop.com/documentation/publish/add-on-policies/#additional-privacy-protocols) · [브라우저 세션 저장소](https://developer.mozilla.org/en-US/docs/Mozilla/Add-ons/WebExtensions/API/storage/session)
+
+[백그라운드 자동 시험](../apps/extension/tests/policy.test.ts)은 비공개 창에서 금고 쓰기 요청이 호스트에 도달하기 전에 거부되는지, 승인한 창에서 채우기와 일반 창에서 저장이 가능한지 확인한다. [Chromium 팝업 시험](../apps/extension/tests/extension.spec.ts)은 시크릿 창 여부와 창 ID를 모의 입력해 실제 확장 UI의 조작 항목을 검사한다. 변경 후 Firefox 162.0.2 일반 창에서 공증 빌드 10 호스트와 페어링·저장·재열기·잠금이 통과했다.
+
 ## 재현 방법
 
 macOS의 `/Applications/Firefox.app`과 저장소 내 `.tools/browser-matrix/` 아래의 `Google Chrome.app`, `Microsoft Edge.app`, `Brave Browser.app`, `Vivaldi.app` 중 시험할 것만 준비한다. 실행기는 번들 ID와 개발팀 ID를 `codesign`으로 검증하고 Gatekeeper 평가를 통과한 앱만 실행한다. 브라우저를 설치하거나 다운로드하지 않는다.

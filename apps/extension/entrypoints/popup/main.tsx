@@ -118,7 +118,7 @@ function Popup() {
       setNotice(
         req.op === 'save'
           ? 'Saved in Vaulta.'
-          : req.op === 'generate'
+          : req.op === 'generate' && !target?.incognito
             ? 'Inserted. Confirm the save before leaving this page.'
             : 'Filled.',
       )
@@ -148,6 +148,7 @@ function Popup() {
   const login = (e: Entry) => !e.kind || e.kind === 'login'
   const allowFill = ready && permitted('fill', site, !!target?.incognito)
   const allowSave = ready && permitted('save', site, !!target?.incognito)
+  const permissions = target?.incognito ? (['fill', 'privateMode'] as const) : (['fill', 'save'] as const)
   const matches = entries.filter((e) => login(e) && e.username === username)
   return (
     <>
@@ -300,24 +301,23 @@ function Popup() {
         {target && (
           <details open={target.incognito && !site.privateMode}>
             <summary>Site permissions</summary>
-            {(['fill', 'save', 'privateMode'] as const).map((key) =>
-              key === 'privateMode' && !target.incognito ? null : (
-                <label key={key}>
-                  <input
-                    type="checkbox"
-                    checked={site[key] ?? key !== 'privateMode'}
-                    onChange={(e) => act({ op: 'site', site: { ...site, [key]: e.target.checked } })}
-                  />
+            {target.incognito && <p>Use a regular window to save logins or register passkeys.</p>}
+            {permissions.map((key) => (
+              <label key={key}>
+                <input
+                  type="checkbox"
+                  checked={site[key] ?? key !== 'privateMode'}
+                  onChange={(e) => act({ op: 'site', site: { ...site, [key]: e.target.checked } })}
+                />
+                {
                   {
-                    {
-                      fill: 'Fill credentials',
-                      save: 'Save credentials',
-                      privateMode: 'Allow in this private window',
-                    }[key]
-                  }
-                </label>
-              ),
-            )}
+                    fill: 'Fill credentials',
+                    save: 'Save credentials',
+                    privateMode: 'Allow in this private window',
+                  }[key]
+                }
+              </label>
+            ))}
             <Restriction
               key={origin + JSON.stringify(site.rule)}
               rule={site.rule}

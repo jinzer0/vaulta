@@ -23,7 +23,8 @@ export function approvedTab(now: Target, approved: Target) {
   return url
 }
 export function permitted(operation: 'fill' | 'save', site: Site, incognito: boolean) {
-  return (!incognito || site.privateMode === true) && site[operation] !== false
+  if (incognito && (site.privateMode !== true || operation === 'save')) return false
+  return site[operation] !== false
 }
 export function otpDeadline(start: number, remaining: unknown, now: number) {
   if (typeof remaining !== 'number' || !Number.isInteger(remaining) || remaining > 3600)

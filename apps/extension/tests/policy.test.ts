@@ -99,8 +99,10 @@ test('regular site preferences persist across windows and private opt-ins stay i
   assert.throws(() => approvedTab(b, a))
 })
 
-describe('M1 D05 and D11 background regressions', () => {
+describe('M1 D05, D11 and D16 background regressions', () => {
   const loginTab = { ...tab, windowId: 1 }
+  const privateTab = { ...loginTab, id: 8, windowId: 2, incognito: true }
+  const formNonce = 'fixture'
   let activeTab = loginTab
   const entries = [
     { id: 'first', title: 'First account', username: 'first' },
@@ -127,6 +129,9 @@ describe('M1 D05 and D11 background regressions', () => {
         set: async (values: Record<string, unknown>) => {
           for (const [key, value] of Object.entries(values)) session.set(key, value)
         },
+        remove: async (keys: string | string[]) => {
+          for (const key of [keys].flat()) session.delete(key)
+        },
       },
     },
     runtime: {
@@ -143,15 +148,32 @@ describe('M1 D05 and D11 background regressions', () => {
         if (req.op === 'status') return { ok: true, paired: true, locked: false }
         if (req.op === 'search') return { ok: true, entries }
         if (req.op === 'fill') return { ok: true, fields: { username: req.id } }
+        if (req.op === 'save') return { ok: true, id: 'saved', editVersion: 'fixture-version' }
+        if (req.op === 'passkeyCreate') return { ok: false }
         throw Error(`Unexpected native operation: ${req.op}`)
       },
     },
     scripting: {
-      executeScript: async ({ args: [req] }: { args: [FormRequest] }) => {
+      executeScript: async ({ args: [req] }: { args: [FormRequest | { phase: string }] }) => {
+        if ('phase' in req) {
+          if (req.phase === 'begin') {
+            const options = {
+              challenge: 'AAECAwQFBgcICQoLDA0ODw',
+              rp: { id: 'shop.test', name: 'Fixture Shop' },
+              user: { id: 'AQ', name: 'second', displayName: 'Second account' },
+              pubKeyCredParams: [{ type: 'public-key', alg: -7 }],
+            }
+            return [{ frameId: 0, result: JSON.stringify(options) }]
+          }
+          return [{ frameId: 0, result: req.phase === 'check' ? 'ready' : null }]
+        }
         formModes.push(req.mode)
-        const plan = { nonce: 'fixture', fields: ['username'] }
-        const result = req.mode === 'inspect' ? { ...plan, values: { username: 'second' } } : plan
-        return [{ frameId: 0, result }]
+        const plan = { nonce: formNonce, fields: ['username'] }
+        if (req.mode === 'inspect') return [{ frameId: 0, result: { ...plan, values: { username: 'second' } } }]
+        if (req.mode === 'save' && req.nonce === formNonce) {
+          return [{ frameId: 0, result: { ...plan, values: { username: 'second', password: 'synthetic' } } }]
+        }
+        return [{ frameId: 0, result: plan }]
       },
     },
     windows: { onRemoved: { addListener: () => {} } },
@@ -177,6 +199,13 @@ describe('M1 D05 and D11 background regressions', () => {
       const sender = { id: extensionId, url: getURL('/popup.html') }
       assert.equal(receive(request, sender, resolve), true)
     })
+  }
+
+  async function optInPrivateWindow(site: Request['site'] = {}) {
+    activeTab = privateTab
+    const view = await send({ op: 'site', target: privateTab, site: { ...site, privateMode: true } })
+    assert.equal(view.error, undefined)
+    assert.equal(view.site?.privateMode, true)
   }
 
   beforeEach(() => {
@@ -223,5 +252,56 @@ describe('M1 D05 and D11 background regressions', () => {
     assert.equal(restricted.candidate, undefined)
     assert.equal(nativeOps.includes('search'), false)
     assert.deepEqual(formModes, [])
+  })
+
+  test('D16 allows fill only in the opted-in private window', async () => {
+    await optInPrivateWindow()
+    const filled = await send({ op: 'login', target: privateTab, id: 'second' })
+    assert.equal(filled.error, undefined)
+    assert.ok(nativeOps.includes('fill'))
+    assert.deepEqual(formModes.filter((mode) => mode === 'login'), ['login', 'login'])
+
+    activeTab = { ...privateTab, id: 9, windowId: 3 }
+    nativeOps.length = 0
+    const blocked = await send({ op: 'login', target: activeTab, id: 'second' })
+    assert.ok(blocked.error)
+    assert.equal(nativeOps.includes('fill'), false)
+  })
+
+  test('D16 blocks save review in an opted-in private window', async () => {
+    await optInPrivateWindow()
+    const reviewed = await send({ op: 'review', target: privateTab })
+    assert.equal(reviewed.nonce, undefined, 'Private review must not issue a save nonce')
+    assert.equal(formModes.includes('save'), false)
+    assert.equal(nativeOps.includes('save'), false)
+  })
+
+  test('D16 blocks native save even with an explicit save preference in an opted-in private window', async () => {
+    await optInPrivateWindow({ save: true })
+    const saved = await send({ op: 'save', target: privateTab, nonce: formNonce, username: 'second' })
+    assert.equal(nativeOps.includes('save'), false, 'Private save reached Native Messaging')
+    assert.ok(saved.error)
+  })
+
+  test('D16 blocks native passkey creation in an opted-in private window', async () => {
+    await send({ op: 'passkeyCreate', target: loginTab })
+    assert.ok(nativeOps.includes('passkeyCreate'), 'The passkey fixture must reach Native Messaging')
+
+    await optInPrivateWindow()
+    nativeOps.length = 0
+    const created = await send({ op: 'passkeyCreate', target: privateTab })
+    assert.equal(nativeOps.includes('passkeyCreate'), false, 'Private passkey creation reached Native Messaging')
+    assert.ok(created.error)
+  })
+
+  test('D16 allows save review and native save in an ordinary window', async () => {
+    const reviewed = await send({ op: 'review', target: loginTab })
+    assert.equal(reviewed.error, undefined)
+    assert.equal(reviewed.nonce, formNonce)
+
+    const saved = await send({ op: 'save', target: loginTab, nonce: reviewed.nonce, username: 'second' })
+    assert.equal(saved.error, undefined)
+    assert.equal(saved.editVersion, 'fixture-version')
+    assert.equal(nativeOps.filter((op) => op === 'save').length, 1)
   })
 })

@@ -135,7 +135,9 @@ profile and checks it again afterwards. It does not inspect native prompt UI.
 - Site fill and save settings persist per origin. Private mode defaults off
   and requires a separate grant for each private window and origin. Private
   windows share the app pairing only after this opt-in, omit request history,
-  and discard their site preferences when closed. Disconnect affects all
+  and discard their site preferences when closed. Filling and signing in with
+  an existing passkey are available after opt-in. Save logins and register new
+  passkeys in a regular window. Disconnect affects all
   windows and invalidates pending native replies. The token, recent operation names and last
   selection use browser session storage. Passwords and OTPs stay out of storage.
   The popup polls status every two seconds. An operation checks pairing and

@@ -141,6 +141,10 @@ test('built Chromium popup → worker → isolated page with synthetic native tr
     await expect(popup.getByText('Fill login')).toHaveCount(0)
     await toggle('Allow in this private window')
     await expect(popup.getByText('Fill login')).toBeVisible()
+    await expect(popup.getByLabel('Save credentials')).toHaveCount(0)
+    await expect(popup.getByText('Save new login', { exact: true })).toHaveCount(0)
+    await expect(popup.getByText('Register passkey', { exact: true })).toHaveCount(0)
+    await expect(popup.getByText('Sign in with passkey', { exact: true })).toHaveCount(1)
     await expect(popup.getByText('Recent requests')).toHaveCount(0)
     // A private popup polling after focus returns to a normal window must
     // clear its content without rendering that window's pairing or history.

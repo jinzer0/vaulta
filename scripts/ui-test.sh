@@ -30,6 +30,7 @@ if [[ $# == 2 && $1 == --exact-app ]]; then
         echo "Provide an existing Vaulta.app with --exact-app." >&2
         exit 2
     fi
+    app=$(cd -P "$app" && pwd -P)
     # XCTest may terminate a running instance with the same bundle identifier.
     if pgrep -x Vaulta >/dev/null; then
         echo "Quit the running Vaulta app before testing an exact bundle." >&2

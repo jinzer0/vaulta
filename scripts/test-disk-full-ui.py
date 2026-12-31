@@ -105,7 +105,18 @@ def marker_homes(run):
     return {os.path.join(os.path.realpath(root), name) for root in (container, user_temp)}
 
 
-def fixture_home(lib, expected_homes):
+def validate_exact_app(bundle):
+    bundle = private_path(os.path.realpath(bundle))
+    executable = os.path.join(bundle, "Contents/MacOS/Vaulta")
+    require(bundle.endswith(".app") and os.path.realpath(executable) == executable
+            and stat.S_ISREG(os.stat(executable).st_mode) and os.access(executable, os.X_OK),
+            "Expected a regular Vaulta executable inside the exact app.")
+    subprocess.run(("/usr/bin/codesign", "--verify", "--strict", "--deep", bundle),
+                   check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=10)
+    return executable
+
+
+def fixture_home(lib, expected_homes, exact_executable=None):
     candidates = subprocess.run(("/usr/bin/pgrep", "-x", "-u", str(UID), "-U", str(UID), "Vaulta"),
                                 stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, timeout=5)
     require(candidates.returncode in (0, 1), "Could not look up the Xcode UI fixture.")
@@ -115,14 +126,18 @@ def fixture_home(lib, expected_homes):
         if lib.proc_pidpath(pid, executable, len(executable)) <= 0:
             continue
         path = private_path(os.fsdecode(executable.value))
-        fixture = FIXTURE.fullmatch(path)
-        if not fixture:
-            continue
-        try:
-            if not private_directory(os.lstat(fixture[1])):
+        if exact_executable is not None:
+            if path != exact_executable:
                 continue
-        except FileNotFoundError:
-            continue  # Another disposable UI run can exit during the lookup.
+        else:
+            fixture = FIXTURE.fullmatch(path)
+            if not fixture:
+                continue
+            try:
+                if not private_directory(os.lstat(fixture[1])):
+                    continue
+            except FileNotFoundError:
+                continue  # Another disposable UI run can exit during the lookup.
 
         # Read process arguments only after checking the real executable path.
         mib = (c.c_int * 3)(1, 49, pid)  # CTL_KERN, KERN_PROCARGS2
@@ -177,7 +192,7 @@ def fill(fd):
     raise SystemExit("Reached the APFS write limit without ENOSPC.")
 
 
-def run_fixture():
+def run_fixture(exact_executable=None):
     run = os.environ.get("VAULTA_ENOSPC_RUN", "")
     device = os.environ.get("VAULTA_ENOSPC_DEVICE", "")
     require(sys.platform == "darwin" and UID != 0 and os.environ.get("VAULTA_ENOSPC_FS") == "APFS"
@@ -190,7 +205,8 @@ def run_fixture():
         lib.sysctl.argtypes = (c.POINTER(c.c_int), c.c_uint, c.c_void_p, c.POINTER(c.c_size_t),
                                c.c_void_p, c.c_size_t)
         expected_homes = marker_homes(run)
-        path = wait_for(lambda: fixture_home(lib, expected_homes), 300, "Timed out locating the Xcode UI fixture.")
+        path = wait_for(lambda: fixture_home(lib, expected_homes, exact_executable),
+                        300, "Timed out locating the Xcode UI fixture.")
         home = os.open(path, DIRECTORY)
         resources.callback(os.close, home)
         require(private_directory(os.fstat(home)), "Expected a private XCTest marker directory.")
@@ -222,6 +238,8 @@ if __name__ == "__main__":
             require(sys.platform == "darwin" and UID != 0 and re.fullmatch(r"[A-Za-z0-9]{10}", run)
                     and re.fullmatch(r"/dev/disk[0-9]+(?:s[0-9]+)*", device), "Invalid disposable image lookup.")
             print(image_device(run, device)[2])
+        elif len(sys.argv) == 3 and sys.argv[1] == "--exact-app":
+            run_fixture(validate_exact_app(sys.argv[2]))
         else:
             require(len(sys.argv) == 1, "Invalid APFS UI helper arguments.")
             run_fixture()

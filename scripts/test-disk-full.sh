@@ -78,7 +78,7 @@ device=$(hdiutil attach -mount required -nobrowse -noautoopen -mountpoint "$volu
 
 export VAULTA_ENOSPC_FS="$fs" VAULTA_ENOSPC_RUN=${work##*.} VAULTA_ENOSPC_DEVICE="$device"
 if [[ ${#ui_args[@]} != 0 ]]; then
-    /usr/bin/python3 -I -B scripts/test-disk-full-ui.py &
+    /usr/bin/python3 -I -B scripts/test-disk-full-ui.py "${ui_args[@]:1}" &
     helper=$!
     scripts/ui-test.sh "${ui_args[@]}"
     status=0
